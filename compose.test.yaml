@@ -6,6 +6,9 @@ services:
       Trackers__LeetCodeAddress: http://internet:8080/
       Trackers__LeetCodePauseMilliseconds: "0"
       Countries__PretendCountry: AM
+      # Every test visitor has the same address.
+      Limits__VisitsPerMinute: "10000"
+      Limits__LanguageRequestsPerMinute: "10000"
     depends_on:
       internet: { condition: service_started }
 

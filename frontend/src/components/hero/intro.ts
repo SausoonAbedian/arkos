@@ -35,20 +35,23 @@ export const introScript = `(() => {
   if (!(arrived || type === "reload") || location.hash || !matchMedia("${LIVE_QUERY}").matches) return;
   root.dataset.intro = "play";
   // While a refreshed page loads, the browser returns to where the visitor had scrolled, out of sight of the
-  // animation. Stay at the top instead, until it has loaded or the visitor does something.
+  // animation. Stay at the top instead, until it has loaded or the visitor scrolls. Skipping isn't scrolling.
   const stayOnTop = () => scrollTo({ top: 0, behavior: "instant" });
   const letGo = () => removeEventListener("scroll", stayOnTop);
   addEventListener("scroll", stayOnTop);
   addEventListener("load", () => setTimeout(letGo, 300));
   addEventListener("pointerdown", letGo, { once: true });
   const end = () => {
-    letGo();
     if (root.dataset.intro === "play") root.dataset.intro = "done";
   };
   setTimeout(end, ${FAILSAFE_MS});
   // Skipping works from the first frame, before the rest of the page's code has loaded.
-  addEventListener("keydown", (event) => event.repeat || /${REFRESH_KEYS}/.test(event.key) || end());
-  addEventListener("wheel", end, { once: true, passive: true });
+  addEventListener("keydown", (event) => {
+    if (event.repeat || /${REFRESH_KEYS}/.test(event.key)) return;
+    if (event.key !== "Escape") letGo();
+    end();
+  });
+  addEventListener("wheel", () => (letGo(), end()), { once: true, passive: true });
   addEventListener("click", (event) => event.target.closest(".skip-intro") && end());
 })()`;
 

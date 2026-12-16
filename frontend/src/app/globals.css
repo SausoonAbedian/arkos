@@ -45,6 +45,9 @@ p {
   color: var(--color-ink);
 }
 
+/* Armenian words are long, so its headlines need a size of their own. */
+@custom-variant lang-hy (&:lang(hy));
+
 /* Corners cut at 45°, like the plates of the A. */
 @utility cut-corners {
   --cut: 14px;
@@ -109,6 +112,11 @@ p {
 }
 
 .skip-intro {
+  display: none;
+}
+
+/* One thing at a time. */
+[data-intro="play"] .language-offer {
   display: none;
 }
 

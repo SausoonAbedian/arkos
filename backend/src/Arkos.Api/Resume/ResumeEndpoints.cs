@@ -18,7 +18,7 @@ public static class ResumeEndpoints
 
     public static void MapResume(this IEndpointRouteBuilder app) =>
         app.MapGet("/api/resume/download/{format}", async (
-            string format, ContentService content, IMemoryCache cache, VisitRecorder visits, HttpContext http, CancellationToken ct) =>
+            string format, string? language, ContentService content, IMemoryCache cache, VisitRecorder visits, HttpContext http, CancellationToken ct) =>
         {
             var page = await content.GetAsync(ContentPage.Resume, ct);
             if (page.Published is null || !Formats.TryGetValue(format, out var kind))
@@ -28,11 +28,12 @@ public static class ResumeEndpoints
 
             // Made once for each published version and kept, so downloads stay cheap however many there are.
             var contact = await content.GetContactAsync(ct);
-            var key = ("resume", format, page.PublishedAt, contact.Email, contact.LinkedIn, contact.GitHub);
+            var words = Known(language);
+            var key = ("resume", format, words, page.PublishedAt, contact.Email, contact.LinkedIn, contact.GitHub);
             var file = cache.GetOrCreate(key, entry =>
             {
                 entry.SlidingExpiration = TimeSpan.FromHours(6);
-                return Make(page.Published, contact, format, kind);
+                return Make(page.Published, contact, words, format, kind);
             })!;
             await visits.RecordAsync(VisitRecorder.DownloadPrefix + format, http, touchScreen: false, ct);
             return Results.File(file.Content, kind.ContentType, file.Name);
@@ -40,7 +41,7 @@ public static class ResumeEndpoints
 
     /// <summary>The same files from the draft, to check before publishing.</summary>
     public static void MapAdminResume(this IEndpointRouteBuilder admin) =>
-        admin.MapGet("/resume/preview/{format}", async (string format, ContentService content, CancellationToken ct) =>
+        admin.MapGet("/resume/preview/{format}", async (string format, string? language, ContentService content, CancellationToken ct) =>
         {
             if (!Formats.TryGetValue(format, out var kind))
             {
@@ -48,15 +49,17 @@ public static class ResumeEndpoints
             }
 
             var page = await content.GetAsync(ContentPage.Resume, ct);
-            var file = Make(page.Draft, await content.GetContactAsync(ct), format, kind);
+            var file = Make(page.Draft, await content.GetContactAsync(ct), Known(language), format, kind);
             return Results.File(file.Content, kind.ContentType, file.Name);
         });
 
     private sealed record ResumeFile(byte[] Content, string Name);
 
-    private static ResumeFile Make(ContentBody body, ContactDetails contact, string format, Format kind)
+    private static string Known(string? language) => language is not null && Content.Languages.All.Contains(language) ? language : Content.Languages.Default;
+
+    private static ResumeFile Make(ContentBody body, ContactDetails contact, string language, string format, Format kind)
     {
-        var resume = ResumeDocument.From(body, contact, Languages.Default);
+        var resume = ResumeDocument.From(body, contact, language);
         return new(kind.Write(resume), $"{resume.FileName}.{format}");
     }
 }

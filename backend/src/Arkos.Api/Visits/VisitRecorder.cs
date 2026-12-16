@@ -15,15 +15,14 @@ public sealed partial class VisitRecorder(ArkosDbContext db, Countries countries
     public async Task RecordAsync(string what, HttpContext http, bool touchScreen, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(http);
-        var browser = http.Request.Headers.UserAgent.ToString();
-        if (http.User.Identity?.IsAuthenticated == true || browser.Length == 0 || Machine().IsMatch(browser))
+        if (!IsCounted(http))
         {
             return;
         }
 
         var day = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var country = countries.Find(http.Connection.RemoteIpAddress);
-        var device = DeviceFor(browser, touchScreen).ToString();
+        var device = DeviceFor(http.Request.Headers.UserAgent.ToString(), touchScreen).ToString();
         // In one step, so two visits at the same moment both count.
         await db.Database.ExecuteSqlAsync(
             $"""
@@ -31,6 +30,14 @@ public sealed partial class VisitRecorder(ArkosDbContext db, Countries countries
             ON CONFLICT ("Day", "What", "Country", "Device") DO UPDATE SET "Count" = "VisitCounts"."Count" + 1
             """,
             ct);
+    }
+
+    /// <summary>The admin's own visits and those of machines would only blur the picture.</summary>
+    public static bool IsCounted(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var browser = http.Request.Headers.UserAgent.ToString();
+        return http.User.Identity?.IsAuthenticated != true && browser.Length > 0 && !Machine().IsMatch(browser);
     }
 
     /// <summary>iPads say they are Macs. Macs have no touch screen, which gives them away.</summary>

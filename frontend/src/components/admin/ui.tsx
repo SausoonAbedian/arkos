@@ -36,7 +36,7 @@ function Labels({ id, label, hint, error, children }: Labelled & { id: string; c
       </label>
       {children}
       {(error ?? hint) && (
-        <p id={`${id}-note`} className={`mt-1.5 text-sm ${error ? "text-red-300" : "text-ash"}`}>
+        <p id={`${id}-note`} className={`mt-1.5 text-sm whitespace-pre-line ${error ? "text-red-300" : "text-ash"}`}>
           {error ?? hint}
         </p>
       )}

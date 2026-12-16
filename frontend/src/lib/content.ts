@@ -28,10 +28,14 @@ export type Contact = { email?: string | null; linkedIn?: string | null; gitHub?
 export type PublicPage = { body: ContentBody; photos: PhotoSizes; contact: Contact };
 export type PageKey = "resume" | "about";
 
-const LANGUAGE = "en";
+/** The words in a language, with English for whatever isn't translated yet. The downloads do the same. */
+function inLanguage<T extends object>(texts: Record<string, T>, language: string): T {
+  const own = Object.entries(texts[language] ?? {}).filter(([, value]) => typeof value === "string" && value.trim() !== "");
+  return { ...texts.en, ...Object.fromEntries(own) } as T;
+}
 
-export const textOf = (block: Block): BlockText => block.text[LANGUAGE] ?? {};
-export const headerOf = (body: ContentBody): HeaderText => body.header[LANGUAGE] ?? {};
+export const textOf = (block: Block, language: string): BlockText => inLanguage(block.text, language);
+export const headerOf = (body: ContentBody, language: string): HeaderText => inLanguage(body.header, language);
 
 export type TextPart = { kind: "paragraph"; text: string } | { kind: "list"; items: string[] };
 
@@ -61,16 +65,14 @@ export function splitText(text: string | null | undefined): TextPart[] {
   return parts.filter((part) => part.kind === "list" || part.text !== "");
 }
 
-const monthName = new Intl.DateTimeFormat(LANGUAGE, { month: "short", year: "numeric", timeZone: "UTC" });
-
-function formatDate(date: string | null | undefined): string | undefined {
+function formatDate(date: string | null | undefined, locale: string): string | undefined {
   if (!date) return undefined;
-  return date.length === 7 ? monthName.format(new Date(`${date}-01T00:00:00Z`)) : date;
+  return date.length === 7 ? new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}-01T00:00:00Z`)) : date;
 }
 
-export function formatDates({ start, end, ongoing }: Pick<Block, "start" | "end" | "ongoing">, present: string): string | undefined {
-  const from = formatDate(start);
-  const to = ongoing ? present : formatDate(end);
+export function formatDates({ start, end, ongoing }: Pick<Block, "start" | "end" | "ongoing">, present: string, locale: string): string | undefined {
+  const from = formatDate(start, locale);
+  const to = ongoing ? present : formatDate(end, locale);
   if (from === to) return from;
   return [from, to].filter(Boolean).join(" – ") || undefined;
 }

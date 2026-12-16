@@ -22,6 +22,24 @@ test("every page in the menu opens", async ({ page, isMobile }) => {
   }
 });
 
+test.describe("addresses that don't exist", () => {
+  test.use({ allowedErrors: [/status of 404/] });
+  test("get the site's own page, and say so to search engines", async ({ page }) => {
+    const response = await page.goto("/no-such-page");
+    expect(response!.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("There's nothing here");
+    await page.getByRole("link", { name: "Go to the homepage" }).click();
+    await expect(page).toHaveTitle("Arkos");
+  });
+
+  test("are in the visitor's language", async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: "arkos-language", value: "hy", url: baseURL! }]);
+    expect((await page.goto("/no-such-page"))!.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Այստեղ ոչինչ չկա");
+    await expect(page.locator("html")).toHaveAttribute("lang", "hy");
+  });
+});
+
 test("the page never scrolls sideways", async ({ page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -109,6 +127,8 @@ test.describe("opening animation", () => {
       await page.keyboard.press("Control");
       expect(await intro(page)).toBe("play");
     }
+    // Browsers ignore keys until a page has been drawn for the first time.
+    await page.waitForFunction(() => performance.getEntriesByType("paint").length > 0);
     await page.keyboard.press("Escape");
     expect(await intro(page)).toBe("done");
     // Browsers put the old scroll position back a moment after loading.

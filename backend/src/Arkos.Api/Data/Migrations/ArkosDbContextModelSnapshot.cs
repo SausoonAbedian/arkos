@@ -134,6 +134,60 @@ namespace Arkos.Api.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Arkos.Api.Languages.ChangedText", b =>
+                {
+                    b.Property<string>("Language")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Language", "Key");
+
+                    b.ToTable("ChangedTexts");
+                });
+
+            modelBuilder.Entity("Arkos.Api.Languages.LanguageRequest", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<bool>("Chosen")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Language", "Country", "Chosen");
+
+                    b.ToTable("LanguageRequests");
+                });
+
+            modelBuilder.Entity("Arkos.Api.Languages.OfferedLanguage", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("OfferedLanguages");
+                });
+
             modelBuilder.Entity("Arkos.Api.Photos.Photo", b =>
                 {
                     b.Property<Guid>("Id")

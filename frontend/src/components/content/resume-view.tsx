@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { en } from "@/content/en";
+import { useText } from "@/components/language/text-provider";
 import { headerOf, tagsIn, textOf, usesTag, type Block, type PhotoSizes, type PublicPage } from "@/lib/content";
 import { BlockDetails, BlockLink, ContactLinks, Prose, Tags } from "./parts";
 import { Photo } from "./photo";
 
-const { resume } = en;
 const FORMATS = ["pdf", "docx", "md"] as const;
 
 export function ResumeView({ page, preview = false }: { page: PublicPage; preview?: boolean }) {
   const [tag, setTag] = useState<string>();
-  const header = headerOf(page.body);
+  const { t, language } = useText();
+  const header = headerOf(page.body, language);
   // Only tags on dated work are worth filtering by; a plain list of skills is already in view.
   const tags = tagsIn(page.body.blocks.flatMap((section) => section.blocks.filter(isDated)));
 
@@ -23,23 +23,23 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
       />
       <header className="relative mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 pt-20 pb-16 sm:px-8 sm:pt-28 lg:grid-cols-[1fr_15rem] lg:items-end">
         <div>
-          <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
+          <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || t("page.resume")}</h1>
           {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
           <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
           <ContactLinks contact={page.contact} className="mt-7" />
         </div>
         {!preview && (
           <div>
-            <p className="text-sm text-ash">{resume.download}</p>
+            <p className="text-sm text-ash">{t("resume.download")}</p>
             <ul className="mt-3 flex flex-wrap gap-3 lg:flex-col">
               {FORMATS.map((format, i) => (
                 <li key={format} className="lg:w-full">
                   <a
-                    href={`/api/resume/download/${format}`}
+                    href={`/api/resume/download/${format}${language === "en" ? "" : `?language=${language}`}`}
                     download
                     className={`cut-corners block px-5 py-2.5 font-medium transition-[filter,background-color] [--cut:9px] ${i === 0 ? "bg-linear-to-b from-hot to-amber text-ink hover:brightness-110" : "bg-gold/15 hover:bg-gold/30"}`}
                   >
-                    {resume.formats[format]}
+                    {t(`resume.${format}`)}
                   </a>
                 </li>
               ))}
@@ -49,8 +49,8 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
       </header>
 
       {tags.length > 1 && (
-        <section aria-label={resume.filter} className="relative mx-auto max-w-6xl px-5 pb-4 sm:px-8">
-          <p className="text-sm text-ash">{resume.filter}</p>
+        <section aria-label={t("resume.filter")} className="relative mx-auto max-w-6xl px-5 pb-4 sm:px-8">
+          <p className="text-sm text-ash">{t("resume.filter")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {tags.map((name) => (
               <button
@@ -77,7 +77,8 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
 const isDated = (block: Block) => Boolean(block.start || block.end || block.ongoing);
 
 function Section({ section, photos, tag }: { section: Block; photos: PhotoSizes; tag?: string }) {
-  const text = textOf(section);
+  const { language } = useText();
+  const text = textOf(section, language);
   const timeline = section.blocks.some(isDated);
   return (
     <section className="relative mx-auto grid max-w-6xl gap-x-12 gap-y-8 px-5 pt-16 sm:px-8 lg:grid-cols-[14rem_1fr]">
@@ -118,6 +119,7 @@ function Section({ section, photos, tag }: { section: Block; photos: PhotoSizes;
 }
 
 function TimelineEntry({ entry, photos, tag, startOpen }: { entry: Block; photos: PhotoSizes; tag?: string; startOpen: boolean }) {
+  const { plural } = useText();
   const [opened, setOpened] = useState(startOpen);
   const matches = !tag || usesTag(entry, tag);
   const open = tag ? matches : opened;
@@ -138,7 +140,7 @@ function TimelineEntry({ entry, photos, tag, startOpen }: { entry: Block; photos
             <svg aria-hidden viewBox="0 0 16 16" className={`size-4 transition-transform ${open ? "rotate-90" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M5 3l6 5-6 5" />
             </svg>
-            {resume.work(entry.blocks.length)}
+            {plural("resume.work", entry.blocks.length)}
           </button>
           <ul id={id} hidden={!open} className="mt-6 space-y-8 border-l border-gold/25 pl-6">
             {entry.blocks.map((child) => (
@@ -156,7 +158,8 @@ function TimelineEntry({ entry, photos, tag, startOpen }: { entry: Block; photos
 const usesAnyTag = (blocks: Block[], tag: string) => blocks.some((block) => usesTag(block, tag));
 
 function Entry({ block, photos, level }: { block: Block; photos: PhotoSizes; level: 3 | 4 | 5 | 6 }) {
-  const text = textOf(block);
+  const { language } = useText();
+  const text = textOf(block, language);
   const Heading = `h${level}` as const;
   return (
     <div className="space-y-3">

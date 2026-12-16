@@ -1,17 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
-import { en } from "@/content/en";
+import { getText } from "@/content/server-text";
 import crest from "./crest.png";
 import { HeroStage } from "./hero-stage";
 import { introScript } from "./intro";
 
-const { hero } = en;
-
-export function Hero() {
+export async function Hero() {
+  const { t } = await getText();
   return (
     <section className="relative -mt-16 flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-16 text-center">
       <script dangerouslySetInnerHTML={{ __html: introScript }} />
-      <HeroStage skipLabel={hero.skipIntro}>
+      <HeroStage skipLabel={t("hero.skip")}>
         {/* Centred on the crest: traces.svg puts the crest at 50% across and 35.9% down. */}
         <div
           aria-hidden
@@ -21,27 +20,27 @@ export function Hero() {
         </div>
         <Image
           src={crest}
-          alt={hero.crest}
+          alt={t("hero.crest")}
           sizes="(min-width: 64rem) 46vh, 80vw"
           priority
           className="still relative h-full w-full"
         />
       </HeroStage>
-      <h1 className="after-impact relative mt-5 text-5xl leading-none font-medium sm:text-7xl" style={{ "--delay": "0s" }}>
-        {hero.title}
+      <h1 className="after-impact relative mt-5 max-w-5xl text-5xl leading-none font-medium sm:text-7xl lang-hy:text-4xl lang-hy:leading-tight sm:lang-hy:text-6xl" style={{ "--delay": "0s" }}>
+        {t("hero.title")}
       </h1>
       <p className="after-impact relative mt-6 max-w-xl text-lg text-ivory/85" style={{ "--delay": "0.12s" }}>
-        {hero.text}
+        {t("hero.text")}
       </p>
       <div className="after-impact relative mt-9 flex flex-wrap justify-center gap-4" style={{ "--delay": "0.24s" }}>
         <Link
-          href={hero.primary.href}
+          href="/projects"
           className="cut-corners bg-linear-to-b from-hot to-amber px-7 py-3 font-medium text-ink transition-[filter] hover:brightness-110"
         >
-          {hero.primary.label}
+          {t("hero.primary")}
         </Link>
-        <Link href={hero.secondary.href} className="px-5 py-3 text-ivory transition-colors hover:text-amber">
-          {hero.secondary.label}
+        <Link href="/about" className="px-5 py-3 text-ivory transition-colors hover:text-amber">
+          {t("hero.secondary")}
         </Link>
       </div>
     </section>

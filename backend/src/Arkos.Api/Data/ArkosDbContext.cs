@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Arkos.Api.Content;
+using Arkos.Api.Languages;
 using Arkos.Api.Photos;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
@@ -22,6 +23,12 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
     public DbSet<ContactDetails> ContactDetails => Set<ContactDetails>();
 
     public DbSet<Photo> Photos => Set<Photo>();
+
+    public DbSet<OfferedLanguage> OfferedLanguages => Set<OfferedLanguage>();
+
+    public DbSet<ChangedText> ChangedTexts => Set<ChangedText>();
+
+    public DbSet<LanguageRequest> LanguageRequests => Set<LanguageRequest>();
 
     public DbSet<VisitCount> VisitCounts => Set<VisitCount>();
 
@@ -66,6 +73,23 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
             AsJson(page.Property(p => p.Published));
         });
         builder.Entity<ContactDetails>().Property(contact => contact.Id).ValueGeneratedNever();
+        builder.Entity<OfferedLanguage>(language =>
+        {
+            language.HasKey(l => l.Code);
+            language.Property(l => l.Code).HasMaxLength(3);
+        });
+        builder.Entity<ChangedText>(text =>
+        {
+            text.HasKey(t => new { t.Language, t.Key });
+            text.Property(t => t.Language).HasMaxLength(3);
+            text.Property(t => t.Key).HasMaxLength(100);
+        });
+        builder.Entity<LanguageRequest>(request =>
+        {
+            request.HasKey(r => new { r.Day, r.Language, r.Country, r.Chosen });
+            request.Property(r => r.Language).HasMaxLength(3);
+            request.Property(r => r.Country).HasMaxLength(2);
+        });
         builder.Entity<VisitCount>(count =>
         {
             count.HasKey(c => new { c.Day, c.What, c.Country, c.Device });

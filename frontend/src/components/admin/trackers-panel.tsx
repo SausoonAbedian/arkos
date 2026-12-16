@@ -3,12 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
 import { adminFetch, AdminError } from "@/lib/admin-api";
-import { everyWhile } from "@/lib/tracked";
+import { en } from "@/content/en";
 import { Field, fieldStyle, PrimaryButton, QuietButton } from "./ui";
 import type { Problem } from "./use-draft";
 import { useTrackers, type TrackerProblem, type Trackers, type TrackerState } from "./use-trackers";
 
-const INTERVALS = [30, 60, 180, 360, 720, 1440, 10080];
+const INTERVALS = [30, 60, 180, 360, 720, 1440, 10080] as const;
 
 const PROBLEMS: Record<TrackerProblem, (site: string) => string> = {
   unreachable: (site) => `${site} didn't give a usable answer. The page keeps its last good numbers, and the next refresh tries again.`,
@@ -48,7 +48,7 @@ export function TrackersPanel() {
 }
 
 function SettingsForm({ trackers, onSaved }: { trackers: Trackers; onSaved: () => Promise<void> }) {
-  const [form, setForm] = useState({ gitHubUser: trackers.gitHubUser ?? "", leetCodeUser: trackers.leetCodeUser ?? "", intervalMinutes: trackers.intervalMinutes });
+  const [form, setForm] = useState({ gitHubUser: trackers.gitHubUser ?? "", leetCodeUser: trackers.leetCodeUser ?? "", intervalMinutes: trackers.intervalMinutes as number });
   const [problems, setProblems] = useState<Problem[]>([]);
   const [notice, setNotice] = useState<string>();
   const error = (field: string) => problems.find((problem) => problem.field === field)?.message;
@@ -98,7 +98,7 @@ function SettingsForm({ trackers, onSaved }: { trackers: Trackers; onSaved: () =
         >
           {INTERVALS.map((minutes) => (
             <option key={minutes} value={minutes}>
-              {everyWhile(minutes).replace(/^e/, "E")}
+              {en[`tracked.every.${minutes}`].replace(/^e/, "E")}
             </option>
           ))}
         </select>

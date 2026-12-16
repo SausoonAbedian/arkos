@@ -13,9 +13,9 @@ export const newBlock = (title = "", blocks: Block[] = []): Block => ({
   blocks,
 });
 
-export const withText = (block: Block, change: Partial<BlockText>): Block => ({
+export const withText = (block: Block, change: Partial<BlockText>, language = "en"): Block => ({
   ...block,
-  text: { ...block.text, en: { ...block.text.en, ...change } },
+  text: { ...block.text, [language]: { ...block.text[language], ...change } },
 });
 
 export function findBlock(blocks: Block[], id: string): Block | undefined {

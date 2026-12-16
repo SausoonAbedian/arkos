@@ -12,8 +12,16 @@ public sealed record ContentBody
 
     public IEnumerable<Block> AllBlocks() => Blocks.SelectMany(block => block.WithDescendants());
 
-    public HeaderText HeaderIn(string language) =>
-        Header.GetValueOrDefault(language) ?? Header.GetValueOrDefault(Languages.Default) ?? new HeaderText();
+    /// <summary>The header in a language, with English for whatever isn't translated yet.</summary>
+    public HeaderText HeaderIn(string language)
+    {
+        var own = Header.GetValueOrDefault(language) ?? new HeaderText();
+        var english = Header.GetValueOrDefault(Languages.Default) ?? new HeaderText();
+        return new()
+        {
+            Title = Languages.Either(own.Title, english.Title), Subtitle = Languages.Either(own.Subtitle, english.Subtitle), Summary = Languages.Either(own.Summary, english.Summary),
+        };
+    }
 }
 
 /// <summary>The top of the page. On the resume the title is the person's name.</summary>
@@ -51,8 +59,18 @@ public sealed record Block
 
     public IReadOnlyList<Block> Blocks { get; init; } = [];
 
-    public BlockText In(string language) =>
-        Text.GetValueOrDefault(language) ?? Text.GetValueOrDefault(Languages.Default) ?? new BlockText();
+    /// <summary>The words in a language, with English for whatever isn't translated yet.</summary>
+    public BlockText In(string language)
+    {
+        var own = Text.GetValueOrDefault(language) ?? new BlockText();
+        var english = Text.GetValueOrDefault(Languages.Default) ?? new BlockText();
+        return new()
+        {
+            Title = Languages.Either(own.Title, english.Title), Subtitle = Languages.Either(own.Subtitle, english.Subtitle),
+            Location = Languages.Either(own.Location, english.Location), Body = Languages.Either(own.Body, english.Body),
+            PhotoDescription = Languages.Either(own.PhotoDescription, english.PhotoDescription),
+        };
+    }
 
     public IEnumerable<Block> WithDescendants() => Blocks.SelectMany(block => block.WithDescendants()).Prepend(this);
 }
@@ -77,4 +95,6 @@ public static class Languages
     public const string Default = "en";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string> { Default, "hy", "ru" };
+
+    public static string? Either(string? own, string? english) => string.IsNullOrWhiteSpace(own) ? english : own;
 }

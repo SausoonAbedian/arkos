@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { adminFetch, AdminError } from "@/lib/admin-api";
 import { ContactForm } from "./contact-form";
+import { LanguagesPanel } from "./languages-panel";
 import { PageEditor } from "./page-editor";
 import { ProjectsPicker } from "./projects-picker";
 import { SignIn } from "./sign-in";
@@ -20,6 +21,7 @@ const AREAS = [
   { id: "projects", label: "Projects", view: <ProjectsPicker /> },
   { id: "trackers", label: "Trackers", view: <TrackersPanel /> },
   { id: "visits", label: "Visits", view: <VisitsPanel /> },
+  { id: "languages", label: "Languages", view: <LanguagesPanel /> },
   { id: "contact", label: "Contact", view: <ContactForm /> },
 ];
 

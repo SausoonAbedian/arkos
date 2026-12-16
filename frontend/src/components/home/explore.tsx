@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { en } from "@/content/en";
+import { PAGES } from "@/components/site/pages";
+import { getText } from "@/content/server-text";
 import { CircuitDivider } from "./circuit-divider";
 
-export function Explore() {
+export async function Explore() {
+  const { t } = await getText();
   return (
     <section className="relative overflow-clip pb-32 sm:pb-44">
       <CircuitDivider flip />
@@ -11,16 +13,16 @@ export function Explore() {
         className="absolute inset-0 bg-[url(/traces.svg)] bg-[position:50%_60%] bg-no-repeat opacity-35 mask-[radial-gradient(70%_60%_at_80%_70%,black,transparent)]"
       />
       <div className="relative mx-auto mt-10 max-w-6xl px-5 sm:px-8">
-        <h2 className="rise-on-scroll text-4xl leading-tight font-medium sm:text-6xl">{en.explore.title}</h2>
+        <h2 className="rise-on-scroll text-4xl leading-tight font-medium sm:text-6xl">{t("explore.title")}</h2>
         <ul className="mt-14 border-t border-gold/25">
-          {en.nav.pages.map(({ href, label, summary }) => (
-            <li key={href} className="rise-on-scroll border-b border-gold/25">
+          {PAGES.map((page) => (
+            <li key={page} className="rise-on-scroll border-b border-gold/25">
               <Link
-                href={href}
+                href={`/${page}`}
                 className="group grid items-center gap-x-8 gap-y-2 py-8 transition-colors hover:bg-gold/5 sm:grid-cols-[16rem_1fr_auto] sm:px-4"
               >
-                <h3 className="text-3xl font-medium transition-colors group-hover:text-amber">{label}</h3>
-                <p className="text-lg text-ash">{summary}</p>
+                <h3 className="text-3xl font-medium transition-colors group-hover:text-amber">{t(`page.${page}`)}</h3>
+                <p className="text-lg text-ash">{t(`page.${page}.summary`)}</p>
                 <svg
                   aria-hidden
                   viewBox="0 0 64 24"

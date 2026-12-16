@@ -1,4 +1,6 @@
-import { en } from "@/content/en";
+"use client";
+
+import { useText } from "@/components/language/text-provider";
 import { formatDates, readableAddress, splitText, textOf, type Block, type Contact } from "@/lib/content";
 
 export function Prose({ text, className = "" }: { text: string | null | undefined; className?: string }) {
@@ -24,7 +26,8 @@ export function Prose({ text, className = "" }: { text: string | null | undefine
 }
 
 export function BlockDetails({ block, className = "" }: { block: Block; className?: string }) {
-  const parts = [formatDates(block, en.resume.present), textOf(block).location].filter(Boolean);
+  const { t, locale, language } = useText();
+  const parts = [formatDates(block, t("resume.present"), locale), textOf(block, language).location].filter(Boolean);
   return parts.length > 0 ? <p className={className}>{parts.join(" · ")}</p> : null;
 }
 
