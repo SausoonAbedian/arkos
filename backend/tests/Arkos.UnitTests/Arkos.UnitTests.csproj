@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="PdfPig" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

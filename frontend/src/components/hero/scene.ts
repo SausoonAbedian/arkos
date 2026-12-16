@@ -29,9 +29,11 @@ const FULLY_CHARGED = 6000;
 const LIGHTNING_SECONDS = 0.85;
 const SPARK_SECONDS = 1.1;
 const BLOOM = 0.16;
-/** This many frames in a row below 18 per second, and the still version is kinder. */
+/** Below 18 frames per second for this long without a break, and the still version is kinder. */
 const SLOW_FRAME = 1 / 18;
-const SLOW_FRAMES = 24;
+const SLOW_SECONDS = 0.7;
+/** One long pause, such as another program starting, counts for no more than this. */
+const LONGEST_FRAME = 0.25;
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
@@ -210,8 +212,8 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
     request = requestAnimationFrame(loop);
     const delta = (now - last) / 1000;
     last = now;
-    slow = delta > SLOW_FRAME ? slow + 1 : 0;
-    if (slow >= SLOW_FRAMES) return options.onTooSlow();
+    slow = delta > SLOW_FRAME ? slow + Math.min(delta, LONGEST_FRAME) : 0;
+    if (slow >= SLOW_SECONDS) return options.onTooSlow();
     draw(clamp(delta, 0, 0.05));
   }
   function run() {

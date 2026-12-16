@@ -6,7 +6,7 @@ Source code for [arkos.am](https://arkos.am), the Arkos website.
 | --- | --- |
 | `frontend` | The website: Next.js, TypeScript, Tailwind |
 | `backend` | The API: ASP.NET Core on .NET 10, PostgreSQL |
-| `deploy` | The self-updating dev site |
+| `deploy` | The self-updating dev site. After changing it, run `deploy/dev/install.ps1` again |
 | `design` | The Arkos logo files |
 
 ## Run it

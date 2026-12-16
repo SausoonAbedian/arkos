@@ -18,9 +18,11 @@ services:
         ARKOS_VERSION: ${ARKOS_VERSION:-local}
     environment:
       # Throwaway database on this machine only; real environments set their own password.
-      ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=local-only
+      ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=local-only;GSS Encryption Mode=Disable
+      ConnectionStrings__Blobs: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://blobs
     depends_on:
       db: { condition: service_healthy }
+      blobs: { condition: service_started }
 
   db:
     image: postgres:17-alpine
@@ -35,5 +37,12 @@ services:
       interval: 3s
       retries: 20
 
+  # Azure Blob Storage's emulator, for photos.
+  blobs:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck --silent
+    volumes: [blobs:/data]
+
 volumes:
   db:
+  blobs:

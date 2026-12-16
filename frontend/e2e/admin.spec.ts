@@ -1,19 +1,47 @@
+import type { Cookie } from "@playwright/test";
 import { createAccount, signIn, type Account } from "./admin-account";
-import { expect, test } from "./browser";
+import { expect, test, type Page } from "./browser";
 
 // These create an account and change content, so they only ever run against the local test copy of the site.
 test.skip(!!process.env.BASE_URL, "never runs against a real site");
 // Being turned away is expected here, and browsers log each refusal as an error.
-test.use({ allowedErrors: [/status of 401/] });
+test.use({ allowedErrors: [/status of (401|404|409|413|415|422)/] });
 
 test.describe.configure({ mode: "serial" });
 
 let account: Account;
+let session: Cookie[];
 
-test.beforeAll(async ({}, info) => {
+test.beforeAll(async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "one account, one run");
   account = await createAccount();
+  const context = await browser.newContext();
+  await signIn(await context.newPage(), account);
+  session = await context.cookies();
+  await context.close();
 });
+
+/** Signing in again for every test would run into the limit on sign-in attempts. */
+async function openAdmin(page: Page) {
+  await page.context().addCookies(session);
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Sign out" }).waitFor();
+}
+
+const saved = (page: Page) => expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible({ timeout: 10_000 });
+
+/** A picture made in the browser, so no test files are needed. */
+const picture = (page: Page, width: number, height: number) =>
+  page.evaluate(
+    async ([w, h]) => {
+      const canvas = new OffscreenCanvas(w, h);
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#d4a24c";
+      context.fillRect(0, 0, w, h);
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    },
+    [width, height],
+  );
 
 test("a wrong password is turned away, without saying which part was wrong", async ({ page }) => {
   await page.goto("/admin");
@@ -41,4 +69,147 @@ test("search engines are told to stay away from Admin", async ({ page, request }
   await page.goto("/admin");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /admin");
+});
+
+test("a resume is built from nested blocks, published, and downloaded", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/resume");
+  await expect(visitor.getByText("This page is being built.")).toBeVisible();
+
+  await openAdmin(page);
+  await page.getByLabel("Your name").fill("Ani Petrosyan");
+  await page.getByLabel("What you do").fill("Backend engineer");
+  await page.getByRole("button", { name: "Start with the usual resume sections" }).click();
+
+  const blocks = page.getByRole("navigation", { name: "Blocks" });
+  await blocks.getByRole("button", { name: "Experience" }).click();
+  await page.getByRole("button", { name: "Add a block inside" }).click();
+  await page.getByLabel("Title").fill("Example Works");
+  await page.getByLabel("From: year").fill("2021");
+  await page.getByLabel("From: month").selectOption("March");
+  await page.getByLabel("Still going on").check();
+  await page.getByLabel("Text", { exact: true }).fill("Led payments.\n\n- Cut costs by 40%");
+  await page.getByLabel("Skills or tags").fill("C#, PostgreSQL");
+  await page.getByRole("button", { name: "Add a block inside" }).click();
+  await page.getByLabel("Title").fill("Warehouse system");
+  // The last starter section is moved up one place.
+  await blocks.getByRole("button", { name: "Languages" }).click();
+  await page.getByRole("button", { name: "Move up" }).click();
+  await saved(page);
+
+  // Nothing is public before publishing, and a reload keeps the draft.
+  await visitor.reload();
+  await expect(visitor.getByText("This page is being built.")).toBeVisible();
+  await page.reload();
+  await expect(blocks.getByRole("button")).toHaveText([
+    "Top of the page", "Experience", "Example Works", "Warehouse system", "Education", "Projects", "Languages", "Skills",
+  ]);
+
+  await page.getByRole("button", { name: "Preview page" }).click();
+  await expect(page.getByRole("heading", { name: "Ani Petrosyan" })).toBeVisible();
+  await expect(page.getByText("Mar 2021 – Present")).toBeVisible();
+  const preview = page.waitForEvent("download");
+  await page.getByRole("button", { name: "PDF" }).click();
+  expect((await preview).suggestedFilename()).toBe("Ani-Petrosyan-Resume.pdf");
+
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+
+  await visitor.reload();
+  await expect(visitor.getByRole("heading", { level: 1, name: "Ani Petrosyan" })).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Warehouse system" })).toBeVisible();
+  await expect(visitor.getByRole("listitem").filter({ hasText: /^Cut costs by 40%$/ })).toBeVisible();
+  for (const [name, extension, start] of [["PDF", "pdf", "%PDF"], ["Word", "docx", "PK"], ["Markdown", "md", "# Ani Petrosyan"]]) {
+    const download = visitor.waitForEvent("download");
+    await visitor.getByRole("link", { name }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`Ani-Petrosyan-Resume.${extension}`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString("utf8").startsWith(start)).toBe(true);
+  }
+  expect(await visitor.context().cookies()).toEqual([]);
+  await visitor.context().close();
+});
+
+test("a removed block can be brought back, and blocks can be dragged", async ({ page }) => {
+  await openAdmin(page);
+  const blocks = page.getByRole("navigation", { name: "Blocks" });
+  await blocks.getByRole("button", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(blocks.getByRole("button", { name: "Projects" })).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(blocks.getByRole("button", { name: "Projects" })).toBeVisible();
+
+  await blocks.getByRole("button", { name: "Skills" }).dragTo(blocks.getByRole("button", { name: "Education" }), { targetPosition: { x: 60, y: 2 } });
+  await expect(blocks.getByRole("button")).toHaveText([
+    "Top of the page", "Experience", "Example Works", "Warehouse system", "Skills", "Education", "Projects", "Languages",
+  ]);
+  await saved(page);
+});
+
+test("About shows a photo and contact links, and says what to fix before publishing", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Contact" }).click();
+  await page.getByLabel("Email address").fill("ani@example.test");
+  await page.getByLabel("GitHub").fill("github.com/ani");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Use the full address, starting with https://github.com/.")).toBeVisible();
+  await page.getByLabel("GitHub").fill("https://github.com/ani");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "About" }).click();
+  await page.getByLabel("Headline", { exact: true }).fill("Software that leads");
+  await page.getByRole("button", { name: "Add a section" }).click();
+  await page.getByLabel("Title").fill("Who is behind it");
+  const chooser = page.getByLabel("Add a photo");
+  await chooser.setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
+  await expect(page.getByText("That file can't be used.")).toBeVisible();
+  await chooser.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from(await picture(page, 900, 600)) });
+  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Describe the photo, for people who can't see it.").first()).toBeVisible();
+  await page.getByLabel("What the photo shows").fill("A golden rectangle");
+  await saved(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/about");
+  await expect(visitor.getByRole("heading", { level: 1, name: "Software that leads" })).toBeVisible();
+  const photo = visitor.getByRole("img", { name: "A golden rectangle" });
+  await photo.scrollIntoViewIfNeeded();
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(visitor.getByRole("link", { name: "ani@example.test" })).toHaveAttribute("href", "mailto:ani@example.test");
+  await visitor.context().close();
+});
+
+test("large photos get through, and ones over 10 MB are refused", async ({ page }) => {
+  await openAdmin(page);
+  const send = (bytes: number) =>
+    page.evaluate(async (size) => {
+      // Random bytes don't compress, so this reaches the API at full size.
+      const body = new Uint8Array(size);
+      for (let at = 0; at < size; at += 65_536) crypto.getRandomValues(body.subarray(at, Math.min(at + 65_536, size)));
+      return (await fetch("/api/admin/photos", { method: "POST", headers: { "X-Arkos-Admin": "1" }, body })).status;
+    }, bytes);
+  // Not a photo, so 415 proves that all of it arrived and was looked at.
+  expect(await send(10 * 1024 * 1024 - 10)).toBe(415);
+  expect(await send(10 * 1024 * 1024 + 10)).toBe(413);
+});
+
+test("two windows can't overwrite each other", async ({ page, context }) => {
+  await openAdmin(page);
+  const other = await context.newPage();
+  await other.goto("/admin");
+  await other.getByLabel("What you do").fill("Changed in the other window");
+  await saved(other);
+  await page.getByLabel("What you do").fill("Changed here");
+  await expect(page.getByText("this page was changed in another window")).toBeVisible();
+  await page.getByRole("button", { name: "Load the newer version" }).click();
+  await expect(page.getByLabel("What you do")).toHaveValue("Changed in the other window");
 });

@@ -14,9 +14,11 @@ services:
     image: ghcr.io/sausoonabedian/arkos-api:dev
     restart: unless-stopped
     environment:
-      ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=${DB_PASSWORD:?}
+      ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=${DB_PASSWORD:?};GSS Encryption Mode=Disable
+      ConnectionStrings__Blobs: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://blobs
     depends_on:
       db: { condition: service_healthy }
+      blobs: { condition: service_started }
 
   db:
     image: postgres:17-alpine
@@ -31,5 +33,13 @@ services:
       interval: 5s
       retries: 20
 
+  # Azure Blob Storage's emulator, for photos.
+  blobs:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    restart: unless-stopped
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck --silent
+    volumes: [blobs:/data]
+
 volumes:
   db:
+  blobs:

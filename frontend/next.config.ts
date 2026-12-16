@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  // Photos can be up to 10 MB. A larger one has to arrive whole enough for the API to refuse it.
+  experimental: { proxyClientMaxBodySize: "11mb" },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"] },

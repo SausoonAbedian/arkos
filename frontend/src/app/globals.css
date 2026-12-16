@@ -53,6 +53,48 @@ p {
   );
 }
 
+/* The resume's timeline: a wire with a pad at each stop, which lights up as it is read. */
+.circuit-rail::before,
+.circuit-rail::after {
+  content: "";
+  position: absolute;
+  top: 0.9rem;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: rgb(212 162 76 / 0.25);
+}
+
+.circuit-rail::after {
+  background: linear-gradient(var(--color-hot), var(--color-amber));
+  box-shadow: 0 0 12px rgb(255 201 104 / 0.6);
+  transform-origin: top;
+  scale: 1 0;
+}
+
+.circuit-stop::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0.15rem;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-gold);
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+
+.circuit-stop::after {
+  content: "";
+  position: absolute;
+  top: calc(0.15rem + 7px);
+  left: 16px;
+  width: 1rem;
+  height: 2px;
+  background: rgb(212 162 76 / 0.5);
+}
+
 /* --- Opening animation ---
    html[data-intro] is "play" while it runs. Without JavaScript it is never set, so nothing is ever hidden. */
 [data-intro] .after-impact {
@@ -118,6 +160,12 @@ p {
       animation-range: entry 20% cover 45%;
     }
 
+    .circuit-rail::after {
+      animation: light-up linear both;
+      animation-timeline: view();
+      animation-range: cover 25% cover 75%;
+    }
+
     .rise-on-scroll {
       animation: rise ease-out both;
       animation-timeline: view();
@@ -129,6 +177,11 @@ p {
 @keyframes draw {
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
+}
+
+@keyframes light-up {
+  from { scale: 1 0; }
+  to { scale: 1 1; }
 }
 
 @keyframes rise {

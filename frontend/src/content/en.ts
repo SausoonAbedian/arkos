@@ -35,5 +35,15 @@ export const en = {
   },
   explore: { title: "See for yourself" },
   soon: "This page is being built.",
+  resume: {
+    untitled: "Resume",
+    present: "Present",
+    download: "Download",
+    formats: { pdf: "PDF", docx: "Word", md: "Markdown" },
+    filter: "Show work that used",
+    work: (count: number) => (count === 1 ? "One piece of work" : `${count} pieces of work`),
+  },
+  about: { contact: "Get in touch" },
+  error: { title: "This page can't load right now", retry: "Try again" },
   footer: { copyright: "© 2026 Sausoon Abedian. All rights reserved." },
 } as const;

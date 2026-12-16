@@ -1,5 +1,8 @@
 using Arkos.Api.Admin;
+using Arkos.Api.Content;
 using Arkos.Api.Data;
+using Arkos.Api.Photos;
+using Arkos.Api.Resume;
 using Arkos.Api.Security;
 using Arkos.Api.Status;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -21,6 +24,11 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<ArkosDbContext>("database")
     .AddCheck<DatabaseMigrator>("migrations");
 builder.Services.AddArkosSecurity(builder.Configuration);
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ContentService>();
+builder.Services.AddScoped<PhotoService>();
+builder.Services.AddSingleton<PhotoStorage>();
 
 var app = builder.Build();
 
@@ -38,7 +46,14 @@ app.UseAuthorization();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");
 app.MapStatus();
-app.MapAdmin();
+app.MapPublicContent();
+app.MapPhotos();
+app.MapResume();
+
+var admin = app.MapAdmin();
+admin.MapAdminContent();
+admin.MapAdminPhotos();
+admin.MapAdminResume();
 
 await app.RunAsync();
 return 0;

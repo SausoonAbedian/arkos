@@ -14,7 +14,11 @@ public static class SecuritySetup
     /// <summary>The limit for sign-in attempts from one address. The account itself also locks; see below.</summary>
     public const string SignInLimit = "sign-in";
 
+    /// <summary>The limit for resume downloads from one address.</summary>
+    public const string DownloadLimit = "download";
+
     private const int SignInAttemptsPerMinute = 10;
+    private const int DownloadsPerMinute = 30;
 
     /// <summary>For everyone together, so faking addresses doesn't get around the limit per address.</summary>
     private const int AllSignInAttemptsPerMinute = 40;
@@ -79,6 +83,7 @@ public static class SecuritySetup
                     ? RateLimitPartition.GetFixedWindowLimiter("sign-in", _ => PerMinute(AllSignInAttemptsPerMinute))
                     : RateLimitPartition.GetNoLimiter(""));
             options.AddPolicy(SignInLimit, context => PerAddress(context, SignInAttemptsPerMinute));
+            options.AddPolicy(DownloadLimit, context => PerAddress(context, DownloadsPerMinute));
         });
     }
 

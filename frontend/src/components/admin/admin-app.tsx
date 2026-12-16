@@ -2,17 +2,37 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { adminFetch, AdminError } from "@/lib/admin-api";
+import { ContactForm } from "./contact-form";
+import { PageEditor } from "./page-editor";
 import { SignIn } from "./sign-in";
 import { QuietButton } from "./ui";
 
 type Session = { email: string };
 
+const AREAS = [
+  { id: "resume", label: "Resume", view: <PageEditor key="resume" page="resume" /> },
+  { id: "about", label: "About", view: <PageEditor key="about" page="about" /> },
+  { id: "contact", label: "Contact", view: <ContactForm /> },
+];
+
+const onHashChange = (listener: () => void) => {
+  addEventListener("hashchange", listener);
+  return () => removeEventListener("hashchange", listener);
+};
+
+/** The open area is in the address, so a reload or the back button lands in the same place. */
+function useArea() {
+  const hash = useSyncExternalStore(onHashChange, () => location.hash.slice(1), () => "");
+  return AREAS.find(({ id }) => id === hash) ?? AREAS[0];
+}
+
 export function AdminApp() {
   // undefined: still asking; null: signed out
   const [session, setSession] = useState<Session | null>();
   const [unreachable, setUnreachable] = useState(false);
+  const area = useArea();
 
   const check = useCallback(async () => {
     try {
@@ -54,9 +74,21 @@ export function AdminApp() {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8">
-        <h1 className="text-3xl font-medium">Admin</h1>
-        <p className="mt-4 text-ash">You&apos;re signed in.</p>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 pt-8 sm:px-8">
+        <h1 className="sr-only">Admin: {area.label}</h1>
+        <nav aria-label="Admin" className="mb-4 flex gap-8">
+          {AREAS.map(({ id, label }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              aria-current={id === area.id ? "page" : undefined}
+              className={`border-b-2 pb-2 font-display text-2xl transition-colors ${id === area.id ? "border-amber" : "border-transparent text-ash hover:text-ivory"}`}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+        {area.view}
       </main>
     </>
   );

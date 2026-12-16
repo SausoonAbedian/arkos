@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Arkos.Api.Admin;
 using Arkos.Api.Data;
 using Arkos.IntegrationTests;
@@ -7,20 +8,31 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Testcontainers.Azurite;
 using Testcontainers.PostgreSql;
 
 [assembly: AssemblyFixture(typeof(DatabaseServer))]
 
 namespace Arkos.IntegrationTests;
 
-/// <summary>One PostgreSQL for the whole run; each test class gets its own empty database on it.</summary>
+/// <summary>One PostgreSQL and one photo store for the whole run; each test gets its own empty database.</summary>
 public sealed class DatabaseServer : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
-    public async ValueTask InitializeAsync() => await _container.StartAsync(TestContext.Current.CancellationToken);
+    private readonly AzuriteContainer _blobs = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.38.0")
+        .WithCommand("--skipApiVersionCheck").Build();
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    public string Blobs => _blobs.GetConnectionString();
+
+    public async ValueTask InitializeAsync() => await Task.WhenAll(
+        _container.StartAsync(TestContext.Current.CancellationToken), _blobs.StartAsync(TestContext.Current.CancellationToken));
+
+    public async ValueTask DisposeAsync()
+    {
+        await _container.DisposeAsync();
+        await _blobs.DisposeAsync();
+    }
 
     public string NewDatabase() =>
         _container.GetConnectionString().Replace("Database=postgres", $"Database=test_{Guid.NewGuid():N}", StringComparison.Ordinal);
@@ -39,7 +51,7 @@ public sealed class ApiFixture(DatabaseServer server) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        Api = Create(_connectionString);
+        Api = Create(_connectionString, server.Blobs);
         await WaitUntilReadyAsync(Api);
         var (exitCode, output) = await RunCommandAsync(["create"], [Email], [Password, Password]);
         Assert.True(exitCode == 0, output);
@@ -47,9 +59,10 @@ public sealed class ApiFixture(DatabaseServer server) : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await Api.DisposeAsync();
 
-    public static WebApplicationFactory<Program> Create(string connectionString) =>
+    public static WebApplicationFactory<Program> Create(string connectionString, string? blobs = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
             .UseSetting("ConnectionStrings:Arkos", connectionString)
+            .UseSetting("ConnectionStrings:Blobs", blobs)
             .ConfigureLogging(logging => logging.ClearProviders()));
 
     /// <summary>The API creates and updates its own database when it starts.</summary>
@@ -79,6 +92,15 @@ public sealed class ApiFixture(DatabaseServer server) : IAsyncLifetime
             client.DefaultRequestHeaders.Add(AdminEndpoints.RequiredHeader, "1");
         }
 
+        return client;
+    }
+
+    public async Task<HttpClient> CreateSignedInClientAsync()
+    {
+        var client = CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        (await client.PostAsJsonAsync("/api/admin/sign-in", new SignInRequest(Email, Password), ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/admin/sign-in/code", new CodeRequest(Authenticator.CodeFor(AuthenticatorKey)), ct)).EnsureSuccessStatusCode();
         return client;
     }
 

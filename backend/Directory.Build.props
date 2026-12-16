@@ -6,6 +6,8 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Names that clash with keywords in Visual Basic, which nothing here is used from. -->
+    <NoWarn>$(NoWarn);CA1716</NoWarn>
     <!-- Known-vulnerable packages, direct or indirect, fail the build. -->
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>

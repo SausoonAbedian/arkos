@@ -1,26 +1,47 @@
-/** Why a request to the admin API failed. */
+type Problem = { blockId: string | null; field: string; message: string };
+
+/** Why a request to the admin API failed. Status 0 means it never answered. */
 export class AdminError extends Error {
   constructor(
     readonly status: number,
-    readonly retryAfter?: number,
+    readonly problems: Problem[] = [],
   ) {
     super(`The admin API answered ${status}`);
   }
 }
 
+type Options = { method?: string; json?: unknown; body?: BodyInit };
+
 /** Every admin request goes through here: the API refuses any that lack this header. */
-export async function adminFetch<T = void>(path: string, init?: { method?: string; json?: unknown; body?: BodyInit }): Promise<T> {
+async function send(path: string, options?: Options): Promise<Response> {
   const response = await fetch(`/api/admin${path}`, {
-    method: init?.method ?? (init ? "POST" : "GET"),
+    method: options?.method ?? (options ? "POST" : "GET"),
     headers: {
       "X-Arkos-Admin": "1",
-      ...(init?.json !== undefined && { "Content-Type": "application/json" }),
+      ...(options?.json !== undefined && { "Content-Type": "application/json" }),
     },
-    body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,
+    body: options?.json !== undefined ? JSON.stringify(options.json) : options?.body,
     cache: "no-store",
   }).catch(() => {
     throw new AdminError(0);
   });
-  if (!response.ok) throw new AdminError(response.status, Number(response.headers.get("Retry-After")) || undefined);
+  if (response.ok) return response;
+  const details = response.status === 422 ? ((await response.json()) as { problems: Problem[] }) : undefined;
+  throw new AdminError(response.status, details?.problems);
+}
+
+export async function adminFetch<T = void>(path: string, options?: Options): Promise<T> {
+  const response = await send(path, options);
   return (response.headers.get("Content-Type")?.includes("json") ? await response.json() : undefined) as T;
+}
+
+/** Saves a file from the admin API, under the name the API gives it. */
+export async function downloadFile(path: string) {
+  const response = await send(path);
+  const name = response.headers.get("Content-Disposition")?.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = name ? decodeURIComponent(name) : "resume";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }

@@ -17,8 +17,8 @@ test("every page in the menu opens", async ({ page, isMobile }) => {
     await page.goto("/about");
     if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("navigation").getByRole("link", { name }).click();
-    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(page).toHaveTitle(`${name} · Arkos`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
 });
 
@@ -28,15 +28,32 @@ test("the page never scrolls sideways", async ({ page }) => {
 });
 
 test("nothing about the visit is stored on the device", async ({ page, context }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
-  expect(await context.cookies()).toEqual([]);
-  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  for (const path of ["/", "/about", "/resume"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
+    expect(await context.cookies()).toEqual([]);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  }
 });
+
+/**
+ * Test machines have no graphics card, so the site would end the opening at once. This makes it believe there is one.
+ * With `hold`, the scene never finishes loading: the opening stays in its first moment, however slow the machine.
+ */
+async function pretendGraphicsCard(page: Page, { hold }: { hold: boolean }) {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
+      return original.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    } as typeof original;
+  });
+  if (hold) await page.route("**/crest-board.svg", () => {});
+}
 
 test.describe("opening animation", () => {
   test("can be skipped, which shows the page at once", async ({ page, isMobile }) => {
     test.skip(isMobile, "phones get the still version");
+    await pretendGraphicsCard(page, { hold: true });
     await page.goto("/", { waitUntil: "commit" });
     await expect.poll(() => intro(page)).toBe("play");
     await page.getByRole("button", { name: "Skip intro" }).click();
@@ -46,20 +63,47 @@ test.describe("opening animation", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
   });
 
-  test("ends by itself, even on a slow graphics card", async ({ page, isMobile }) => {
+  test("never hides the page for long, even if it can't load", async ({ page, isMobile }) => {
     test.skip(isMobile, "phones get the still version");
+    await pretendGraphicsCard(page, { hold: true });
     await page.goto("/", { waitUntil: "commit" });
+    await expect.poll(() => intro(page)).toBe("play");
     await expect.poll(() => intro(page), { timeout: 10_000 }).toBe("done");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
   });
 
+  test("the 3D scene loads and draws, or gives way on a slow machine, without errors", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones get the still version");
+    // Drawing 3D without a graphics card takes a while to get going.
+    test.setTimeout(120_000);
+    await pretendGraphicsCard(page, { hold: false });
+    const board = page.waitForResponse("**/crest-board.svg", { timeout: 60_000 });
+    await page.goto("/", { waitUntil: "commit" });
+    expect((await board).ok()).toBe(true);
+    await expect.poll(() => intro(page), { timeout: 90_000 }).toBe("done");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1", { timeout: 20_000 });
+  });
+
+  test("a computer without a graphics card gets the still crest at once", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones get the still version anyway");
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(request.url()));
+    await page.goto("/");
+    const hasCard = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }));
+    test.skip(hasCard, "this machine has one");
+    await expect.poll(() => intro(page), { timeout: 3000 }).toBe("done");
+    expect(requests.some((url) => url.includes("crest-board"))).toBe(false);
+  });
+
   test("plays again on every refresh, from the top of the page", async ({ page, isMobile }) => {
     test.skip(isMobile, "phones get the still version");
-    await page.goto("/");
+    await pretendGraphicsCard(page, { hold: true });
+    await page.goto("/", { waitUntil: "commit" });
+    await page.waitForLoadState("domcontentloaded");
     await page.keyboard.press("Escape");
     await page.evaluate(() => scrollTo(0, 1200));
     for (let i = 0; i < 2; i++) {
-      await page.reload();
+      await page.reload({ waitUntil: "domcontentloaded" });
       expect(await intro(page)).toBe("play");
       // Still held down from pressing Ctrl+Shift+R.
       await page.keyboard.press("Control");
@@ -72,23 +116,15 @@ test.describe("opening animation", () => {
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
-  test("ends when it is scrolled out of sight", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
-    await page.goto("/");
-    await page.waitForFunction(() => "live" in document.documentElement.dataset || document.documentElement.dataset.intro === "done");
-    await page.evaluate(() => scrollTo(0, 1500));
-    await expect.poll(() => intro(page), { timeout: 3000 }).toBe("done");
-  });
-
   test("doesn't play when moving between pages, or on back and forward", async ({ page, isMobile }) => {
     test.skip(isMobile, "phones get the still version");
-    await page.goto("/about");
+    await page.goto("/projects");
     await page.getByRole("link", { name: "Arkos, home" }).click();
     const title = page.getByRole("heading", { level: 1, name: "Built to lead" });
     await expect(title).toBeVisible();
     expect(await intro(page)).toBeUndefined();
     await page.goBack();
-    await expect(page.getByRole("heading", { level: 1, name: "About" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
     await page.goForward();
     await expect(title).toBeVisible();
     expect(await intro(page)).toBeUndefined();

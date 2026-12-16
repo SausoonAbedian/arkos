@@ -5,6 +5,16 @@ import { endIntro, introIsPlaying, LIVE_QUERY, skipsIntro } from "./intro";
 import type { HeroScene } from "./scene";
 
 /**
+ * Without a working graphics card the browser would draw the scene with the processor, and freeze the page for
+ * many seconds. Asking for a context that refuses to do that tells the two apart, before any 3D code is downloaded.
+ */
+function hasGraphicsCard(): boolean {
+  const context = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  context?.getExtension("WEBGL_lose_context")?.loseContext();
+  return context !== null;
+}
+
+/**
  * Holds the still crest, and puts the live one in its place where the device suits it.
  * The 3D code is only downloaded in that case.
  */
@@ -32,6 +42,7 @@ export function HeroStage({ children, skipLabel }: { children: ReactNode; skipLa
     };
 
     const start = async () => {
+      if (!hasGraphicsCard()) return stop();
       const own = ++attempt;
       try {
         const { createHeroScene } = await import("./scene");
