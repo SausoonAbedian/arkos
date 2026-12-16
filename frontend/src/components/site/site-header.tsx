@@ -19,8 +19,8 @@ export function SiteHeader() {
       onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-x-2 px-5 sm:px-8 md:gap-x-8">
-        <Link href="/" aria-label={t("nav.home")} onClick={() => setOpen(false)} className="mr-auto">
-          <Image src="/arkos-logo.svg" alt="" width={149} height={32} unoptimized priority />
+        <Link href="/" aria-label={t("nav.home")} onClick={() => setOpen(false)} className="mr-auto py-3">
+          <Image src="/arkos-wordmark.svg" alt="" width={127} height={22} unoptimized priority />
         </Link>
 
         <nav

@@ -42,7 +42,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         className="absolute inset-0 bg-[url(/traces.svg)] bg-center bg-no-repeat opacity-35 mask-[radial-gradient(60%_70%_at_50%_50%,transparent_25%,black_60%,transparent)]"
       />
       <form key={step} onSubmit={submit} className="relative w-full max-w-sm space-y-5">
-        <Image src="/arkos-logo.svg" alt="Arkos" width={186} height={40} unoptimized priority />
+        <Image src="/arkos-wordmark.svg" alt="Arkos" width={173} height={30} unoptimized priority />
         <h1 className="pt-4 text-3xl font-medium">{step === "password" ? "Sign in" : "Enter your code"}</h1>
         {step === "password" ? (
           <>

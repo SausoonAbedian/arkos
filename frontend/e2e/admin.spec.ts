@@ -28,6 +28,7 @@ async function openAdmin(page: Page) {
   await page.getByRole("button", { name: "Sign out" }).waitFor();
 }
 
+// Visitor pages arrive in a hidden container first, so their texts are looked for in "main", where people see them.
 const saved = (page: Page) => expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible({ timeout: 10_000 });
 
 /** A picture made in the browser, so no test files are needed. */
@@ -75,7 +76,7 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   test.setTimeout(90_000);
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/resume");
-  await expect(visitor.getByText("This page is being built.")).toHaveCount(1);
+  await expect(visitor.getByRole("main").getByText("This page is being built.")).toBeVisible();
 
   await openAdmin(page);
   await page.getByLabel("Your name").fill("Ani Petrosyan");
@@ -100,7 +101,7 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
 
   // Nothing is public before publishing, and a reload keeps the draft.
   await visitor.reload();
-  await expect(visitor.getByText("This page is being built.")).toHaveCount(1);
+  await expect(visitor.getByRole("main").getByText("This page is being built.")).toBeVisible();
   await page.reload();
   await expect(blocks.getByRole("button")).toHaveText([
     "Top of the page", "Experience", "Example Works", "Warehouse system", "Education", "Projects", "Languages", "Skills",
@@ -208,11 +209,11 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
   // Languages arrive a moment after a project is added.
   await expect(async () => {
     await visitor.goto("/projects");
-    await expect(visitor.getByText("C# 90%")).toBeVisible({ timeout: 1000 });
+    await expect(visitor.getByRole("main").getByText("C# 90%")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
   await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["route-planner", "ledger"]);
   await expect(visitor.getByText("Scribbles")).toBeHidden();
-  await expect(visitor.getByText(/^Updated .* Checked every 6 hours\.$/)).toBeVisible();
+  await expect(visitor.getByRole("main").getByText(/^Updated .* Checked every 6 hours\.$/)).toBeVisible();
   await expect(visitor.getByRole("link", { name: "View the code: ledger" })).toHaveAttribute("href", "https://github.com/ani-example/ledger");
   await visitor.context().close();
 });
@@ -221,7 +222,7 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/leetcode");
   await expect(visitor.getByRole("img", { name: "3 problems solved: 33% easy, 33% medium, 33% hard" })).toBeVisible();
-  await expect(visitor.getByText("Showing 2 of 3 so far.")).toBeVisible();
+  await expect(visitor.getByRole("main").getByText("Showing 2 of 3 so far.")).toBeVisible();
 
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Trackers" }).click();
@@ -235,7 +236,7 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
 
   await expect(async () => {
     await visitor.reload();
-    await expect(visitor.getByText("Trapping Rain Water")).toBeVisible({ timeout: 1000 });
+    await expect(visitor.getByRole("main").getByText("Trapping Rain Water")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
   await visitor.getByLabel("Search by number or name").fill("146");
   await expect(visitor.getByRole("status").filter({ hasText: "1 of 3 problems" })).toBeVisible();

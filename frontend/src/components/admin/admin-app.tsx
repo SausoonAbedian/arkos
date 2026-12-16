@@ -73,8 +73,8 @@ export function AdminApp() {
     <>
       <header className="border-b border-gold/15">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" aria-label="Arkos, home">
-            <Image src="/arkos-logo.svg" alt="" width={149} height={32} unoptimized priority />
+          <Link href="/" aria-label="Arkos, home" className="py-3">
+            <Image src="/arkos-wordmark.svg" alt="" width={127} height={22} unoptimized priority />
           </Link>
           <div className="flex items-center gap-5 text-sm">
             <span className="hidden text-ash sm:inline">{session.email}</span>
