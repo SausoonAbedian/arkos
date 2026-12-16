@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { endIntro, introIsPlaying, LIVE_QUERY } from "./intro";
+import { endIntro, introIsPlaying, LIVE_QUERY, skipsIntro } from "./intro";
 import type { HeroScene } from "./scene";
 
 /**
@@ -62,14 +62,14 @@ export function HeroStage({ children, skipLabel }: { children: ReactNode; skipLa
 
     const onChange = () => (query.matches ? void start() : stop());
     query.addEventListener("change", onChange);
-    // Any key skips, so nobody tabs through links they can't see yet.
-    addEventListener("keydown", skip);
+    const onKey = (event: KeyboardEvent) => skipsIntro(event) && skip();
+    addEventListener("keydown", onKey);
     addEventListener("wheel", skip, { passive: true });
     if (query.matches) void start();
 
     return () => {
       query.removeEventListener("change", onChange);
-      removeEventListener("keydown", skip);
+      removeEventListener("keydown", onKey);
       removeEventListener("wheel", skip);
       release();
       // Leaving the page ends the intro. In development React also unmounts once and comes straight back.

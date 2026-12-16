@@ -225,6 +225,8 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
   const resize = new ResizeObserver(layout);
   const visibility = new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
+    // Scrolled away during the intro: the rest of the page shouldn't wait for it.
+    if (!onScreen) options.onText();
     run();
   });
 

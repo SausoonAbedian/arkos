@@ -17,21 +17,37 @@ export const LIVE_QUERY = "(min-width: 64rem) and (pointer: fine) and (prefers-r
 /** If the scene hasn't taken over by now, the page shows itself anyway. */
 const FAILSAFE_MS = 7000;
 
+/** Keys that may still be held down from refreshing the page. They don't count as skipping. */
+const REFRESH_KEYS = "^(Control|Shift|Alt|Meta|F5)$";
+
+/** Any other key skips, so nobody tabs through links they can't see yet. */
+export const skipsIntro = (event: KeyboardEvent) => !event.repeat && !new RegExp(REFRESH_KEYS).test(event.key);
+
 /**
  * Runs before the first paint, so the crest doesn't flash up and vanish. It plays when someone arrives at the
- * site, but not on a reload, on back and forward, or when coming from another page here. Nothing is stored
- * on the visitor's device to decide that.
+ * site and every time they refresh, but not when moving between pages here or on back and forward.
+ * Nothing is stored on the visitor's device to decide that.
  */
 export const introScript = `(() => {
   const root = document.documentElement;
-  const arrived = performance.getEntriesByType("navigation")[0]?.type === "navigate";
-  const fromHere = document.referrer.startsWith(location.origin + "/");
-  if (!arrived || fromHere || location.hash || !matchMedia("${LIVE_QUERY}").matches) return;
+  const type = performance.getEntriesByType("navigation")[0]?.type;
+  const arrived = type === "navigate" && !document.referrer.startsWith(location.origin + "/");
+  if (!(arrived || type === "reload") || location.hash || !matchMedia("${LIVE_QUERY}").matches) return;
   root.dataset.intro = "play";
-  const end = () => { if (root.dataset.intro === "play") root.dataset.intro = "done"; };
+  // While a refreshed page loads, the browser returns to where the visitor had scrolled, out of sight of the
+  // animation. Stay at the top instead, until it has loaded or the visitor does something.
+  const stayOnTop = () => scrollTo({ top: 0, behavior: "instant" });
+  const letGo = () => removeEventListener("scroll", stayOnTop);
+  addEventListener("scroll", stayOnTop);
+  addEventListener("load", () => setTimeout(letGo, 300));
+  addEventListener("pointerdown", letGo, { once: true });
+  const end = () => {
+    letGo();
+    if (root.dataset.intro === "play") root.dataset.intro = "done";
+  };
   setTimeout(end, ${FAILSAFE_MS});
   // Skipping works from the first frame, before the rest of the page's code has loaded.
-  addEventListener("keydown", end, { once: true });
+  addEventListener("keydown", (event) => event.repeat || /${REFRESH_KEYS}/.test(event.key) || end());
   addEventListener("wheel", end, { once: true, passive: true });
   addEventListener("click", (event) => event.target.closest(".skip-intro") && end());
 })()`;

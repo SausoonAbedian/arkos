@@ -64,11 +64,44 @@ test.describe("opening animation", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
   });
 
-  test("doesn't play again when coming back from another page", async ({ page, isMobile }) => {
+  test("plays again on every refresh, from the top of the page", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones get the still version");
+    await page.goto("/");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => scrollTo(0, 1200));
+    for (let i = 0; i < 2; i++) {
+      await page.reload();
+      expect(await intro(page)).toBe("play");
+      // Still held down from pressing Ctrl+Shift+R.
+      await page.keyboard.press("Control");
+      expect(await intro(page)).toBe("play");
+    }
+    await page.keyboard.press("Escape");
+    expect(await intro(page)).toBe("done");
+    // Browsers put the old scroll position back a moment after loading.
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test("ends when it is scrolled out of sight", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones get the still version");
+    await page.goto("/");
+    await page.waitForFunction(() => "live" in document.documentElement.dataset || document.documentElement.dataset.intro === "done");
+    await page.evaluate(() => scrollTo(0, 1500));
+    await expect.poll(() => intro(page), { timeout: 3000 }).toBe("done");
+  });
+
+  test("doesn't play when moving between pages, or on back and forward", async ({ page, isMobile }) => {
     test.skip(isMobile, "phones get the still version");
     await page.goto("/about");
     await page.getByRole("link", { name: "Arkos, home" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Built to lead" })).toBeVisible();
+    const title = page.getByRole("heading", { level: 1, name: "Built to lead" });
+    await expect(title).toBeVisible();
+    expect(await intro(page)).toBeUndefined();
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "About" })).toBeVisible();
+    await page.goForward();
+    await expect(title).toBeVisible();
     expect(await intro(page)).toBeUndefined();
   });
 
