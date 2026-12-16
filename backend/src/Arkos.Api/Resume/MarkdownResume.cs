@@ -49,7 +49,8 @@ public static partial class MarkdownResume
 
         if (node.Tags.Count > 0)
         {
-            Line(text, Plain(string.Join(", ", node.Tags)));
+            // With a name, so it's clear what they are, also when this file is uploaded again.
+            Line(text, $"Skills: {Plain(string.Join(", ", node.Tags))}");
         }
 
         foreach (var child in node.Children)
@@ -78,6 +79,6 @@ public static partial class MarkdownResume
     [GeneratedRegex(@"[\\`*_\[\]<>]")]
     private static partial Regex Special();
 
-    [GeneratedRegex(@"^(?:[#+-]|\d+(?=[.)]))")]
+    [GeneratedRegex(@"^[#+-]|(?<=^\d+)[.)]")]
     private static partial Regex LineStart();
 }

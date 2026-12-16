@@ -43,7 +43,7 @@ public class ResumeFileTests
 
             <https://example.com/work>
 
-            C#, PostgreSQL
+            Skills: C#, PostgreSQL
 
             #### Պահեստի համակարգ
 
@@ -51,6 +51,17 @@ public class ResumeFileTests
 
             """.ReplaceLineEndings("\n"),
             text);
+    }
+
+    [Theory]
+    [InlineData("2021. A good year", @"2021\. A good year")]
+    [InlineData("1) First", @"1\) First")]
+    [InlineData("# Not a heading", @"\# Not a heading")]
+    [InlineData("Version 2. Better", "Version 2. Better")]
+    public void Markdown_does_not_take_text_for_formatting(string summary, string expected)
+    {
+        var body = new ContentBody { Header = new Dictionary<string, HeaderText> { ["en"] = new() { Title = "Ani", Summary = summary } } };
+        Assert.Equal($"# Ani\n\n{expected}\n", Encoding.UTF8.GetString(MarkdownResume.Write(ResumeDocument.From(body, new ContactDetails()))));
     }
 
     [Fact]

@@ -8,6 +8,7 @@ import type { Block, Contact, ContentBody, PageKey } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
 import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, stepBlock, updateBlock, type Step } from "./block-tree";
 import { nameOf, Outline } from "./outline";
+import { ResumeUpload } from "./resume-upload";
 import { PrimaryButton, QuietButton } from "./ui";
 import { useDraft, type SaveState } from "./use-draft";
 
@@ -38,7 +39,9 @@ export function PageEditor({ page }: { page: PageKey }) {
   const { draft, state, problems, change, save, publish, load, addPhoto } = useDraft(page);
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<Contact>();
-  const [removed, setRemoved] = useState<{ name: string; body: ContentBody }>();
+  /** What was just taken out, and the page as it was before. */
+  const [removed, setRemoved] = useState<{ text: string; body: ContentBody }>();
+  const [uploadNotes, setUploadNotes] = useState<string[]>([]);
   const [notice, setNotice] = useState<string>();
   const [publishing, setPublishing] = useState(false);
 
@@ -65,7 +68,7 @@ export function PageEditor({ page }: { page: PageKey }) {
   }
 
   function remove(block: Block) {
-    setRemoved({ name: nameOf(block), body: draft!.body });
+    setRemoved({ text: `Removed “${nameOf(block)}”.`, body: draft!.body });
     setSelected(pathTo(blocks, block.id).at(-2)?.id ?? null);
     setBlocks(removeBlock(blocks, block.id));
   }
@@ -78,6 +81,7 @@ export function PageEditor({ page }: { page: PageKey }) {
   async function makePublic() {
     setPublishing(true);
     setNotice(undefined);
+    setUploadNotes([]);
     const done = await publish();
     setPublishing(false);
     if (done) setNotice("Published. Visitors see it now.");
@@ -114,16 +118,24 @@ export function PageEditor({ page }: { page: PageKey }) {
         {notice && <p className="pt-4 text-amber">{notice}</p>}
         {removed && (
           <p className="flex items-center gap-4 pt-4">
-            Removed “{removed.name}”.
+            {removed.text}
             <QuietButton
               onClick={() => {
                 change(() => removed.body);
                 setRemoved(undefined);
+                setUploadNotes([]);
               }}
             >
               Undo
             </QuietButton>
           </p>
+        )}
+        {uploadNotes.length > 0 && (
+          <ul className="max-w-3xl list-disc space-y-1 pt-4 pl-5 text-ash">
+            {uploadNotes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
         )}
         {problems.length > 0 && (
           <div className="mt-4 border border-red-400/50 p-4">
@@ -186,6 +198,21 @@ export function PageEditor({ page }: { page: PageKey }) {
             />
             <div className="mt-4 space-y-2 px-2">
               <QuietButton onClick={() => add("end")}>Add a section</QuietButton>
+              {page === "resume" && (
+                <ResumeUpload
+                  replaces={blocks.length > 0 || Object.values(draft.body.header.en ?? {}).some(Boolean)}
+                  onRead={({ body, notes, file }) => {
+                    const before = draft.body;
+                    setRemoved({ text: `The draft now has what's in “${file}”. Check it, then publish.`, body: before });
+                    setUploadNotes(notes);
+                    setSelected(null);
+                    setNotice(undefined);
+                    // Without a name in the file, the one that was there stays.
+                    change(() => ({ ...body, header: { en: { ...(!body.header.en.title && { title: before.header.en?.title }), ...body.header.en } } }));
+                    void openPreview();
+                  }}
+                />
+              )}
               {blocks.length === 0 && (
                 <div className="pt-2">
                   <QuietButton onClick={() => setBlocks(STARTERS[page].map((title) => newBlock(title)))}>

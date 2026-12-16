@@ -134,6 +134,52 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   await visitor.context().close();
 });
 
+test("an uploaded Markdown resume becomes a draft to check, and a downloaded one comes back the same", async ({ page }) => {
+  await openAdmin(page);
+  const blocks = page.getByRole("navigation", { name: "Blocks" });
+  const before = await blocks.getByRole("button").allTextContents();
+  const choose = (name: string, content: string | Buffer) =>
+    page.getByLabel("Upload a Markdown file").setInputFiles({ name, mimeType: "text/markdown", buffer: Buffer.from(content) });
+
+  await choose("photo.md", Buffer.from([0x89, 0x50, 0x00, 0x01]));
+  await expect(page.getByRole("alert").filter({ hasText: "isn't a Markdown file" })).toBeVisible();
+
+  const resume = "# Narek Sargsyan\n**Tester**\n\nnarek@example.com\n\n## Work\n### Tester | Sample | 2020 - Present\n- Found bugs\n\nSkills: Patience, SQL\n";
+  await choose("narek.md", resume);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(await blocks.getByRole("button").allTextContents()).toEqual(before);
+
+  await choose("narek.md", resume);
+  await page.getByRole("button", { name: "Replace the draft" }).click();
+  // Straight to how it will look, with what was left out.
+  await expect(page.getByRole("heading", { name: "Narek Sargsyan" })).toBeVisible();
+  await expect(page.getByText("2020 – Present")).toBeVisible();
+  await expect(page.getByText("Not copied: “narek@example.com”")).toBeVisible();
+  await saved(page);
+  await expect(page.getByText("Visitors see an older version")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Back to editing" }).click();
+  await expect(blocks.getByRole("button")).toHaveText(before);
+  await saved(page);
+
+  // The site's own download has everything the blocks had.
+  await page.getByRole("button", { name: "Preview page" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Markdown" }).click();
+  const chunks: Buffer[] = [];
+  for await (const chunk of await (await download).createReadStream()) chunks.push(chunk as Buffer);
+  await page.getByRole("button", { name: "Back to editing" }).click();
+  await choose("own.md", Buffer.concat(chunks));
+  await page.getByRole("button", { name: "Replace the draft" }).click();
+  await expect(page.getByText("Mar 2021 – Present")).toBeVisible();
+  await page.getByRole("button", { name: "Back to editing" }).click();
+  await expect(blocks.getByRole("button")).toHaveText(before);
+  await blocks.getByRole("button", { name: "Example Works" }).click();
+  await expect(page.getByLabel("Skills or tags")).toHaveValue("C#, PostgreSQL");
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Led payments.\n\n- Cut costs by 40%");
+  await saved(page);
+});
+
 test("a removed block can be brought back, and blocks can be dragged", async ({ page }) => {
   await openAdmin(page);
   const blocks = page.getByRole("navigation", { name: "Blocks" });
