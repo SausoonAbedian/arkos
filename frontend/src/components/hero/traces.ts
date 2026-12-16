@@ -1,0 +1,115 @@
+/**
+ * Circuit traces that grow outward from the crest, routed like the ones inside it: random runs at
+ * right and 45° angles that never cross, ending in pads. The same seed always gives the same board,
+ * so the still picture and the live scene match.
+ */
+export type Point = [x: number, y: number];
+export type Pad = "dot" | "ring" | "square";
+export type Trace = {
+  points: Point[];
+  /** Distance already travelled from the crest where this trace starts, in pixels. */
+  start: number;
+  pad: Pad;
+  seed: number;
+};
+
+/** The board, in CSS pixels, centred on the crest. */
+export const BOARD = { left: -1440, right: 1440, top: -560, bottom: 1000 };
+
+const SEED = 7;
+const CELL = 12;
+const ROOTS = 52;
+const ROOT_RADIUS = 92;
+const MAX_TRACES = 1100;
+const DIRECTIONS: Point[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const PADS: Pad[] = ["dot", "ring", "ring", "square"];
+
+/** Small seeded random number generator (mulberry32). */
+export function randomFrom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function growTraces(seed = SEED): Trace[] {
+  const random = randomFrom(seed);
+  const taken = new Set<string>();
+  const diagonals = new Set<string>();
+  const traces: Trace[] = [];
+  const key = (x: number, y: number) => `${x},${y}`;
+  const wrap = (direction: number) => (direction + 8) % 8;
+
+  const canStep = (x: number, y: number, direction: number) => {
+    const [dx, dy] = DIRECTIONS[direction];
+    const [nx, ny] = [x + dx, y + dy];
+    if (nx * CELL < BOARD.left || nx * CELL > BOARD.right || ny * CELL < BOARD.top || ny * CELL > BOARD.bottom) return false;
+    if (taken.has(key(nx, ny))) return false;
+    // Two diagonals can cross between grid points without sharing one.
+    return dx === 0 || dy === 0 || !diagonals.has(key(x + nx, y + ny));
+  };
+
+  type Walker = { x: number; y: number; direction: number; heading: number; start: number };
+  const walkers: Walker[] = [];
+  for (let i = 0; i < ROOTS; i++) {
+    const angle = ((i + random() * 0.6) / ROOTS) * Math.PI * 2;
+    const x = Math.round((Math.cos(angle) * ROOT_RADIUS) / CELL);
+    const y = Math.round((Math.sin(angle) * ROOT_RADIUS) / CELL);
+    if (taken.has(key(x, y))) continue;
+    taken.add(key(x, y));
+    const heading = wrap(Math.round((angle / (Math.PI * 2)) * 8));
+    walkers.push({ x, y, direction: heading, heading, start: 0 });
+  }
+
+  while (walkers.length > 0 && traces.length < MAX_TRACES) {
+    const walker = walkers.splice(Math.floor(random() * Math.min(walkers.length, 24)), 1)[0];
+    let { x, y, direction } = walker;
+    const cells: Point[] = [[x, y]];
+    const limit = 8 + Math.floor(random() * 26);
+    let run = 1 + Math.floor(random() * 4);
+    let distance = walker.start;
+
+    for (let step = 0; step < limit; step++) {
+      if (run-- <= 0 || !canStep(x, y, direction)) {
+        // Turn by 45°, preferring to head back outward; a right-angle turn is the last resort.
+        const side = random() < 0.5 ? 1 : -1;
+        const drift = wrap(direction - walker.heading + 4) - 4;
+        const turns = drift === 0 ? [side, -side] : [-Math.sign(drift), Math.sign(drift)];
+        const next = [...turns, 2 * side, -2 * side].map((turn) => wrap(direction + turn)).find((d) => canStep(x, y, d));
+        if (next === undefined) break;
+        if (random() < 0.62) walkers.push({ x, y, direction, heading: walker.heading, start: distance });
+        direction = next;
+        run = 1 + Math.floor(random() * 5);
+      }
+      const [dx, dy] = DIRECTIONS[direction];
+      if (dx !== 0 && dy !== 0) diagonals.add(key(2 * x + dx, 2 * y + dy));
+      x += dx;
+      y += dy;
+      taken.add(key(x, y));
+      cells.push([x, y]);
+      distance += Math.hypot(dx, dy) * CELL;
+    }
+
+    if (cells.length < 3) continue;
+    walkers.push({ x, y, direction: wrap(direction + (random() < 0.5 ? 1 : -1)), heading: walker.heading, start: distance });
+    traces.push({
+      points: withoutMidpoints(cells).map(([cx, cy]) => [cx * CELL, cy * CELL]),
+      start: walker.start,
+      pad: PADS[Math.floor(random() * PADS.length)],
+      seed: random(),
+    });
+  }
+  return traces;
+}
+
+function withoutMidpoints(cells: Point[]): Point[] {
+  return cells.filter(([x, y], i) => {
+    if (i === 0 || i === cells.length - 1) return true;
+    const [px, py] = cells[i - 1];
+    const [nx, ny] = cells[i + 1];
+    return x - px !== nx - x || y - py !== ny - y;
+  });
+}

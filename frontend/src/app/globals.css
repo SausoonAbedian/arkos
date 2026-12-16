@@ -1,16 +1,145 @@
 @import "tailwindcss";
 
-/* Dark only: gold on near-black, from the approved crest. */
+/* Dark only. Every color comes from the approved crest. */
 @theme {
   --color-ink: #0b0b0d;
-  --color-card: #131317;
+  --color-board: #111112;
   --color-ivory: #f2ede4;
-  --color-ash: #a0a0a8;
+  --color-ash: #a8a49c;
   --color-gold: #d4a24c;
+  --color-amber: #ffc968;
+  --color-hot: #ffefc8;
+  --font-sans: var(--font-geist), var(--font-armenian), system-ui, sans-serif;
+  --font-display: var(--font-tektur), var(--font-armenian), system-ui, sans-serif;
+  --breakpoint-live: 64rem;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  scroll-padding-top: 5rem;
 }
 
 body {
-  background: var(--color-ink);
-  color: var(--color-ivory);
-  font-family: system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 4px;
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+/* Corners cut at 45°, like the plates of the A. */
+@utility cut-corners {
+  --cut: 14px;
+  clip-path: polygon(
+    var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)
+  );
+}
+
+/* --- Opening animation ---
+   html[data-intro] is "play" while it runs. Without JavaScript it is never set, so nothing is ever hidden. */
+[data-intro] .after-impact {
+  transition: opacity 0.9s ease-out, translate 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--delay, 0s);
+}
+
+[data-intro="play"] .after-impact {
+  opacity: 0;
+  translate: 0 24px;
+  transition: none;
+}
+
+.skip-intro {
+  display: none;
+}
+
+[data-intro="play"] .skip-intro {
+  display: block;
+}
+
+/* The still crest gives way once the live one has drawn its first frame. */
+.still {
+  transition: opacity 0.3s;
+}
+
+[data-intro="play"] .still,
+[data-live] .still {
+  opacity: 0;
+}
+
+/* Strongest around the crest, gone before the hero ends, and quiet behind the text. */
+.traces-around-crest {
+  background: url(/traces.svg);
+  opacity: 0.5;
+  mask-image:
+    radial-gradient(1150px 520px at 50% 35.9%, black 20%, transparent),
+    radial-gradient(420px 260px at 50% 53%, rgb(0 0 0 / 0.25) 60%, black);
+  mask-composite: intersect;
+}
+
+.live-canvas {
+  opacity: 0;
+  mask-image: linear-gradient(black 78%, transparent);
+}
+
+[data-live] .live-canvas {
+  opacity: 1;
+}
+
+/* The flash fills the window; the fade into the page only matters afterwards. */
+[data-intro="play"] .live-canvas {
+  mask-image: none;
+}
+
+/* --- Section transitions: tied to scrolling, and skipped where unsupported or unwanted --- */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .draw-on-scroll path {
+      stroke-dasharray: 1;
+      animation: draw linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+
+    .rise-on-scroll {
+      animation: rise ease-out both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 70%;
+    }
+  }
+}
+
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes rise {
+  from { opacity: 0; translate: 0 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
