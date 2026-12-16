@@ -14,4 +14,5 @@ COPY --from=build /app .
 ARG ARKOS_VERSION=local
 ENV ARKOS_VERSION=$ARKOS_VERSION
 EXPOSE 8080
+USER $APP_UID
 ENTRYPOINT ["dotnet", "Arkos.Api.dll"]

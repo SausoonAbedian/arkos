@@ -13,6 +13,7 @@ const only = process.argv[2];
 
 /** Runs one command and returns everything it wrote. Commands are fixed text, so nothing from outside gets into a shell. */
 function run(command, folder = ".") {
+  // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
   const { status, stdout, stderr, error } = spawnSync(command, { cwd: join(root, folder), shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" } });
   const output = `${stdout ?? ""}${stderr ?? ""}${error ?? ""}`.replace(/\u001b\[[0-9;]*m/g, "");
   return { ok: status === 0, output };
@@ -29,6 +30,7 @@ function all(commands, detail) {
   return { ok: true, detail: detail(output), output };
 }
 
+const RULES = ["default", "security-audit", "csharp", "typescript", "react", "github-actions", "dockerfile", "docker-compose"];
 const site = "docker compose -f compose.yaml -f compose.test.yaml";
 
 const checks = {
@@ -40,6 +42,20 @@ const checks = {
         [
           [
             `docker run --rm -v "${root}:/repo:ro" zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner`,
+          ],
+        ],
+        () => "Nothing found",
+      ),
+  },
+  unsafe: {
+    name: "Unsafe code",
+    covers: "Known dangerous patterns in the C#, TypeScript, Docker and GitHub files",
+    // Nothing is sent anywhere. Only the rules are downloaded, so that new dangers are known about.
+    run: () =>
+      all(
+        [
+          [
+            `docker run --rm -v "${root}:/src:ro" semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 semgrep scan --error --quiet --metrics=off --disable-version-check ${RULES.map((rules) => `--config p/${rules}`).join(" ")} --config /src/scripts/unsafe-code.yml --exclude private --exclude design /src`,
           ],
         ],
         () => "Nothing found",

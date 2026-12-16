@@ -50,7 +50,8 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 function toDate(text: string): string {
   const year = text.match(new RegExp(YEAR))![0];
   const rest = text.replace(year, " ").toLowerCase();
-  const named = MONTHS.findIndex((month) => new RegExp(`\\b${month}`).test(rest));
+  const words = rest.split(/[^a-z]+/);
+  const named = MONTHS.findIndex((month) => words.some((word) => word.startsWith(month)));
   const month = named >= 0 ? named + 1 : Number(rest.match(/\d{1,2}/)?.[0] ?? 0);
   return month >= 1 && month <= 12 ? `${year}-${String(month).padStart(2, "0")}` : year;
 }

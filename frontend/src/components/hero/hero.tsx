@@ -14,6 +14,8 @@ export async function Hero() {
   const { showText, primary, secondary } = await getRemembered("home", DEFAULT_HOME);
   return (
     <section className="relative -mt-16 flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-16 text-center">
+      {/* Fixed code from intro.ts, with nothing from outside in it. */}
+      {/* nosemgrep: scripts.raw-html */}
       <script dangerouslySetInnerHTML={{ __html: introScript }} />
       <HeroStage skipLabel={en.hero.skipIntro}>
         {/* Centred on the crest: traces.svg puts the crest at 50% across and 35.9% down. */}

@@ -56,7 +56,7 @@ Each change is made on a `feature/*` branch and goes to `dev` by pull request, o
 node scripts/check.mjs
 ```
 
-The same checks and a search for unsafe code also run on GitHub. For `dev` they inform. A pull request from `dev` to `main` is a release, and there all of them must pass.
+A pull request from `dev` to `main` is a release. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
 
 After a merge, `deploy/dev/install.ps1` builds the dev site from `dev` and updates it.
 

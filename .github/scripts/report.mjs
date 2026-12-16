@@ -15,6 +15,8 @@ const unescapeXml = (text) =>
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&#(x?)([0-9a-f]+);/gi, (_, hex, code) => String.fromCodePoint(parseInt(code, hex ? 16 : 10)))
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+// Only ever called with names written in this file.
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
 const attribute = (tag, name) => unescapeXml(tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? "");
 // Test output is untrusted text: keep it inside a code block it can't close, and stop it from mentioning people.
 const codeBlock = (text) => "```text\n" + text.trim().slice(0, MAX_DETAIL).replace(/```/g, "'''") + "\n```";
