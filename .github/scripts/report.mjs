@@ -59,7 +59,31 @@ const CHECKS = [
   { job: "Unsafe code", covers: "CodeQL's search for insecure code" },
 ];
 
+/** The lines just before a job's first error, without GitHub's timestamps and colour codes. */
+async function reason(job) {
+  try {
+    // Fetched directly, because gh won't output logs that contain colour codes.
+    const response = await fetch(`https://api.github.com/repos/${repo}/actions/jobs/${job.id}/logs`, {
+      headers: { Authorization: `Bearer ${process.env.GH_TOKEN}` },
+    });
+    if (!response.ok) return "";
+    const lines = (await response.text())
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^\uFEFF?\S+Z /, "").replace(/\x1b\[[0-9;]*m/g, ""));
+    const error = lines.findIndex((line) => line.startsWith("##[error]"));
+    const start = lines.findLastIndex((line, index) => index < error && line.startsWith("##[endgroup]")) + 1;
+    return lines.slice(start, error).filter((line) => line.trim() && !/^\s+at /.test(line)).slice(-12).join("\n");
+  } catch {
+    return "";
+  }
+}
+
 const jobs = gh(`repos/${repo}/actions/runs/${runId}/jobs?per_page=100`).jobs;
+const reasons = new Map(
+  await Promise.all(
+    jobs.filter((job) => job.conclusion === "failure").map(async (job) => [job.id, await reason(job)]),
+  ),
+);
 
 function openAlerts() {
   try {
@@ -97,7 +121,10 @@ function describe(check) {
     result = tests.length > 0 ? `${tests.length - skipped} tests passed${skipped ? `, ${skipped} skipped` : ""}` : "Nothing found";
   }
 
+  // A failed step that isn't a test, such as code style or a scan: show what it printed.
+  const unexplained = failedTests.length > 0 ? [] : broken.filter((job) => reasons.get(job.id));
   const details = [
+    ...unexplained.map((job) => `**${plain(job.name)}**\n\n${codeBlock(reasons.get(job.id))}`),
     ...failedTests.map((test) => `**${check.job}: ${plain(test.name)}**\n\n${codeBlock(test.detail || "No message")}`),
     ...(alerts ?? []).map((alert) => `**Unsafe code:** [${plain(alert.rule.description)}](${alert.html_url}) in \`${plain(alert.most_recent_instance.location.path)}\``),
   ];
