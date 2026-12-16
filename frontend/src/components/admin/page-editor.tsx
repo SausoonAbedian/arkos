@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AboutView } from "@/components/content/about-view";
 import { ResumeView } from "@/components/content/resume-view";
 import { TextProvider } from "@/components/language/text-provider";
-import { isLanguage, LANGUAGES, type Language } from "@/content/languages";
+import { isLanguage, LANGUAGES, LANGUAGES_ON, type Language } from "@/content/languages";
 import { adminFetch, AdminError, downloadFile } from "@/lib/admin-api";
 import type { Block, Contact, ContentBody, PageKey } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
@@ -106,7 +106,7 @@ export function PageEditor({ page }: { page: PageKey }) {
           <span className={["refused", "outdated", "offline", "signed-out"].includes(state) ? "text-red-300" : ""}>{STATE_TEXT[state]}</span>
           <span className="text-ash"> · {publicState}</span>
         </p>
-        <label className="flex items-center gap-2 text-sm">
+        <label hidden={!LANGUAGES_ON} className="flex items-center gap-2 text-sm">
           Words in
           <select
             value={language}

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PAGES } from "@/components/site/pages";
-import { DEFAULT_LANGUAGE, isLanguage, LANGUAGE_COOKIE } from "@/content/languages";
+import { DEFAULT_LANGUAGE, isLanguage, LANGUAGE_COOKIE, LANGUAGES_ON } from "@/content/languages";
 import { backendUrl } from "@/lib/backend";
 
 const ADDRESSES = new Set(["/", ...PAGES.map((page) => `/${page}`)]);
@@ -21,7 +21,7 @@ export function proxy(request: NextRequest) {
   }
 
   const chosen = request.cookies.get(LANGUAGE_COOKIE)?.value;
-  const language = isLanguage(chosen) ? chosen : DEFAULT_LANGUAGE;
+  const language = LANGUAGES_ON && isLanguage(chosen) ? chosen : DEFAULT_LANGUAGE;
   const exists = ADDRESSES.has(pathname);
   url.pathname = `/${language}${!exists ? "/missing" : pathname === "/" ? "" : pathname}`;
   const response = NextResponse.rewrite(url);

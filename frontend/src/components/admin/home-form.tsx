@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { isLanguage, LANGUAGES, type Language, type TextKey, type Words } from "@/content/languages";
+import { isLanguage, LANGUAGES, LANGUAGES_ON, type Language, type TextKey, type Words } from "@/content/languages";
 import { WORDS } from "@/content/text";
 import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import type { HomeButton, HomeSettings } from "@/lib/home";
@@ -94,8 +94,13 @@ export function HomeForm() {
   return (
     <form onSubmit={submit} noValidate className="max-w-xl space-y-10 pt-8 pb-24">
       <div>
-        <p className="text-ash">The top of the homepage. What shows and where the buttons lead is the same in every language. The words are separate. When you change the English, the other languages show it in English until you translate it. Empty a text to get the original back.</p>
-        <label className="mt-5 flex items-center gap-3">
+        <p className="text-ash">
+          The top of the homepage.
+          {LANGUAGES_ON &&
+            " What shows and where the buttons lead is the same in every language. The words are separate. When you change the English, the other languages show it in English until you translate it."}{" "}
+          Empty a text to get the original back.
+        </p>
+        <label hidden={!LANGUAGES_ON} className="mt-5 flex items-center gap-3">
           Words in
           <select value={language} onChange={(event) => isLanguage(event.target.value) && setLanguage(event.target.value)} className="border border-gold/35 bg-ink px-2 py-2 hover:border-gold">
             {LANGUAGES.map((code) => (
@@ -105,7 +110,7 @@ export function HomeForm() {
             ))}
           </select>
         </label>
-        {waiting.length > 0 && (
+        {LANGUAGES_ON && waiting.length > 0 && (
           <p className="mt-3 text-sm text-amber">Needs translating: {waiting.map((code) => `${LANGUAGE_LABELS[code]} (${toTranslate(code)})`).join(", ")}.</p>
         )}
       </div>

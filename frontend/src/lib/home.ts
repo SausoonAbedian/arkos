@@ -16,5 +16,5 @@ export const HOME_SECTIONS = ["what", "explore"] as const;
 /** The address behind a button's target: a page, or a section further down the homepage. */
 export function addressOf(target: string): string {
   if (PAGES.some((page) => page === target)) return `/${target}`;
-  return HOME_SECTIONS.some((section) => section === target) ? `/#${target}` : "/";
+  return HOME_SECTIONS.some((section) => section === target) ? `#${target}` : "/";
 }

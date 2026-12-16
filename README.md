@@ -35,7 +35,7 @@ Visits are counted anonymously per day, page, country and device. The country co
 
 ## Languages
 
-The site has words in English, Armenian and Russian, in `frontend/src/content`. Pages have the same address in every language; the visitor's choice is kept in a cookie. Armenian and Russian are only offered once they are switched on in Admin, where every text can also be changed.
+The site has words in English, Armenian and Russian, in `frontend/src/content`. Pages have the same address in every language; the visitor's choice is kept in a cookie. All of this is hidden for now: `LANGUAGES_ON` in `frontend/src/content/languages.ts` switches it on. Armenian and Russian are then offered once they are switched on in Admin.
 
 ## Test it
 

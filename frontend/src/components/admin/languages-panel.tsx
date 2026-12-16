@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
 import { rememberLanguage } from "@/components/language/choice";
-import { isLanguage, LANGUAGES, ownName, type Language, type Words } from "@/content/languages";
+import { isLanguage, LANGUAGES, LANGUAGES_ON, ownName, type Language, type Words } from "@/content/languages";
 import { WORDS, wrongPlaceholders } from "@/content/text";
 import { adminFetch, showChanges } from "@/lib/admin-api";
 import { countryName } from "@/lib/visits";
@@ -125,15 +125,15 @@ const PARTS: Record<string, string> = {
   about: "About", tracked: "Projects and LeetCode: last update", projects: "Projects", leetcode: "LeetCode", language: "Language menu", missing: "Page not found", error: "Page that can't load", footer: "Footer",
 };
 
-function FixedTexts() {
+export function FixedTexts() {
   const [language, setLanguage] = useState<Language>("en");
   return (
-    <section>
+    <section className={LANGUAGES_ON ? "" : "max-w-4xl pt-8 pb-24"}>
       <h2 className="text-2xl font-medium">Fixed texts</h2>
       <p className="mt-3 max-w-2xl text-ash">
         The words that aren&apos;t in the resume or About. Leave a field empty to use the original. Words in {"{braces}"} are filled in by the site and must stay.
       </p>
-      <label className="mt-5 block max-w-xs">
+      <label hidden={!LANGUAGES_ON} className="mt-5 block max-w-xs">
         <span className="mb-1.5 block text-sm text-ivory/85">Texts in</span>
         <select value={language} onChange={(event) => isLanguage(event.target.value) && setLanguage(event.target.value)} className={fieldStyle}>
           {LANGUAGES.map((code) => (
@@ -166,6 +166,7 @@ function TextsForm({ language }: { language: Language }) {
   const outdated = saved.outdated.filter((key) => key in original);
   const keys = Object.keys(original).filter(
     (key) =>
+      (LANGUAGES_ON || !key.startsWith("language.")) &&
       (!onlyOutdated || outdated.includes(key)) &&
       (wanted === "" || [key, original[key], englishNow(key, saved.english), saved.texts[key], typed[key]].some((text) => text?.toLowerCase().includes(wanted))),
   );

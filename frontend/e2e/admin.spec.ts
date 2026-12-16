@@ -1,4 +1,5 @@
 import { devices, type Cookie } from "@playwright/test";
+import { LANGUAGES_ON } from "../src/content/languages";
 import { createAccount, signIn, type Account } from "./admin-account";
 import { expect, test, type Page } from "./browser";
 
@@ -279,6 +280,7 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
 });
 
 test("a language is offered once it's switched on, remembered, and asked for when it's missing", async ({ page, browser }) => {
+  test.skip(!LANGUAGES_ON, "languages are hidden");
   test.setTimeout(90_000);
   const visit = async () => (await browser.newContext()).newPage();
   const offer = (visitor: Page) => visitor.getByRole("complementary", { name: "Language" });
@@ -336,6 +338,7 @@ test("a language is offered once it's switched on, remembered, and asked for whe
 });
 
 test("blocks and fixed texts are translated in Admin", async ({ page, browser }) => {
+  test.skip(!LANGUAGES_ON, "languages are hidden");
   test.setTimeout(150_000);
   await openAdmin(page);
   await page.getByLabel("Words in").selectOption("Russian");
@@ -379,38 +382,34 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
   await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");
-  // In Armenian, because other tests look at the English homepage at the same time.
-  await page.getByLabel("Words in").selectOption("Armenian");
-  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Ստեղծված առաջնորդելու համար");
-  await page.getByLabel("Headline", { exact: true }).fill("Փորձնական վերնագիր");
-  await expect(page.getByText("show “Arkos: Փորձնական վերնագիր”")).toBeVisible();
+  if (!LANGUAGES_ON) await expect(page.getByLabel("Words in")).toBeHidden();
+  await page.getByLabel("Headline", { exact: true }).fill("Test headline");
+  await expect(page.getByText("show “Arkos: Test headline”")).toBeVisible();
   await page.getByRole("checkbox", { name: "Show the subheadline" }).uncheck();
-  await page.getByLabel("Words on the button").first().fill("Ներքև");
+  await page.getByLabel("Words on the button").first().fill("Further down");
   await page.getByLabel("Leads to").first().selectOption({ label: "See for yourself" });
   await page.getByRole("checkbox", { name: "Show the second button" }).uncheck();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const context = await browser.newContext();
-  await context.addCookies([{ name: "arkos-language", value: "hy", url: new URL(page.url()).origin }]);
   const visitor = await context.newPage();
   const main = visitor.getByRole("main");
   // The very next visit has it, without waiting for the page that was kept.
   await visitor.goto("/");
-  await expect(visitor).toHaveTitle("Arkos: Փորձնական վերնագիր");
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Փորձնական վերնագիր");
-  await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Arkos-ի մասին" })).toHaveCount(0);
+  await expect(visitor).toHaveTitle("Arkos: Test headline");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Test headline");
+  await expect(main.getByText("Arkos is where Sausoon Abedian")).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "About Arkos" })).toHaveCount(0);
   await visitor.keyboard.press("Escape");
-  await main.getByRole("link", { name: "Ներքև" }).click();
+  await main.getByRole("link", { name: "Further down" }).click();
   await expect(visitor).toHaveURL(/\/#explore$/);
-  await expect(main.getByRole("heading", { name: "Համոզվեք ինքներդ" })).toBeInViewport();
+  await expect(main.getByRole("heading", { name: "See for yourself" })).toBeInViewport();
   await context.close();
 
   // Back as it was, after a reload shows what was saved.
   await page.reload();
   await expect(page.getByLabel("Leads to")).toHaveValue("explore");
-  await page.getByLabel("Words in").selectOption("Armenian");
   await page.getByLabel("Headline", { exact: true }).fill("");
   await page.getByLabel("Words on the button").fill("");
   await page.getByLabel("Leads to").selectOption({ label: "Projects" });
@@ -418,10 +417,37 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await page.getByRole("checkbox", { name: "Show the second button" }).check();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Ստեղծված առաջնորդելու համար");
+  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");
+});
+
+test("fixed texts are changed in Admin, and an empty one brings the original back", async ({ page, browser }) => {
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: LANGUAGES_ON ? "Languages" : "Texts" }).click();
+  const title = page.getByLabel("Your text for: See for yourself", { exact: true });
+  const save = async () => {
+    await page.getByRole("button", { name: "Save texts" }).click();
+    await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  };
+  const stars = page.getByLabel("Your text for: {count} stars", { exact: true });
+  await stars.fill("{number} stars");
+  await expect(page.getByText("the words in braces must be the same")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save texts" })).toBeDisabled();
+  await stars.fill("");
+  await title.fill("Look around");
+  await save();
+  const context = await browser.newContext();
+  const visitor = await context.newPage();
+  await visitor.goto("/");
+  await expect(visitor.getByRole("main").getByRole("heading", { name: "Look around" })).toBeAttached();
+  await title.fill("");
+  await save();
+  await visitor.reload();
+  await expect(visitor.getByRole("main").getByRole("heading", { name: "See for yourself" })).toBeAttached();
+  await context.close();
 });
 
 test("a changed English text takes the place of its old translations until there are new ones", async ({ page, browser }) => {
+  test.skip(!LANGUAGES_ON, "languages are hidden");
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
   const text = page.getByLabel("Subheadline", { exact: true });

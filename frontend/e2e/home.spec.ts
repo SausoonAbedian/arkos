@@ -1,3 +1,4 @@
+import { LANGUAGES_ON } from "../src/content/languages";
 import { expect, test, type Page } from "./browser";
 
 const intro = (page: Page) => page.evaluate(() => document.documentElement?.dataset.intro);
@@ -33,11 +34,26 @@ test.describe("addresses that don't exist", () => {
   });
 
   test("are in the visitor's language", async ({ page, baseURL }) => {
+    test.skip(!LANGUAGES_ON, "languages are hidden");
     await page.context().addCookies([{ name: "arkos-language", value: "hy", url: baseURL! }]);
     expect((await page.goto("/no-such-page"))!.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Այստեղ ոչինչ չկա");
     await expect(page.locator("html")).toHaveAttribute("lang", "hy");
   });
+});
+
+test("nothing about languages shows while they are hidden", async ({ page, baseURL }) => {
+  test.skip(LANGUAGES_ON, "languages are shown");
+  await page.context().addCookies([{ name: "arkos-language", value: "hy", url: baseURL! }]);
+  // The test visitors come from Armenia, so this is when the offer or the apology would show.
+  const counted = page.waitForResponse("**/api/visits");
+  await page.goto("/projects");
+  await counted;
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("complementary", { name: "Language" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Language/ })).toHaveCount(0);
 });
 
 test("the page never scrolls sideways", async ({ page }) => {

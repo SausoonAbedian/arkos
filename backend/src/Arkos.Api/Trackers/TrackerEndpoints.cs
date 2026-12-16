@@ -74,12 +74,14 @@ public static partial class TrackerEndpoints
     {
         admin.MapGet("/trackers", async (ArkosDbContext db, TrackerScheduler scheduler, CancellationToken ct) =>
         {
+            // Looked up before the results: one that finishes in between must not show as done with its old result.
+            var running = Enum.GetValues<TrackerKind>().ToDictionary(kind => kind, scheduler.Progress);
             var settings = await db.TrackerSettings.AsNoTracking().SingleOrDefaultAsync(ct) ?? new TrackerSettings();
             var statuses = await db.TrackerStatuses.AsNoTracking().ToDictionaryAsync(status => status.Kind, ct);
             TrackerState State(TrackerKind kind)
             {
                 var status = statuses.GetValueOrDefault(kind);
-                return new(status?.LastTriedAt, status?.UpdatedAt, status?.Problem, scheduler.Progress(kind));
+                return new(status?.LastTriedAt, status?.UpdatedAt, status?.Problem, running[kind]);
             }
 
             return new TrackersResponse(

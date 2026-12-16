@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { getText } from "@/content/server-text";
 import { addressOf, DEFAULT_HOME } from "@/lib/home";
 import { getRemembered } from "@/lib/remembered";
@@ -40,20 +41,31 @@ export async function Hero() {
       {(primary.show || secondary.show) && (
         <div className="after-impact relative mt-9 flex flex-wrap justify-center gap-4" style={{ "--delay": "0.24s" }}>
           {primary.show && (
-            <Link
-              href={addressOf(primary.target)}
+            <ButtonLink
+              target={primary.target}
               className="cut-corners bg-linear-to-b from-hot to-amber px-7 py-3 font-medium text-ink transition-[filter] hover:brightness-110"
             >
               {t("hero.primary")}
-            </Link>
+            </ButtonLink>
           )}
           {secondary.show && (
-            <Link href={addressOf(secondary.target)} className="px-5 py-3 text-ivory transition-colors hover:text-amber">
+            <ButtonLink target={secondary.target} className="px-5 py-3 text-ivory transition-colors hover:text-amber">
               {t("hero.secondary")}
-            </Link>
+            </ButtonLink>
           )}
         </div>
       )}
     </section>
+  );
+}
+
+/** Sections are on this very page, so the browser goes there by itself, at once, even while the page is still starting up. */
+function ButtonLink({ target, className, children }: { target: string; className: string; children: ReactNode }) {
+  const address = addressOf(target);
+  const Anchor = address.startsWith("#") ? "a" : Link;
+  return (
+    <Anchor href={address} className={className}>
+      {children}
+    </Anchor>
   );
 }

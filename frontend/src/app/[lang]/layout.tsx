@@ -4,7 +4,7 @@ import { TextProvider } from "@/components/language/text-provider";
 import { VisitorProvider } from "@/components/language/visitor";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
-import { LANGUAGES } from "@/content/languages";
+import { LANGUAGES, LANGUAGES_ON } from "@/content/languages";
 import { getText } from "@/content/server-text";
 import { fontVariables } from "../fonts";
 import "../globals.css";
@@ -35,7 +35,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/[lang]">) {
           <VisitorProvider>
             <SiteHeader />
             {children}
-            <LanguageOffer />
+            {LANGUAGES_ON && <LanguageOffer />}
           </VisitorProvider>
         </TextProvider>
         <SiteFooter />

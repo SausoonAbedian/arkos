@@ -1,5 +1,11 @@
 import type { en } from "./en";
 
+/**
+ * Whether the site shows that it has other languages, to visitors and in Admin. While it's off everything is in
+ * English, and the translations and requests wait where they are.
+ */
+export const LANGUAGES_ON: boolean = false;
+
 /** The languages the site has words for. Which of them visitors are offered is decided in Admin. */
 export const LANGUAGES = ["en", "hy", "ru"] as const;
 export type Language = (typeof LANGUAGES)[number];

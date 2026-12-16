@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LanguageMenu } from "@/components/language/language-menu";
 import { useText } from "@/components/language/text-provider";
+import { LANGUAGES_ON } from "@/content/languages";
 import { PAGES } from "./pages";
 
 export function SiteHeader() {
@@ -47,7 +48,7 @@ export function SiteHeader() {
           </ul>
         </nav>
 
-        <LanguageMenu />
+        {LANGUAGES_ON && <LanguageMenu />}
 
         <button type="button" className="-mr-2 p-2 text-sm md:hidden" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}>
           <span className="flex items-center gap-2">
