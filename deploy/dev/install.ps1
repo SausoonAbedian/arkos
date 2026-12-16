@@ -1,9 +1,16 @@
-# Installs or updates the dev site on this PC's Docker, with automatic updates. Safe to run again.
-# The running copy lives in the git-ignored private folder, so switching branches never affects it.
+# Installs the dev site on this PC's Docker, or updates it to the dev branch as it is here. Safe to run again.
+# The images are built on this PC. The running copy of the settings lives in the git-ignored private folder.
 $ErrorActionPreference = 'Stop'
-$target = Join-Path $PSScriptRoot '..\..\private\deploy\dev'
+$repository = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$target = Join-Path $repository 'private\deploy\dev'
+
+$branch = git -C $repository rev-parse --abbrev-ref HEAD
+if ($branch -ne 'dev') { throw "The dev site is built from the dev branch, and this is '$branch'." }
+if (git -C $repository status --porcelain) { throw 'There are changes that are not committed. The dev site only runs what is in the dev branch.' }
+$commit = git -C $repository rev-parse HEAD
+
 New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'compose.yaml'), (Join-Path $PSScriptRoot 'updater.yaml') $target -Force
+Copy-Item (Join-Path $PSScriptRoot 'compose.yaml') $target -Force
 
 $envFile = Join-Path $target '.env'
 if (-not (Test-Path $envFile)) {
@@ -21,12 +28,19 @@ foreach ($name in 'MAXMIND_ACCOUNT', 'MAXMIND_KEY', 'PRETEND_COUNTRY') {
   if (-not (Select-String -Path $envFile -Pattern "^$name=" -Quiet)) { [IO.File]::AppendAllText($envFile, "$name=`n") }
 }
 
+$source = 'org.opencontainers.image.source=https://github.com/SausoonAbedian/arkos'
+foreach ($part in @(@('arkos-web', 'frontend'), @('arkos-api', 'backend'))) {
+  docker build --quiet --tag "$($part[0]):dev" --build-arg "ARKOS_VERSION=$commit" --label "org.opencontainers.image.revision=$commit" --label $source (Join-Path $repository $part[1])
+  if ($LASTEXITCODE -ne 0) { throw "Building $($part[0]) failed. The dev site still runs the version it had." }
+}
+
 Push-Location $target
 try {
-  foreach ($step in @(@('compose.yaml', 'pull', '--quiet'), @('compose.yaml', 'up', '--detach', '--wait'), @('updater.yaml', 'up', '--detach', '--force-recreate'))) {
-    docker compose --file $step[0] $step[1..($step.Length - 1)]
-    if ($LASTEXITCODE -ne 0) { throw "docker compose $($step -join ' ') failed" }
-  }
+  docker compose --file compose.yaml up --detach --wait
+  if ($LASTEXITCODE -ne 0) { throw 'The dev site did not start. See: docker compose --project-name arkos-dev logs' }
 }
 finally { Pop-Location }
-Write-Host 'The dev site is running at http://localhost:3000 and updates itself.'
+
+# The versions before this one. Only images without a name go, never data.
+docker image prune --force --filter "label=$source" | Out-Null
+Write-Host "The dev site runs $($commit.Substring(0, 7)) at http://localhost:3000"

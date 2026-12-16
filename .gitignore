@@ -1,4 +1,6 @@
 # Local-only files: never committed
 /private/
+# Results of scripts/check.mjs
+/.checks/
 # Settings with passwords and keys
 .env

@@ -1,9 +1,9 @@
 name: Images
 
-# Builds the images the dev site runs. The Docker host pulls them; nothing connects to it.
+# Builds the images of a release. The dev site builds its own: see deploy/dev/install.ps1.
 on:
   push:
-    branches: [dev]
+    branches: [main]
 
 permissions:
   contents: read
@@ -40,7 +40,7 @@ jobs:
           push: true
           # Image names must be lowercase, so the owner is written out.
           tags: |
-            ghcr.io/sausoonabedian/${{ matrix.image }}:dev
+            ghcr.io/sausoonabedian/${{ matrix.image }}:main
             ghcr.io/sausoonabedian/${{ matrix.image }}:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}

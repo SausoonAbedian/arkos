@@ -1,9 +1,10 @@
-# The dev site: the latest images built from the dev branch. Started by install.ps1.
+# The dev site: images built on this machine from the dev branch. Built and started by install.ps1.
 name: arkos-dev
 
 services:
   web:
-    image: ghcr.io/sausoonabedian/arkos-web:dev
+    image: arkos-web:dev
+    pull_policy: never
     restart: unless-stopped
     environment:
       BACKEND_URL: http://api:8080
@@ -11,7 +12,8 @@ services:
     depends_on: [api]
 
   api:
-    image: ghcr.io/sausoonabedian/arkos-api:dev
+    image: arkos-api:dev
+    pull_policy: never
     restart: unless-stopped
     environment:
       ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=${DB_PASSWORD:?};GSS Encryption Mode=Disable

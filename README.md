@@ -6,7 +6,8 @@ Source code for [arkos.am](https://arkos.am), the Arkos website.
 | --- | --- |
 | `frontend` | The website: Next.js, TypeScript, Tailwind |
 | `backend` | The API: ASP.NET Core on .NET 10, PostgreSQL |
-| `deploy` | The self-updating dev site. After changing it, run `deploy/dev/install.ps1` again |
+| `deploy` | The dev site, built and updated by `deploy/dev/install.ps1` |
+| `scripts` | `check.mjs`, which runs every check on your own machine |
 | `design` | The Arkos logo files |
 
 ## Run it
@@ -49,7 +50,21 @@ cd frontend && npm run e2e
 
 ## How changes get in
 
-Each change is made on a `feature/*` branch and goes to `dev` by pull request, once every test and security scan passes. Every merge to `dev` updates the dev site. A pull request from `dev` to `main` is a release.
+Each change is made on a `feature/*` branch and goes to `dev` by pull request, once every check passes on the machine it was made on:
+
+```
+node scripts/check.mjs
+```
+
+The same checks and a search for unsafe code also run on GitHub. For `dev` they inform. A pull request from `dev` to `main` is a release, and there all of them must pass.
+
+After a merge, `deploy/dev/install.ps1` builds the dev site from `dev` and updates it.
+
+The repository is public, so switch on the search for passwords and keys before every push:
+
+```
+git config core.hooksPath .githooks
+```
 
 ## Copyright
 
