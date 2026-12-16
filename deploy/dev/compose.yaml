@@ -1,0 +1,35 @@
+# The dev site: the latest images built from the dev branch. Started by install.ps1.
+name: arkos-dev
+
+services:
+  web:
+    image: ghcr.io/sausoonabedian/arkos-web:dev
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://api:8080
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+
+  api:
+    image: ghcr.io/sausoonabedian/arkos-api:dev
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=${DB_PASSWORD:?}
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: arkos
+      POSTGRES_USER: arkos
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U arkos -d arkos]
+      interval: 5s
+      retries: 20
+
+volumes:
+  db:

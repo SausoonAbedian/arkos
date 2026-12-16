@@ -1,0 +1,36 @@
+# Arkos
+
+Source code for [arkos.am](https://arkos.am), the Arkos website.
+
+| Folder | What's in it |
+| --- | --- |
+| `frontend` | The website: Next.js, TypeScript, Tailwind |
+| `backend` | The API: ASP.NET Core on .NET 10, PostgreSQL |
+| `deploy` | The self-updating dev site |
+| `design` | The Arkos logo files |
+
+## Run it
+
+With Docker running:
+
+```
+docker compose up --build --wait
+```
+
+Then open http://localhost:3100.
+
+## Test it
+
+```
+cd backend && dotnet test
+cd frontend && npm test
+cd frontend && npm run e2e     # needs the site running, as above
+```
+
+## How changes get in
+
+Each change is made on a `feature/*` branch and goes to `dev` by pull request, once every test and security scan passes. Every merge to `dev` updates the dev site. A pull request from `dev` to `main` is a release.
+
+## Copyright
+
+© 2026 Sausoon Abedian. All rights reserved. The code is public to read. No permission is given to reuse it, or the Arkos name and logos.

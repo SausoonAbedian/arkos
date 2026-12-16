@@ -1,0 +1,1775 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img"><title>Arkos</title>
+<defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6B4A1A"/>
+      <stop offset=".28" stop-color="#E8C27A"/>
+      <stop offset=".5" stop-color="#8C6A2F"/>
+      <stop offset=".72" stop-color="#F5D896"/>
+      <stop offset="1" stop-color="#7A5520"/>
+    </linearGradient>
+    <linearGradient id="hot" gradientUnits="userSpaceOnUse" x1="0" y1="76" x2="0" y2="288">
+      <stop offset="0" stop-color="#FFFDF6"/>
+      <stop offset=".45" stop-color="#FFEFC8"/>
+      <stop offset="1" stop-color="#FFCF78"/>
+    </linearGradient>
+    <linearGradient id="amber" gradientUnits="userSpaceOnUse" x1="0" y1="168" x2="0" y2="274">
+      <stop offset="0" stop-color="#FFC968"/>
+      <stop offset="1" stop-color="#D28A2A"/>
+    </linearGradient>
+    <radialGradient id="boardLight" gradientUnits="userSpaceOnUse" cx="200" cy="195" r="175">
+      <stop offset="0" stop-color="#3A2609"/>
+      <stop offset=".55" stop-color="#17160F"/>
+      <stop offset="1" stop-color="#0A1216"/>
+    </radialGradient>
+    <radialGradient id="litFade" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="140">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".5" stop-color="#999"/>
+      <stop offset="1" stop-color="#000"/>
+    </radialGradient>
+    <mask id="litMask" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="400">
+      <rect width="400" height="400" fill="url(#litFade)"/>
+    </mask>
+    <filter id="metal" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9 0.02" numOctaves="2" seed="4" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="grey"/>
+      <feComponentTransfer in="grey" result="soft"><feFuncA type="linear" slope="0.45"/></feComponentTransfer>
+      <feComposite in="soft" in2="SourceGraphic" operator="in" result="tex"/>
+      <feBlend in="SourceGraphic" in2="tex" mode="multiply" result="brushed"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="bump"/>
+      <feSpecularLighting in="bump" surfaceScale="3" specularConstant="0.9" specularExponent="22" lighting-color="#FFF1CF" result="spec">
+        <feDistantLight azimuth="235" elevation="42"/>
+      </feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+      <feComposite in="brushed" in2="specIn" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0"/>
+    </filter>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.96  0 0 0 0 0.72  0 0 0 0 0.35  0 0 0 0.45 0"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="aGlow" filterUnits="userSpaceOnUse" x="40" y="10" width="320" height="350" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="b1"/>
+      <feColorMatrix in="b1" type="matrix" values="0 0 0 0 1  0 0 0 0 .72  0 0 0 0 .28  0 0 0 .85 0" result="g1"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="14" result="b2"/>
+      <feColorMatrix in="b2" type="matrix" values="0 0 0 0 1  0 0 0 0 .6  0 0 0 0 .16  0 0 0 .8 0" result="g2"/>
+      <feMerge><feMergeNode in="g2"/><feMergeNode in="g1"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <path id="shieldPath" d="M200,28 L342,68 L332,228 Q302,322 200,378 Q98,322 68,228 L58,68 Z"/>
+    <g id="aMark">
+<polygon points="200,92 177.8,112 191,72 209,72 222.2,112" fill="url(#hot)"/>
+<polygon points="200,97 224.01,117.5 237.38,158 225.34,170 264.28,288 247.28,288 200,144.73 152.72,288 135.72,288 174.66,170 162.62,158 175.99,117.5" fill="url(#hot)"/>
+<polygon points="158.99,169 168.02,178 137,272 125,272" fill="url(#amber)"/>
+<polygon points="241.01,169 231.98,178 263,272 275,272" fill="url(#amber)"/>
+<polygon points="181.14,214 176.85,227 223.15,227 218.86,214" fill="url(#hot)"/>
+<polygon points="175.2,232 174.04,235.5 225.96,235.5 224.8,232" fill="url(#amber)"/>
+</g>
+<g id="field">
+<polyline points="191,72 184,72 156,72 140,88 136,88 112,112 108,112 104,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="116" r="1.3" fill="currentColor"/>
+<polyline points="208.5,72 216,72 224,64 248,64 256,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="256" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="248,64 240,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="238.7" y="70.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="190,76 184,76 180,76 164,92 164,96 172,104 172,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="212.5,84 220,84 236,68 240,68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="240" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="232,72 244,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="242.7" y="82.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="186,88 180,88 172,88 168,92 168,96 172,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="215.5,92 224,92 236,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="236" cy="80" r="1.3" fill="currentColor"/>
+<polyline points="218,100 224,100 236,100 240,96 240,88 236,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="236" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="182.5,112 172,112 160,112 152,104 148,104 140,112 136,112 128,104 124,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="124" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="152,104 152,80 156,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="156" cy="76" r="1.3" fill="currentColor"/>
+<polyline points="217.5,112 228,112 240,112 248,104 252,104 288,68 288,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="268,88 260,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="260" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="178,116 168,116 152,116 140,128 140,140 144,144 148,144 168,124 168,120 152,120 148,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="124" r="1.3" fill="currentColor"/>
+<polyline points="227,128 236,128 240,128 248,120 248,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="248" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228.5,132 236,132 244,132 248,128 248,124 252,120 252,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="252" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="169,140 160,140 156,140 148,148 144,148 132,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="231,140 240,140 268,140 284,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="124" r="1.3" fill="currentColor"/>
+<polyline points="232.5,144 240,144 248,152 252,152 268,168 276,168" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="276" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="264,164 276,152" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="276" cy="152" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="166,148 160,148 152,148 148,152 124,152 84,192" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="235,152 244,152 256,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="254.7" y="162.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="241.5,172 248,172 268,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="157,176 148,176 136,176 132,172 132,160 136,156 140,156" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="140" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="140,176 140,180 144,184 148,184" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="245.5,184 252,184 264,184 272,176 272,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="270.7" y="170.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="153,188 144,188 136,188 128,180 128,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="164" r="1.3" fill="currentColor"/>
+<polyline points="151.5,192 144,192 136,192 132,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="188" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="248.5,192 256,192 260,192 268,184 300,184 308,192 308,208" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="308" cy="208" r="1.3" fill="currentColor"/>
+<polyline points="264,188 284,208 284,212 276,220 276,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="276" cy="236" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="150.5,196 144,196 132,196" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="130.7" y="194.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="147.5,204 140,204 116,228 116,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="116" cy="236" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252.5,204 260,204 264,200 264,192" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="262.7" y="190.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="253.5,208 260,208 268,200 268,196" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="196" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="255,212 264,212 268,212 272,216 276,216" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="276" cy="216" r="1.3" fill="currentColor"/>
+<polyline points="142.5,220 136,220 128,220 120,228 120,256 100,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="98.7" y="274.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="259,224 268,224 272,228 272,240 296,264" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="264" r="1.3" fill="currentColor"/>
+<polyline points="272,240 296,240 304,248 312,248" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="265.5,244 272,244 276,248 276,256 296,276 300,276 304,272 304,264" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="304" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="276,252 280,252 296,268" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="268" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="130.5,256 124,256 108,272" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="272" r="1.3" fill="currentColor"/>
+<polyline points="128,264 120,264 108,276 108,288 112,292 112,296 128,312" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="272,264 280,264 284,268 284,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="126.5,268 120,268 112,276 112,288 120,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="118.7" y="294.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="262.5,284 268,284 280,284 280,304 248,336 244,336" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="244" cy="336" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="208,280 172,280" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="280" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="170.7" y="278.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="192,280 192,300 188,304 188,308 180,316" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="316" r="1.3" fill="currentColor"/>
+<polyline points="108,72 108,88 120,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="72" r="1.3" fill="currentColor"/>
+<circle cx="120" cy="100" r="1.3" fill="currentColor"/>
+<polyline points="108,88 104,88 100,84 100,76 92,68 84,68 80,72 80,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="84" r="1.3" fill="currentColor"/>
+<polyline points="80,212 128,212 140,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="212" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="138.7" y="198.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="276,144 276,136 296,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="276" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="294.7" y="114.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="148,76 184,40 216,40 224,48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="224" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="188,40 212,64 220,64 228,56" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="56" r="1.3" fill="currentColor"/>
+<polyline points="296,120 328,152 328,156 324,160 316,160 304,148 304,132 296,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="294.7" y="122.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="304,128 312,120 312,100 308,96 308,92 316,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="316" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="164,84 160,80 156,80 156,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="156" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="180,356 196,340 196,332 212,316 212,312 228,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="356" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="228" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="208,320 204,320 192,308 180,320 180,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="192,252 192,264 188,268 188,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="192" cy="252" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="188" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="188,268 176,268" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="268" r="1.3" fill="currentColor"/>
+<polyline points="140,104 140,100 148,92 148,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="138.7" y="102.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="148" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,108 252,112 260,120 280,120 280,124 268,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="252" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="266.7" y="134.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="300,120 300,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="298.7" y="118.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="300" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="300,84 288,96 284,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="96" r="1.3" fill="currentColor"/>
+<polyline points="200,244 208,252 228,252" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="198.7" y="242.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="228" cy="252" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="256,304 252,304 228,328 212,328 208,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="256" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="208" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,284 236,276 236,272 232,268 232,260 228,256 212,256 200,268" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="226.7" y="282.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="198.7" y="266.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="72,96 68,92 68,76 72,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="72" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="292,168 280,156 276,156 268,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="168" r="1.3" fill="currentColor"/>
+<circle cx="268" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="164,332 164,340 156,340 136,320 136,308" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="136" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="140,320 140,296 136,292 124,292 116,284 116,276 120,272 132,284 132,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="140" cy="320" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="132" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="256,308 252,308 240,320 240,324 248,332" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="256" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="248" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="240,320 248,320 252,324 252,328" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="252" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="288,296 288,272" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="288" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="320,220 300,240" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="300" cy="240" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,108 240,108 252,96 256,96 260,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="108" r="1.3" fill="currentColor"/>
+<circle cx="260" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="140,120 128,108 124,108 120,112 116,112 108,120 108,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="140" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="108" cy="128" r="1.3" fill="currentColor"/>
+<polyline points="108,120 116,128 136,128 144,120" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="144" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="200,368 228,340" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="200" cy="368" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="228" cy="340" r="1.3" fill="currentColor"/>
+<polyline points="164,312 148,328 144,324 144,320" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="144" cy="320" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="104,204 96,196 84,196 76,204 76,224 104,252 116,252" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="204" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="116" cy="252" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,236 104,220" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="120,188 96,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="118.7" y="186.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="94.7" y="186.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="232,328 236,332 236,344 228,352 220,352 208,364" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="206.7" y="362.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="320,108 320,116 328,124 328,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="318.7" y="106.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="328" cy="148" r="1.3" fill="currentColor"/>
+<polyline points="104,256 84,236 80,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="78.7" y="234.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="136,168 152,152 156,152" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="134.7" y="166.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="156" cy="152" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="288,160 276,148 284,140 284,132 292,124 300,132 300,156 292,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,184 72,180 72,168 80,160 80,156 104,132 104,120 100,116 96,116 88,124 84,124 76,116 68,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="76" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="68" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="116,192 116,208 124,208" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="116" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="208" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="140,76 120,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="140" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="118.7" y="94.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="164,48 136,76 132,76 116,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="116" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="152,320 172,300 180,300 184,304 188,300" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="152" cy="320" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="188" cy="300" r="1.3" fill="currentColor"/>
+<polyline points="168,304 176,312 176,344" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="344" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="328,80 328,88 316,100 316,104 332,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="328" cy="80" r="1.3" fill="currentColor"/>
+<circle cx="332" cy="104" r="1.3" fill="currentColor"/>
+<polyline points="148,68 172,44 176,44" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="176" cy="44" r="1.3" fill="currentColor"/>
+<polyline points="216,44 208,44 204,48 204,52 212,60 216,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="216" cy="44" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="216" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="136,72 148,60 148,52 156,52 160,48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="136" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="160" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,56 136,56 116,76 116,80 120,84 116,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="114.7" y="86.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="84,96 84,84 88,80 88,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="88" cy="72" r="1.3" fill="currentColor"/>
+<polyline points="88,80 100,92 108,92 112,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="180,56 184,60 204,60 212,68 216,68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="178.7" y="54.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="214.7" y="66.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="168,296 168,300 152,316 144,316" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="168" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="142.7" y="314.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="268,72 280,72 284,68 284,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="266.7" y="70.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="282.7" y="58.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="228,312 244,296 268,296 272,292 276,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="276" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="296,132 296,156" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="296" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="284,196 292,188 300,188 304,192 304,208 316,220" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="196" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="316" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,156 84,148 84,128 96,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="76" cy="156" r="1.3" fill="currentColor"/>
+<circle cx="96" cy="128" r="1.3" fill="currentColor"/>
+<polyline points="84,136 76,136 72,140 72,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="244,300 244,304 236,312 236,316 228,324 212,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="244" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="212" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="132,100 132,104 136,108 140,108 148,100 148,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="148" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="168,84 160,92 160,104 164,108 168,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="168" cy="84" r="1.3" fill="currentColor"/>
+<circle cx="168" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="208,276 212,280 228,280" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="228" cy="280" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="260,300 260,320 256,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="260" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="260,312 252,312 248,316" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="246.7" y="314.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="248,96 260,84 260,80 264,76 264,60 256,52 244,52" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="248" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="244" cy="52" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="112,184 108,184 104,180 100,180 92,188 92,192" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="192" r="1.3" fill="currentColor"/>
+<polyline points="292,72 292,88 288,92 284,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="282.7" y="90.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="196,296 208,296 220,284 224,284" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="196" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="222.7" y="282.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="204,296 196,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="196" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="100,64 100,72 104,76 104,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="98.7" y="62.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="104" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="120,140 128,148 140,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="120" cy="140" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="140" cy="148" r="1.3" fill="currentColor"/>
+<polyline points="100,244 104,248 116,248 116,240 108,232" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="100" cy="244" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="108" cy="232" r="1.3" fill="currentColor"/>
+<polyline points="328,176 324,176 304,156 304,152" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="328" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="304" cy="152" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="292,160 292,140" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="290.7" y="138.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="264,152 256,144 244,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="264" cy="152" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="244" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,144 260,152 260,156 264,160 272,152 272,148 268,144 264,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="264" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="332,84 332,76 328,72 320,72 304,88 304,96 308,100 308,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="332" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="306.7" y="102.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="320,72 316,68 304,68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="304" cy="68" r="1.3" fill="currentColor"/>
+<polyline points="92,152 112,132 112,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="152" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="110.7" y="126.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="300,268 300,264 316,248 316,240 320,236 320,232 316,228" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="268" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="316" cy="228" r="1.3" fill="currentColor"/>
+<polyline points="316,184 312,188 312,192 324,204" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="314.7" y="182.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="324" cy="204" r="1.3" fill="currentColor"/>
+<polyline points="160,288 164,292 164,300 156,308" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="160" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="154.7" y="306.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="292,180 292,172 300,164 308,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="84,184 76,176 76,168 88,156 88,152 92,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="82.7" y="182.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="90.7" y="146.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="128,244 128,224" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="126.7" y="242.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="128" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="168,336 172,336 172,320 168,316 164,316 152,328 152,332 156,336 160,336" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="168" cy="336" r="1.3" fill="currentColor"/>
+<circle cx="160" cy="336" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="112,204 108,208 80,208 80,204 84,200 96,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="204" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="96" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="192,48 188,44 184,44 160,68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="192" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="160" cy="68" r="1.3" fill="currentColor"/>
+<polyline points="172,56 184,68 188,68 192,64 204,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="280,100 280,92 288,84 288,72 296,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="296" cy="64" r="1.3" fill="currentColor"/>
+<polyline points="120,216 100,236 100,240 104,244 112,244 112,240 108,236 104,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="120" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="104" cy="236" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="212,288 212,284 196,284" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="210.7" y="286.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="196" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="204,284 204,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="288,208 284,204 284,200 272,188 268,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="208" r="1.3" fill="currentColor"/>
+<rect x="266.7" y="186.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="280,196 288,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="188" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,128 252,136 264,136 272,128 272,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="250.7" y="126.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="272" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="280,108 256,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="254.7" y="106.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="264,108 264,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="264" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="108,68 116,60 128,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="68" r="1.3" fill="currentColor"/>
+<circle cx="128" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="292,116 296,112 296,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="290.7" y="114.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="296" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="128,188 128,208" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="188" r="1.3" fill="currentColor"/>
+<circle cx="128" cy="208" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="96,160 104,168 116,156 116,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="94.7" y="158.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="116" cy="148" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="224,248 220,244 216,244 212,248 208,248 204,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="224" cy="248" r="1.3" fill="currentColor"/>
+<rect x="202.7" y="242.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="96,112 88,120 84,120 68,104 68,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="94.7" y="110.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="68" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="104,152 104,144 116,132 136,132" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="152" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="136" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="184,336 184,320 192,312" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="184" cy="336" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="192" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="184,324 180,328 180,344" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="344" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="244,164 252,164 256,168 264,168" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="244" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="256,68 260,72 260,76 256,80 244,80 236,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="254.7" y="66.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="236" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,80 244,88 240,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="240" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="272,68 276,68 280,64 280,60 272,60 268,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="266.7" y="62.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="196,300 196,308 204,316 208,316" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="196" cy="300" r="1.3" fill="currentColor"/>
+<circle cx="208" cy="316" r="1.3" fill="currentColor"/>
+<polyline points="200,312 224,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="224" cy="288" r="1.3" fill="currentColor"/>
+<polyline points="204,352 204,360 200,364 196,364 188,356 184,356" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="352" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="184" cy="356" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="192,360 184,360" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="184" cy="360" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="200,352 200,348 216,332 232,332" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="198.7" y="350.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="232" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="212,336 204,328 200,332 200,344 196,348 192,348" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="192" cy="348" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="168,268 168,260 176,252 176,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="166.7" y="266.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="176" cy="244" r="1.3" fill="currentColor"/>
+<polyline points="172,256 172,248" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="168,284 172,288 176,288 180,284 188,284" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="166.7" y="282.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="188" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="112,172 116,168 116,164 124,156 132,156" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="132" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="108,108 96,108 88,116 84,116 72,104 72,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="72" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="300,200 280,220 280,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="280" cy="236" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="280,220 284,220 288,216 308,216 312,220" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="320,80 324,84 324,88 320,92 312,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="312" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="104,104 88,88 88,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="104" r="1.3" fill="currentColor"/>
+<rect x="86.7" y="82.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="280,116 280,112 292,100 292,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="116" r="1.3" fill="currentColor"/>
+<circle cx="292" cy="96" r="1.3" fill="currentColor"/>
+<polyline points="232,312 232,316 228,320 212,320" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="212" cy="320" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="108,160 100,152 96,152 92,156 92,160 100,168" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="160" r="1.3" fill="currentColor"/>
+<rect x="98.7" y="166.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="92,100 84,108 80,108 76,104 76,100 80,96 84,100 84,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="100" r="1.3" fill="currentColor"/>
+<circle cx="84" cy="104" r="1.3" fill="currentColor"/>
+<polyline points="312,168 312,172 324,184 324,188 320,192 316,192" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="316" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="172,276 168,272 196,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="276" r="1.3" fill="currentColor"/>
+<circle cx="196" cy="244" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="188,252 188,264" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="188" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="300,256 304,252 296,244 280,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="278.7" y="242.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="292,220 288,220 284,224 284,236 300,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="290.7" y="218.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="300" cy="236" r="1.3" fill="currentColor"/>
+<polyline points="180,348 188,340 188,320 192,316 196,316 200,320 200,324 196,328" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="348" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="194.7" y="326.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="120,184 124,188 124,200 120,204" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="120" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="120" cy="204" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="144,132 156,132 164,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="144" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="162.7" y="122.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="88,184 92,180 92,168 96,168" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="96" cy="168" r="1.3" fill="currentColor"/>
+<polyline points="320,120 324,124 324,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="324" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,336 224,336 212,348 204,348" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="336" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="202.7" y="346.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="200,248 196,252 196,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="200" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="196" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="276,160 280,160 288,168 288,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="276" cy="160" r="1.3" fill="currentColor"/>
+<circle cx="288" cy="180" r="1.3" fill="currentColor"/>
+<polyline points="192,332 192,340 180,352 172,352 164,344 168,340 172,340" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="190.7" y="330.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="172" cy="340" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="224,44 228,44 244,60 252,60 256,56" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="224" cy="44" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="56" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="288,100 284,104 276,104 268,96 264,96 260,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="100" r="1.3" fill="currentColor"/>
+<circle cx="260" cy="100" r="1.3" fill="currentColor"/>
+<polyline points="268,96 268,92 284,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,260 216,260 200,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="226.7" y="258.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="200" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="216,260 216,264 228,276 232,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="230.7" y="274.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="316,200 324,208 324,220 320,224 320,228" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="316" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="320" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="80,224 84,220 100,220 104,216 112,216" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="112" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,84 244,92 244,100 240,104 228,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="252" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="228" cy="104" r="1.3" fill="currentColor"/>
+<polyline points="304,100 304,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="304" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="302.7" y="122.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="228,288 236,296 236,300 224,312 224,316" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="224" cy="316" r="1.3" fill="currentColor"/>
+<polyline points="212,308 212,304 216,300 220,300 228,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="212" cy="308" r="1.3" fill="currentColor"/>
+<circle cx="228" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="124,252 124,228" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="124" cy="252" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="204,276 212,268 216,268 224,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="224" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="144,72 144,80 140,84 136,84 124,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="144" cy="72" r="1.3" fill="currentColor"/>
+<rect x="122.7" y="94.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="128,68 120,76 120,80 124,80 144,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="144" cy="60" r="1.3" fill="currentColor"/>
+<polyline points="232,52 224,52 220,48 208,48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="52" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="208" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="224,52 220,56 216,56 212,52 208,52" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="52" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="180,296 176,292 168,292 160,284" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="160" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,180 80,172 80,168 88,160" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="180" r="1.3" fill="currentColor"/>
+<circle cx="88" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="116,64 112,68 112,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="116" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="112" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="124,176 104,176" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="122.7" y="174.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="102.7" y="174.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="108,256 96,268 96,272 100,272 116,256" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="106.7" y="254.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="116" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="296,172 300,168 304,168 320,184" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="172" r="1.3" fill="currentColor"/>
+<circle cx="320" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="312,176 308,180 308,184 312,184" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="136,124 136,120 132,116 116,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="136" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="116" cy="116" r="1.3" fill="currentColor"/>
+<polyline points="288,148 288,140 292,136 292,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="148" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="128" r="1.3" fill="currentColor"/>
+<polyline points="112,140 116,136 128,136 136,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="140" r="1.3" fill="currentColor"/>
+<circle cx="136" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="120,136 108,148 108,152 112,156" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="316,116 316,136 320,140" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="316" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="320" cy="140" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="300,180 296,180 296,176 300,172 304,172 308,176" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="284,80 276,88 276,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="80" r="1.3" fill="currentColor"/>
+<circle cx="276" cy="100" r="1.3" fill="currentColor"/>
+<polyline points="276,88 280,88 284,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="84" r="1.3" fill="currentColor"/>
+<polyline points="204,252 200,252 200,260 204,260 208,256" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="252" r="1.3" fill="currentColor"/>
+<rect x="206.7" y="254.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="324,156 324,152 308,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="324" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="92,248 100,256 100,260 96,264 92,264" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="264" r="1.3" fill="currentColor"/>
+<polyline points="172,264 192,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="170.7" y="262.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="192" cy="244" r="1.3" fill="currentColor"/>
+<polyline points="308,252 300,260 296,260 284,248" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="306.7" y="250.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="284" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="112,100 104,100 92,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="140,168 152,168 156,164 160,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="140" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="160" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="200,300 208,300 220,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="198.7" y="298.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="220" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="264,312 268,312 276,304 276,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="264" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="276" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="292,228 296,232 304,232 312,224 308,220 304,220" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="228" r="1.3" fill="currentColor"/>
+<circle cx="304" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="284,176 284,168 280,164 272,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="284" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="272" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="184,244 180,244 180,252 172,260" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="184" cy="244" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="172" cy="260" r="1.3" fill="currentColor"/>
+<polyline points="180,252 188,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="186.7" y="242.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="296,192 292,192 288,196 288,204 292,204" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="204" r="1.3" fill="currentColor"/>
+<polyline points="108,204 108,192 112,192 112,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="204" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="112" cy="200" r="1.3" fill="currentColor"/>
+<polyline points="156,296 152,296 144,304 144,312" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="156" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="144" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,300 152,304 156,304" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="156" cy="304" r="1.3" fill="currentColor"/>
+<polyline points="316,216 320,216 320,208 312,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="316" cy="216" r="1.3" fill="currentColor"/>
+<circle cx="312" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="116,216 96,236 92,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="116" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="236" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="104,228 100,228 96,232" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="94.7" y="230.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="152,68 172,48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="152" cy="68" r="1.3" fill="currentColor"/>
+<circle cx="172" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="72,92 72,76 76,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="74.7" y="70.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="72,84 76,84 80,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="78.7" y="86.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="132,316 132,308 124,300 120,300 116,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="316" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="116" cy="296" r="1.3" fill="currentColor"/>
+<polyline points="328,168 324,164 316,164 308,156" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="328" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="312,144 320,152 320,156 316,156 308,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="148" r="1.3" fill="currentColor"/>
+<polyline points="320,156 308,144 308,140" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="306.7" y="138.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="280,212 272,212 268,208 268,204 272,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="278.7" y="210.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="272" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="292,104 284,112 284,120 288,120" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="288" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="160,332 156,332 156,328 164,320 168,320" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="160" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="168" cy="320" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="116,120 132,120 132,124 116,124 112,120" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="116" cy="120" r="1.3" fill="currentColor"/>
+<rect x="110.7" y="118.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="308,80 304,76 304,72 316,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="306.7" y="78.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="316" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="96,124 100,128 100,132 88,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="96" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="86.7" y="142.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="304,228 296,228 292,224 288,224 288,232" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="304" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="288" cy="232" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="128,100 136,92 144,92 144,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="100" r="1.3" fill="currentColor"/>
+<circle cx="144" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="280,268 280,276 276,280 268,280" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="278.7" y="266.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="268" cy="280" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="232,124 240,124 244,120 244,112" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="244" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,256 88,252 92,252 96,256 96,260 92,260" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="260" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="100,216 80,216" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="100" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="80" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,92 232,88 236,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="236" cy="88" r="1.3" fill="currentColor"/>
+<polyline points="196,52 192,52 188,48 184,48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="196" cy="52" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="184" cy="48" r="1.3" fill="currentColor"/>
+<polyline points="252,64 256,64 260,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="250.7" y="62.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="260" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="120,292 132,304 136,304" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="120" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="134.7" y="302.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="312,204 316,208 316,212" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="204" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="316" cy="212" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="80,148 80,144 76,140" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="148" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="74.7" y="138.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="188,52 180,52 176,56" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="188" cy="52" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="176" cy="56" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="80,128 72,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="128" r="1.3" fill="currentColor"/>
+<circle cx="72" cy="136" r="1.3" fill="currentColor"/>
+<polyline points="292,196 300,196" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="290.7" y="194.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="300" cy="196" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="80,188 80,196 76,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="188" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="76" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="236,280 240,284 240,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="236" cy="280" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="240" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,176 84,172 84,168 88,164 92,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="164" r="1.3" fill="currentColor"/>
+<polyline points="232,272 228,272 220,264" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="220" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="164,280 164,272" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="280" r="1.3" fill="currentColor"/>
+<rect x="162.7" y="270.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="268,84 268,80 264,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="84" r="1.3" fill="currentColor"/>
+<circle cx="264" cy="80" r="1.3" fill="currentColor"/>
+<polyline points="120,180 124,180 128,184" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="120" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="128" cy="184" r="1.3" fill="currentColor"/>
+<polyline points="104,276 104,284" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="102.7" y="282.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="96,144 108,132" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="96" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="108" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="316,80 320,76 328,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="314.7" y="78.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="328" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="184,276 176,276 172,272" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="184" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="172" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="144,172 136,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="142.7" y="170.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="134.7" y="170.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="184,288 184,300" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="182.7" y="286.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="184" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="232,56 236,56 240,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="56" r="1.3" fill="currentColor"/>
+<circle cx="240" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="208,344 216,336 220,336" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="344" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="220" cy="336" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="220,72 220,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="220" cy="72" r="1.3" fill="currentColor"/>
+<circle cx="220" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="248,148 252,148 256,152" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="248" cy="148" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="152" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="92,76 92,80 100,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="100" cy="88" r="1.3" fill="currentColor"/>
+<polyline points="120,64 120,68 116,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="118.7" y="62.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="116" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="216,348 208,356" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="216" cy="348" r="1.3" fill="currentColor"/>
+<circle cx="208" cy="356" r="1.3" fill="currentColor"/>
+<polyline points="176,92 176,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="174.7" y="98.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="296,72 296,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="72" r="1.3" fill="currentColor"/>
+<circle cx="296" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="72,120 76,120 80,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="80" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="240,52 244,56 252,56" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="240" cy="52" r="1.3" fill="currentColor"/>
+<circle cx="252" cy="56" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,320 252,316 256,316" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="250.7" y="318.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="256" cy="316" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="124,160 120,164 120,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="124" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="120" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="272,220 264,220" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="168,328 160,328" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="168" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="160" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="280,172 280,176 276,180 272,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="272" cy="180" r="1.3" fill="currentColor"/>
+<polyline points="104,196 100,196 96,192" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="196" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="96" cy="192" r="1.3" fill="currentColor"/>
+<polyline points="88,204 100,204" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="204" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="100" cy="204" r="1.3" fill="currentColor"/>
+<polyline points="260,132 264,132 268,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="260" cy="132" r="1.3" fill="currentColor"/>
+<circle cx="268" cy="128" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="300,224 308,224" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="300" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="232,284 232,288 236,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="236" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,140 144,140 144,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="146.7" y="138.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="144" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="248,304 240,312" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="246.7" y="302.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="240" cy="312" r="1.3" fill="currentColor"/>
+<polyline points="292,248 296,252 300,252" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="290.7" y="246.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="300" cy="252" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="260,128 256,124 256,120" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="260" cy="128" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="244,156 244,160 240,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="244" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="240" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="248,76 248,68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="248" cy="76" r="1.3" fill="currentColor"/>
+<circle cx="248" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,176 260,176 264,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="250.7" y="174.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="262.7" y="178.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="248,92 256,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="246.7" y="90.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="256" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,300 216,312 216,316" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="214.7" y="314.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="284,152 284,148 280,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="282.7" y="150.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="280" cy="148" r="1.3" fill="currentColor"/>
+<polyline points="280,208 276,204 272,204 272,208" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="278.7" y="206.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="270.7" y="206.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="76,196 76,188 80,184 84,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="74.7" y="194.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="84" cy="188" r="1.3" fill="currentColor"/>
+<polyline points="180,68 172,60 168,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="166.7" y="62.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="220,312 232,300 232,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="220" cy="312" r="1.3" fill="currentColor"/>
+<circle cx="232" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="232,68 228,72 224,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="68" r="1.3" fill="currentColor"/>
+<rect x="222.7" y="70.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="104,264 112,256" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="112" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="84,228 88,232 96,224" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="94.7" y="222.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="124,76 140,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="124" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="140" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="332,96 332,88" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="332" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="332" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="296,284 292,280 292,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="272,104 260,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="258.7" y="102.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="304,160 300,160 296,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="304" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="296" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="176,76 160,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="76" r="1.3" fill="currentColor"/>
+<circle cx="160" cy="76" r="1.3" fill="currentColor"/>
+<polyline points="224,88 224,84 232,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="224" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="230.7" y="74.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="228,60 236,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="60" r="1.3" fill="currentColor"/>
+<circle cx="236" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="240,328 244,332 240,336 240,340" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="240" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="240" cy="340" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="172,316 168,312 168,308" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="316" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="168" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="272,56 264,56 260,52" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="56" r="1.3" fill="currentColor"/>
+<rect x="258.7" y="50.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="264,156 268,152 268,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="262.7" y="154.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="268" cy="148" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,304 152,308 152,312" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="152" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="280,200 272,192" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="278.7" y="198.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="272" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="324,100 324,96 328,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="324" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="328" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,108 140,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="140" cy="116" r="1.3" fill="currentColor"/>
+<polyline points="120,220 112,228" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="118.7" y="218.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="112" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="316,232 316,236 312,240 304,240 304,244 312,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="316" cy="232" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="312" cy="244" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="240,120 232,120" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="240" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="232" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="256,132 256,128 252,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="256" cy="132" r="1.3" fill="currentColor"/>
+<circle cx="252" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="268,112 272,112 276,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="266.7" y="110.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="276" cy="116" r="1.3" fill="currentColor"/>
+<polyline points="128,288 128,284 120,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="120" cy="276" r="1.3" fill="currentColor"/>
+<polyline points="136,300 132,296 128,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="136" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="128" cy="296" r="1.3" fill="currentColor"/>
+<polyline points="200,360 196,360 188,352" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="200" cy="360" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="188" cy="352" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="92,104 100,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="100" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,348 228,344 232,340 232,336" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="348" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="232" cy="336" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="144,164 152,156 156,156 156,160 152,164 148,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="144" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="146.7" y="162.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="92,72 96,76 96,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="72" r="1.3" fill="currentColor"/>
+<circle cx="96" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,248 88,244 84,240 80,240" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="80" cy="240" r="1.3" fill="currentColor"/>
+<polyline points="260,180 252,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="260" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="252" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,132 96,132" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="132" r="1.3" fill="currentColor"/>
+<circle cx="96" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="152,124 148,128 144,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="152" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="142.7" y="126.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="268,300 264,304 264,308" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="308" r="1.3" fill="currentColor"/>
+<polyline points="192,328 192,320" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="192" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="192" cy="320" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="84,112 88,112 92,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="324,108 324,116 328,120" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="324" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="328" cy="120" r="1.3" fill="currentColor"/>
+<polyline points="128,160 124,164 124,168" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="320,128 320,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="128" r="1.3" fill="currentColor"/>
+<circle cx="320" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="308,188 304,184 304,176" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="306.7" y="186.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="304" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="184,56 200,56" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="182.7" y="54.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="200" cy="56" r="1.3" fill="currentColor"/>
+<polyline points="192,268 192,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="192" cy="268" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="192" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="100,156 100,160 104,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="98.7" y="154.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="102.7" y="162.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="292,268 280,256" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="268" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="278.7" y="254.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="244,136 236,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="244" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="236" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="324,180 316,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="324" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="314.7" y="170.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="96,100 88,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="96" cy="100" r="1.3" fill="currentColor"/>
+<rect x="86.7" y="90.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="332,100 328,100 328,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="332" cy="100" r="1.3" fill="currentColor"/>
+<circle cx="328" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="116,144 120,144 124,148 120,152" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="114.7" y="142.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="118.7" y="150.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="280,168 276,172 276,176" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="168" r="1.3" fill="currentColor"/>
+<circle cx="276" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="172,68 164,68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="164" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="112,60 104,68 104,72" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="104" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="160,300 152,300" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="160" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="152" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="300,204 300,208 304,212" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="298.7" y="202.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="304" cy="212" r="1.3" fill="currentColor"/>
+<polyline points="192,352 196,352 200,356" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="192" cy="352" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="200" cy="356" r="1.3" fill="currentColor"/>
+<polyline points="176,348 172,348 168,344" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="348" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="168" cy="344" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="252,156 260,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="250.7" y="154.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="260" cy="164" r="1.3" fill="currentColor"/>
+<polyline points="92,224 84,224" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="82.7" y="222.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="116,100 112,104 108,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="116" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="108" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="200,272 212,260" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="200" cy="272" r="1.3" fill="currentColor"/>
+<circle cx="212" cy="260" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,152 76,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="74.7" y="150.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="76" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="132,176 140,184" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="176" r="1.3" fill="currentColor"/>
+<circle cx="140" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="152,128 156,124 160,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="152" cy="128" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="160" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="188,288 188,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="188" cy="288" r="1.3" fill="currentColor"/>
+<circle cx="188" cy="296" r="1.3" fill="currentColor"/>
+<polyline points="84,72 84,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="84" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="268,308 272,304 272,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="272" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,140 88,136 92,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="140" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="288,116 292,112 292,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="332,108 332,112 328,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="332" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="326.7" y="114.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="72,132 72,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="72" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="72" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="124,288 120,284 120,280" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="124" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="120" cy="280" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="204,44 196,44" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="44" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="194.7" y="42.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="232,116 240,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="240" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="268,288 268,292 264,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="262.7" y="290.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="136,164 136,160 140,160" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="134.7" y="162.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="140" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="180,312 172,304" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="172" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="92,124 96,120 100,120" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="92" cy="124" r="1.3" fill="currentColor"/>
+<circle cx="100" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="176,304 180,308 184,308" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="184" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="144,116 152,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="144" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="152" cy="108" r="1.3" fill="currentColor"/>
+<polyline points="312,124 312,132" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="312" cy="132" r="1.3" fill="currentColor"/>
+<polyline points="212,276 216,276 216,272" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="210.7" y="274.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="216" cy="272" r="1.3" fill="currentColor"/>
+<polyline points="128,84 120,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="84" r="1.3" fill="currentColor"/>
+<circle cx="120" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="308,116 308,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="308" cy="116" r="1.3" fill="currentColor"/>
+<circle cx="308" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="272,80 272,76 276,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="80" r="1.3" fill="currentColor"/>
+<circle cx="276" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,96 232,92 236,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="96" r="1.3" fill="currentColor"/>
+<circle cx="236" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="108,180 116,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="114.7" y="178.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="124,140 128,144 132,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="124" cy="140" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="132" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="68,112 68,108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="68" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="68" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,76 76,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="76" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="76" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,88 80,92" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="76" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="80" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,92 76,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="76" cy="92" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="76" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,124 76,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="76" cy="124" r="1.3" fill="currentColor"/>
+<circle cx="76" cy="128" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="76,228 80,232" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="76" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="80" cy="232" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="80,100 80,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="100" r="1.3" fill="currentColor"/>
+<rect x="78.7" y="102.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="80,176 84,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="84" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="84,244 84,248" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84" cy="244" r="1.3" fill="currentColor"/>
+<circle cx="84" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="88,96 88,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="88" cy="100" r="1.3" fill="currentColor"/>
+<polyline points="88,168 88,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="88" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="88" cy="172" r="1.3" fill="currentColor"/>
+<polyline points="96,172 96,176" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="96" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="96" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="100,112 104,112" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="100" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="104" cy="112" r="1.3" fill="currentColor"/>
+<polyline points="100,192 104,192" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="100" cy="192" r="1.3" fill="currentColor"/>
+<circle cx="104" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="104,96 108,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="96" r="1.3" fill="currentColor"/>
+<circle cx="108" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="104,184 100,184" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="100" cy="184" r="1.3" fill="currentColor"/>
+<polyline points="104,224 108,220" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="108" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="104,240 108,240" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="102.7" y="238.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="108" cy="240" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="108,172 112,168" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="108" cy="172" r="1.3" fill="currentColor"/>
+<circle cx="112" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="112,108 116,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="116" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="112,148 112,152" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="110.7" y="146.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="112" cy="152" r="1.3" fill="currentColor"/>
+<polyline points="120,192 120,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="120" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="120" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="124,112 128,112" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="124" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="128" cy="112" r="1.3" fill="currentColor"/>
+<polyline points="128,56 132,56" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="126.7" y="54.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="132" cy="56" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="128,308 124,304" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="132,64 136,60" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="136" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="132,180 136,184" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="130.7" y="178.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="136" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="132,200 136,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="200" r="1.3" fill="currentColor"/>
+<circle cx="136" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="132,228 132,224" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="132" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="132" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="136,96 136,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="136" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="136" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="136,212 136,216" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="136" cy="212" r="1.3" fill="currentColor"/>
+<circle cx="136" cy="216" r="1.3" fill="currentColor"/>
+<polyline points="140,52 144,52" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="140" cy="52" r="1.3" fill="currentColor"/>
+<circle cx="144" cy="52" r="1.3" fill="currentColor"/>
+<polyline points="144,180 148,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="144" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="148" cy="180" r="1.3" fill="currentColor"/>
+<polyline points="144,296 144,300" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="144" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="144" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,116 152,112 156,112" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="146.7" y="114.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="156" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,136 152,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="152" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,172 152,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="152" cy="172" r="1.3" fill="currentColor"/>
+<polyline points="148,308 148,312" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="148" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="148" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="148,320 148,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="146.7" y="318.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="148" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="156,100 156,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="156" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="156" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="156,144 160,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="156" cy="144" r="1.3" fill="currentColor"/>
+<rect x="158.7" y="142.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="156,292 160,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="154.7" y="290.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="158.7" y="290.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="160,88 160,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="158.7" y="86.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="158.7" y="82.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="160,136 164,132" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="158.7" y="134.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="164" cy="132" r="1.3" fill="currentColor"/>
+<polyline points="164,80 172,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="170.7" y="78.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="164,100 168,104" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="168" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="164,284 168,280 168,276" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="284" r="1.3" fill="currentColor"/>
+<circle cx="168" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="164,324 168,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="164" cy="324" r="1.3" fill="currentColor"/>
+<circle cx="168" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="172,92 172,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="92" r="1.3" fill="currentColor"/>
+<circle cx="172" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="172,296 176,296" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="172" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="176" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="176,68 172,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="172" cy="64" r="1.3" fill="currentColor"/>
+<polyline points="176,84 180,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="84" r="1.3" fill="currentColor"/>
+<circle cx="180" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="176,272 184,272" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="184" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="176,284 172,284" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="176" cy="284" r="1.3" fill="currentColor"/>
+<circle cx="172" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="180,60 184,64 188,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="188" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="180,264 184,264" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="178.7" y="262.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="184" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="180,288 180,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="180" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="180" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="196,320 196,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="196" cy="320" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="196" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="200,304 200,308" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="200" cy="304" r="1.3" fill="currentColor"/>
+<circle cx="200" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="204,332 208,336" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="206.7" y="334.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="204,336 204,340" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="336" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="204" cy="340" r="1.3" fill="currentColor"/>
+<polyline points="208,244 212,244" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="244" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="210.7" y="242.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="208,292 208,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="292" r="1.3" fill="currentColor"/>
+<circle cx="208" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="208,308 208,312" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="308" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="208" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="208,328 212,332" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="208" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="212" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="212,344 216,340" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="212" cy="344" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="216" cy="340" r="1.3" fill="currentColor"/>
+<polyline points="216,52 220,52" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="214.7" y="50.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="220" cy="52" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="216,248 220,248" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="214.7" y="246.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="220" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="216,360 220,356" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="216" cy="360" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="220" cy="356" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="220,296 224,292" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="220" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="224" cy="292" r="1.3" fill="currentColor"/>
+<polyline points="220,344 224,340" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="220" cy="344" r="1.3" fill="currentColor"/>
+<circle cx="224" cy="340" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="224,244 228,248" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="222.7" y="242.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="228" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="224,264 228,264" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="224" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="228" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="228,84 232,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="228" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="232" cy="80" r="1.3" fill="currentColor"/>
+<polyline points="232,96 236,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="232" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="236" cy="96" r="1.3" fill="currentColor"/>
+<polyline points="236,48 244,48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="234.7" y="46.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="242.7" y="46.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="236,284 236,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="236" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="236" cy="288" r="1.3" fill="currentColor"/>
+<polyline points="236,308 240,304" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="236" cy="308" r="1.3" fill="currentColor"/>
+<rect x="238.7" y="302.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="236,324 236,328 240,332" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="236" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="240" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="244,72 244,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="242.7" y="70.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="244" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="244,324 248,324" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="244" cy="324" r="1.3" fill="currentColor"/>
+<circle cx="248" cy="324" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="248,132 248,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="246.7" y="130.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="248" cy="136" r="1.3" fill="currentColor"/>
+<polyline points="248,168 252,168" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="248" cy="168" r="1.3" fill="currentColor"/>
+<circle cx="252" cy="168" r="1.3" fill="currentColor"/>
+<polyline points="248,300 256,300" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="248" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="300" r="1.3" fill="currentColor"/>
+<polyline points="252,72 256,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="252" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="76" r="1.3" fill="currentColor"/>
+<polyline points="256,112 260,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="256" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="260" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="256,188 260,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="256" cy="188" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="260" cy="188" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="256,196 260,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="256" cy="196" r="1.3" fill="currentColor"/>
+<circle cx="260" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="260,64 260,68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="260" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="260" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="260,124 264,128" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="258.7" y="122.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="264" cy="128" r="1.3" fill="currentColor"/>
+<polyline points="260,144 264,148" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="258.7" y="142.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="264" cy="148" r="1.3" fill="currentColor"/>
+<polyline points="264,100 268,100" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="264" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="268" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="264,124 268,124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="262.7" y="122.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="266.7" y="122.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="264,216 268,216" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="264" cy="216" r="1.3" fill="currentColor"/>
+<circle cx="268" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="268,68 272,64 276,64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="276" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="268,116 272,116" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="116" r="1.3" fill="currentColor"/>
+<circle cx="272" cy="116" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="268,176 264,176" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="268" cy="176" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="176" r="1.3" fill="currentColor"/>
+<polyline points="268,228 268,232" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="266.7" y="226.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="266.7" y="230.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="272,92 272,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="92" r="1.3" fill="currentColor"/>
+<rect x="270.7" y="94.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="272,140 272,144" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="140" r="1.3" fill="currentColor"/>
+<circle cx="272" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="272,288 276,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="274.7" y="286.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="276,188 284,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="276" cy="188" r="1.3" fill="currentColor"/>
+<circle cx="284" cy="188" r="1.3" fill="currentColor"/>
+<polyline points="280,136 280,140" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="136" r="1.3" fill="currentColor"/>
+<circle cx="280" cy="140" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="280,180 284,180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="280" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="284" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="288,132 288,136" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="286.7" y="134.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="288,152 288,156" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="286.7" y="150.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="286.7" y="154.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="288,248 296,256" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="288" cy="248" r="1.3" fill="currentColor"/>
+<circle cx="296" cy="256" r="1.3" fill="currentColor"/>
+<polyline points="292,200 296,200" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="296" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="292,212 300,212" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="212" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="298.7" y="210.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="292,284 292,288" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="292" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="296,220 296,224" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="296" cy="224" r="1.3" fill="currentColor"/>
+<polyline points="296,272 300,272" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="296" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="300" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="304,84 304,80" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="304" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="302.7" y="78.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="308,76 312,76" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="308" cy="76" r="1.3" fill="currentColor"/>
+<rect x="310.7" y="74.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="308,88 312,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="308" cy="88" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="312" cy="84" r="1.3" fill="currentColor"/>
+<polyline points="308,236 312,236" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="308" cy="236" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="312" cy="236" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="308,260 312,256" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="308" cy="260" r="1.3" fill="currentColor"/>
+<circle cx="312" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="312,96 316,96" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="316" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="312,208 312,212" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="312" cy="208" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="312" cy="212" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="316,88 320,88 320,84" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="314.7" y="86.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="318.7" y="82.7" width="2.6" height="2.6" fill="currentColor"/>
+<polyline points="316,108 316,112" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="316" cy="108" r="1.3" fill="currentColor"/>
+<circle cx="316" cy="112" r="1.3" fill="currentColor"/>
+<polyline points="320,168 324,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="324" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="320,188 316,188" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="188" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="316" cy="188" r="1.3" fill="currentColor"/>
+<polyline points="320,196 324,196" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="196" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="324" cy="196" r="1.3" fill="currentColor"/>
+<polyline points="324,168 328,172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="324" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="328" cy="172" r="1.3" fill="currentColor"/>
+<polyline points="324,224 324,228" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="324" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="324" cy="228" r="1.3" fill="currentColor"/>
+<polyline points="328,108 328,112" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="328" cy="108" r="1.3" fill="currentColor"/>
+<circle cx="328" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<polyline points="328,160 328,164" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="328" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="328" cy="164" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="70.7" y="110.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="76" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="76" cy="180" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="80" cy="132" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="78.7" y="138.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="80" cy="220" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="84" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="82.7" y="202.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="88" cy="108" r="1.3" fill="currentColor"/>
+<circle cx="88" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="88" cy="228" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="92" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="96" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="94.7" y="154.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="94.7" y="238.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="100" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="100" cy="148" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="98.7" y="170.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="100" cy="268" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="104" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="104" cy="160" r="1.3" fill="currentColor"/>
+<circle cx="104" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="106.7" y="114.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="108" cy="144" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="108" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="110.7" y="206.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="112" cy="232" r="1.3" fill="currentColor"/>
+<circle cx="116" cy="68" r="1.3" fill="currentColor"/>
+<circle cx="116" cy="84" r="1.3" fill="currentColor"/>
+<circle cx="116" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="114.7" y="182.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="114.7" y="286.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="120" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="118.7" y="146.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="124" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="172" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="184" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="204" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="124" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="128" cy="140" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="132" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="132" cy="192" r="1.3" fill="currentColor"/>
+<circle cx="132" cy="204" r="1.3" fill="currentColor"/>
+<circle cx="132" cy="216" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="130.7" y="230.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="130.7" y="278.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="132" cy="300" r="1.3" fill="currentColor"/>
+<circle cx="136" cy="136" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="136" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="140" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="140" cy="96" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="140" cy="208" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="144" cy="100" r="1.3" fill="currentColor"/>
+<circle cx="144" cy="156" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="148" cy="72" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="148" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="152" cy="56" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="152" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="156" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="156" cy="128" r="1.3" fill="currentColor"/>
+<circle cx="160" cy="108" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="160" cy="296" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="164" cy="104" r="1.3" fill="currentColor"/>
+<rect x="162.7" y="134.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="168" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="168" cy="332" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="172" cy="312" r="1.3" fill="currentColor"/>
+<circle cx="172" cy="344" r="1.3" fill="currentColor"/>
+<circle cx="180" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="180" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="184" cy="260" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="184" cy="340" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="192" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="192" cy="364" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="196" cy="248" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="196" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="196" cy="344" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="196" cy="356" r="1.3" fill="currentColor"/>
+<circle cx="200" cy="36" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="198.7" y="46.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="200" cy="264" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="200" cy="288" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="204" cy="256" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="204" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="204" cy="312" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="208" cy="352" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="212" cy="56" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="212" cy="272" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="216" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="216" cy="284" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="216" cy="304" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="220" cy="60" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="220" cy="88" r="1.3" fill="currentColor"/>
+<circle cx="220" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="220" cy="316" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="224" cy="56" r="1.3" fill="currentColor"/>
+<circle cx="224" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="224" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="224" cy="96" r="1.3" fill="currentColor"/>
+<circle cx="224" cy="348" r="1.3" fill="currentColor"/>
+<circle cx="228" cy="48" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="228" cy="68" r="1.3" fill="currentColor"/>
+<circle cx="228" cy="268" r="1.3" fill="currentColor"/>
+<circle cx="228" cy="316" r="1.3" fill="currentColor"/>
+<circle cx="232" cy="344" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="240" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="240" cy="148" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="242.7" y="126.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="244" cy="292" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="244" cy="340" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="248" cy="160" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="248" cy="328" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="252" cy="76" r="1.3" fill="currentColor"/>
+<circle cx="252" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="60" r="1.3" fill="currentColor"/>
+<circle cx="256" cy="92" r="1.3" fill="currentColor"/>
+<circle cx="256" cy="104" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="256" cy="320" r="1.3" fill="currentColor"/>
+<circle cx="260" cy="112" r="1.3" fill="currentColor"/>
+<circle cx="260" cy="196" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="84" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="208" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="300" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="264" cy="316" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="268" cy="60" r="1.3" fill="currentColor"/>
+<circle cx="268" cy="76" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="266.7" y="302.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="272" cy="224" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="276" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="276" cy="124" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="276" cy="208" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="276" cy="276" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="280" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="280" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="280" cy="280" r="1.3" fill="currentColor"/>
+<rect x="282.7" y="98.7" width="2.6" height="2.6" fill="currentColor"/>
+<rect x="282.7" y="142.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="284" cy="300" r="1.3" fill="currentColor"/>
+<circle cx="288" cy="88" r="1.3" fill="currentColor"/>
+<circle cx="288" cy="112" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="64" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="292" cy="232" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="296" cy="68" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="294.7" y="206.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="296" cy="248" r="1.3" fill="currentColor"/>
+<rect x="294.7" y="278.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="300" cy="176" r="1.3" fill="currentColor"/>
+<circle cx="300" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="298.7" y="218.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="308" cy="120" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="128" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="308" cy="168" r="1.3" fill="none" stroke="currentColor"/>
+<rect x="306.7" y="262.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="312" cy="180" r="1.3" fill="currentColor"/>
+<rect x="310.7" y="194.7" width="2.6" height="2.6" fill="currentColor"/>
+<circle cx="312" cy="232" r="1.3" fill="currentColor"/>
+<circle cx="320" cy="100" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="320" cy="124" r="1.3" fill="currentColor"/>
+<circle cx="320" cy="240" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="324" cy="80" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="324" cy="192" r="1.3" fill="none" stroke="currentColor"/>
+<circle cx="324" cy="200" r="1.3" fill="none" stroke="currentColor"/>
+</g></defs>
+    <use href="#shieldPath" fill="url(#boardLight)"/>
+    <use href="#field" color="#C9943F" stroke-width=".8" opacity=".62"/>
+    <use href="#field" color="#FFDF9C" stroke-width=".8" opacity=".75" mask="url(#litMask)"/>
+    <g filter="url(#glow)">
+      <g filter="url(#metal)">
+        <use href="#shieldPath" fill="none" stroke="url(#gold)" stroke-width="6"/>
+      </g>
+    </g>
+    <use href="#aMark" filter="url(#aGlow)"/>
+  
+</svg>

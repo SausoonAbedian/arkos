@@ -1,0 +1,24 @@
+# Every two minutes: pull the newest dev images and restart the site if they changed.
+# A separate project, so it never restarts itself. It only reaches out; nothing connects in.
+name: arkos-updater
+
+services:
+  updater:
+    image: docker:29-cli
+    restart: unless-stopped
+    working_dir: /site
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./compose.yaml:/site/compose.yaml:ro
+      - ./.env:/site/.env:ro
+    command:
+      - sh
+      - -c
+      - |
+        trap exit TERM
+        while true; do
+          if docker compose pull --quiet && docker compose up --detach --quiet-pull --remove-orphans; then
+            docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/SausoonAbedian/arkos
+          fi
+          sleep 120 & wait $$!
+        done

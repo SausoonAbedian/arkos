@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* Dark only: gold on near-black, from the approved crest. */
+@theme {
+  --color-ink: #0b0b0d;
+  --color-card: #131317;
+  --color-ivory: #f2ede4;
+  --color-ash: #a0a0a8;
+  --color-gold: #d4a24c;
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  font-family: system-ui, sans-serif;
+}

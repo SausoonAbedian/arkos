@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Arkos.Api/Arkos.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Arkos.IntegrationTests/Arkos.IntegrationTests.csproj" />
+    <Project Path="tests/Arkos.UnitTests/Arkos.UnitTests.csproj" />
+  </Folder>
+</Solution>
