@@ -38,7 +38,7 @@ public static partial class ContentRules
             problems.Add(new(null, "blocks", $"Blocks can be nested {MaxDepth} deep."));
         }
 
-        CheckLanguages(null, body.Header.Keys, problems);
+        CheckKeys(null, body.Header.Keys, problems);
         foreach (var text in body.Header.Values)
         {
             CheckLength(null, "title", text.Title, MaxLine, problems);
@@ -59,14 +59,14 @@ public static partial class ContentRules
     {
         ArgumentNullException.ThrowIfNull(body);
         var problems = CheckDraft(body).ToList();
-        if (string.IsNullOrWhiteSpace(body.HeaderIn(Languages.Default).Title))
+        if (string.IsNullOrWhiteSpace(body.HeaderWords().Title))
         {
             problems.Add(new(null, "title", "The page needs a title."));
         }
 
         foreach (var block in body.AllBlocks())
         {
-            var text = block.In(Languages.Default);
+            var text = block.Words();
             if (string.IsNullOrWhiteSpace(text.Title) && string.IsNullOrWhiteSpace(text.Body))
             {
                 problems.Add(new(block.Id, "title", "Give this block a title or some text, or remove it."));
@@ -97,7 +97,7 @@ public static partial class ContentRules
 
     private static void CheckBlock(Block block, List<ContentProblem> problems)
     {
-        CheckLanguages(block.Id, block.Text.Keys, problems);
+        CheckKeys(block.Id, block.Text.Keys, problems);
         foreach (var text in block.Text.Values)
         {
             CheckLength(block.Id, "title", text.Title, MaxLine, problems);
@@ -161,11 +161,11 @@ public static partial class ContentRules
         }
     }
 
-    private static void CheckLanguages(Guid? id, IEnumerable<string> languages, List<ContentProblem> problems)
+    private static void CheckKeys(Guid? id, IEnumerable<string> keys, List<ContentProblem> problems)
     {
-        if (languages.Any(language => !Languages.All.Contains(language)))
+        if (keys.Any(key => key != ContentBody.Words))
         {
-            problems.Add(new(id, "text", "Unknown language."));
+            problems.Add(new(id, "text", "Unknown words."));
         }
     }
 

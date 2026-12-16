@@ -1,6 +1,6 @@
-import { PAGES } from "@/components/site/pages";
+import { en } from "@/content/en";
 
-/** What the top of the homepage shows, in every language. Its words are texts: see src/content. */
+/** What the top of the homepage shows. Its words are in src/content/home-texts.ts. */
 export type HomeButton = { show: boolean; target: string };
 export type HomeSettings = { showText: boolean; primary: HomeButton; secondary: HomeButton };
 
@@ -15,6 +15,6 @@ export const HOME_SECTIONS = ["what", "explore"] as const;
 
 /** The address behind a button's target: a page, or a section further down the homepage. */
 export function addressOf(target: string): string {
-  if (PAGES.some((page) => page === target)) return `/${target}`;
+  if (en.nav.pages.some(({ name }) => name === target)) return `/${target}`;
   return HOME_SECTIONS.some((section) => section === target) ? `#${target}` : "/";
 }

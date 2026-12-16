@@ -1,18 +1,18 @@
 "use client";
 
 import { Fragment, useDeferredValue, useState } from "react";
-import { useText } from "@/components/language/text-provider";
+import { en } from "@/content/en";
 import { DIFFICULTIES, findProblems, type Difficulty, type Problem, type Submission } from "@/lib/tracked";
 import { DifficultyMark } from "./difficulty";
 import { LocalTime } from "./local-time";
 
+const { leetcode } = en;
 const AT_ONCE = 50;
 
 type History = Submission[] | "loading" | "failed";
 
 /** Every solved problem. Choosing one opens its submissions underneath, which are only fetched then. */
 export function ProblemTable({ problems }: { problems: Problem[] }) {
-  const { t, plural } = useText();
   const [search, setSearch] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>();
   const [limit, setLimit] = useState(AT_ONCE);
@@ -39,7 +39,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
       <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
         <div className="w-full max-w-sm">
           <label htmlFor="problem-search" className="mb-1.5 block text-sm text-ash">
-            {t("leetcode.search")}
+            {leetcode.search}
           </label>
           <input
             id="problem-search"
@@ -52,7 +52,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
             className="w-full border border-ivory/20 bg-board px-3 py-2.5 text-base hover:border-gold/50 focus:border-gold focus-visible:outline-none"
           />
         </div>
-        <div role="group" aria-label={t("leetcode.column.difficulty")} className="flex gap-2">
+        <div role="group" aria-label={leetcode.columns.difficulty} className="flex gap-2">
           {DIFFICULTIES.map((level) => (
             <button
               key={level}
@@ -64,23 +64,23 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
               }}
               className="border border-gold/30 px-3 py-2 text-sm transition-colors hover:border-gold aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-ink"
             >
-              {t(`leetcode.${level}`)}
+              {leetcode.levels[level]}
             </button>
           ))}
         </div>
         <p role="status" className="pb-2 text-sm text-ash">
-          {found.length === problems.length ? plural("leetcode.all", found.length) : t("leetcode.some", { count: found.length, total: problems.length })}
+          {leetcode.found(found.length, problems.length)}
         </p>
       </div>
 
       <table className="mt-8 w-full text-left tabular-nums">
         <thead className="border-b border-gold/25 text-sm text-ash">
           <tr>
-            <th scope="col" className="w-16 py-3 pr-3 font-normal">{t("leetcode.column.number")}</th>
-            <th scope="col" className="py-3 pr-3 font-normal">{t("leetcode.column.problem")}</th>
-            <th scope="col" className="py-3 pr-3 font-normal max-sm:sr-only">{t("leetcode.column.difficulty")}</th>
-            <th scope="col" className="py-3 pr-3 font-normal max-md:hidden">{t("leetcode.column.solved")}</th>
-            <th scope="col" className="py-3 text-right font-normal max-md:hidden">{t("leetcode.column.submissions")}</th>
+            <th scope="col" className="w-16 py-3 pr-3 font-normal">{leetcode.columns.number}</th>
+            <th scope="col" className="py-3 pr-3 font-normal">{leetcode.columns.problem}</th>
+            <th scope="col" className="py-3 pr-3 font-normal max-sm:sr-only">{leetcode.columns.difficulty}</th>
+            <th scope="col" className="py-3 pr-3 font-normal max-md:hidden">{leetcode.columns.lastSolved}</th>
+            <th scope="col" className="py-3 text-right font-normal max-md:hidden">{leetcode.columns.submissions}</th>
           </tr>
         </thead>
         <tbody>
@@ -108,7 +108,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
                     <span className="mr-2.5">
                       <DifficultyMark difficulty={problem.difficulty} />
                     </span>
-                    <span className="max-sm:text-sm">{t(`leetcode.${problem.difficulty}`)}</span>
+                    <span className="max-sm:text-sm">{leetcode.levels[problem.difficulty]}</span>
                   </td>
                   <td className="py-3.5 pr-3 whitespace-nowrap text-ash max-md:hidden">
                     <LocalTime at={problem.lastSolvedAt} />
@@ -129,7 +129,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
       </table>
       {found.length > limit && (
         <button type="button" onClick={() => setLimit(limit + AT_ONCE)} className="mt-6 border border-gold/35 px-5 py-2.5 hover:border-gold hover:text-amber">
-          {t("leetcode.more")}
+          {leetcode.more}
         </button>
       )}
     </div>
@@ -137,12 +137,11 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
 }
 
 function SubmissionHistory({ problem, history }: { problem: Problem; history: History }) {
-  const { t } = useText();
-  if (history === "loading") return <p role="status">{t("leetcode.loading")}</p>;
-  if (history === "failed") return <p role="alert">{t("leetcode.failed")}</p>;
+  if (history === "loading") return <p role="status">{leetcode.loading}</p>;
+  if (history === "failed") return <p role="alert">{leetcode.failed}</p>;
   return (
     <div>
-      <ul aria-label={t("leetcode.history", { problem: problem.title })} className="space-y-2">
+      <ul aria-label={leetcode.history(problem.title)} className="space-y-2">
         {history.map((submission, i) => {
           const accepted = submission.result === "Accepted";
           return (
@@ -163,7 +162,7 @@ function SubmissionHistory({ problem, history }: { problem: Problem; history: Hi
       </ul>
       <p className="mt-4">
         <a href={`https://leetcode.com/problems/${problem.slug}/`} rel="noopener" className="text-amber underline decoration-gold/50 underline-offset-4 hover:decoration-amber">
-          {t("leetcode.open")}
+          {leetcode.open}
         </a>
       </p>
     </div>

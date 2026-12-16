@@ -5,7 +5,7 @@ export const test = base.extend<{ page: Page; allowedErrors: RegExp[] }>({
   allowedErrors: [[], { option: true }],
   page: async ({ page, allowedErrors }, provide) => {
     // On a real site, test runs must not show up in its visit counts.
-    if (process.env.BASE_URL) await page.route("**/api/visits", (route) => route.fulfill({ json: { country: "ZZ" } }));
+    if (process.env.BASE_URL) await page.route("**/api/visits", (route) => route.fulfill({ status: 204 }));
     const problems: string[] = [];
     const report = (problem: string) => allowedErrors.some((allowed) => allowed.test(problem)) || problems.push(problem);
     page.on("console", (message) => message.type() === "error" && report(message.text()));

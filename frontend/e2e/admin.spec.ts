@@ -1,5 +1,4 @@
 import { devices, type Cookie } from "@playwright/test";
-import { LANGUAGES_ON } from "../src/content/languages";
 import { createAccount, signIn, type Account } from "./admin-account";
 import { expect, test, type Page } from "./browser";
 
@@ -279,110 +278,11 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   expect((await csv).suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
 });
 
-test("a language is offered once it's switched on, remembered, and asked for when it's missing", async ({ page, browser }) => {
-  test.skip(!LANGUAGES_ON, "languages are hidden");
-  test.setTimeout(90_000);
-  const visit = async () => (await browser.newContext()).newPage();
-  const offer = (visitor: Page) => visitor.getByRole("complementary", { name: "Language" });
-  const language = async (visitor: Page) => (await visitor.context().cookies()).map(({ name, value }) => `${name}=${value}`);
-
-  // Test visitors come from Armenia. Armenian isn't on yet, so they get an apology, once.
-  const early = await visit();
-  await early.goto("/projects");
-  await expect(offer(early)).toContainText("isn't available in Հայերեն yet");
-  expect(await language(early)).toEqual([]);
-  await offer(early).getByRole("button", { name: "OK" }).click();
-  expect(await language(early)).toEqual(["arkos-language=en"]);
-  await early.reload();
-  await expect(early.getByRole("heading", { level: 1 })).toBeVisible();
-  await early.waitForTimeout(500);
-  await expect(offer(early)).toBeHidden();
-
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Languages" }).click();
-  const wanted = page.getByRole("table", { name: "Languages people wanted" }).getByRole("row");
-  await expect(wanted.filter({ hasText: "Armenian" })).toContainText("Armenia");
-  await page.getByRole("checkbox", { name: "Armenian" }).check();
-  await expect(page.getByText("Visitors are now offered Armenian.")).toBeVisible();
-
-  const visitor = await visit();
-  await visitor.goto("/");
-  await offer(visitor).getByRole("button", { name: "Անցնել հայերենին" }).click();
-  await expect(visitor.locator("html")).toHaveAttribute("lang", "hy");
-  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Ստեղծված առաջնորդելու համար");
-  expect(new URL(visitor.url()).pathname).toBe("/");
-  // Changing the language isn't arriving at the site, so the opening doesn't play again.
-  expect(await visitor.evaluate(() => document.documentElement.dataset.intro)).not.toBe("play");
-  await visitor.getByRole("navigation").getByRole("link", { name: "Նախագծեր" }).click();
-  await expect(visitor).toHaveTitle("Նախագծեր · Arkos");
-  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Նախագծեր");
-
-  await visitor.getByRole("button", { name: "Լեզուն՝ Հայերեն" }).click();
-  await visitor.getByLabel("Այլ լեզու՞ եք փնտրում").selectOption({ label: "Deutsch" });
-  await expect(visitor.getByText("Deutsch։ Մենք գրանցեցինք")).toBeVisible();
-  // Russian has words already, but isn't switched on.
-  await visitor.getByLabel("Այլ լեզու՞ եք փնտրում").selectOption({ label: "Русский" });
-  await expect(visitor.getByText("Русский։ Մենք գրանցեցինք")).toBeVisible();
-  await visitor.getByRole("button", { name: "English" }).click();
-  await expect(visitor.locator("html")).toHaveAttribute("lang", "en");
-  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Projects");
-
-  await page.reload();
-  await expect(wanted.filter({ hasText: "German" })).toContainText("Armenia");
-  await expect(wanted.filter({ hasText: "Russian" })).toContainText("Armenia");
-  // Left as it was found, so the test can run again.
-  await page.getByRole("checkbox", { name: "Armenian" }).uncheck();
-  await expect(page.getByText("Armenian is no longer offered.")).toBeVisible();
-  await early.context().close();
-  await visitor.context().close();
-});
-
-test("blocks and fixed texts are translated in Admin", async ({ page, browser }) => {
-  test.skip(!LANGUAGES_ON, "languages are hidden");
-  test.setTimeout(150_000);
-  await openAdmin(page);
-  await page.getByLabel("Words in").selectOption("Russian");
-  await page.getByRole("navigation", { name: "Blocks" }).getByRole("button", { name: "Example Works" }).click();
-  await expect(page.getByText("English: Example Works")).toBeVisible();
-  await page.getByLabel("Title").fill("Пример");
-  await saved(page);
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
-
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Languages" }).click();
-  await page.getByLabel("Texts in").selectOption("Russian");
-  const work = page.getByLabel("Your text for: {count} работ", { exact: true });
-  await work.fill("Работ: {number}");
-  await expect(page.getByText("the words in braces must be the same")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save texts" })).toBeDisabled();
-  await work.fill("");
-  await page.getByLabel("Your text for: Создан вести вперёд").fill("Первый среди лучших");
-  await page.getByRole("button", { name: "Save texts" }).click();
-  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-
-  const context = await browser.newContext();
-  await context.addCookies([{ name: "arkos-language", value: "ru", url: new URL(page.url()).origin }]);
-  const visitor = await context.newPage();
-  await visitor.goto("/resume");
-  await expect(visitor.getByRole("heading", { name: "Пример" })).toBeVisible();
-  // Not translated yet, so it's in English.
-  await expect(visitor.getByRole("heading", { name: "Warehouse system" })).toBeVisible();
-  const download = visitor.waitForEvent("download");
-  await visitor.getByRole("link", { name: "Markdown" }).click();
-  const chunks: Buffer[] = [];
-  for await (const chunk of await (await download).createReadStream()) chunks.push(chunk as Buffer);
-  expect(Buffer.concat(chunks).toString("utf8")).toContain("### Пример");
-  await visitor.goto("/");
-  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Первый среди лучших");
-  await context.close();
-});
-
 test("the top of the homepage is changed in Admin", async ({ page, browser }) => {
   test.setTimeout(150_000);
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
   await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");
-  if (!LANGUAGES_ON) await expect(page.getByLabel("Words in")).toBeHidden();
   await page.getByLabel("Headline", { exact: true }).fill("Test headline");
   await expect(page.getByText("show “Arkos: Test headline”")).toBeVisible();
   await page.getByRole("checkbox", { name: "Show the subheadline" }).uncheck();
@@ -420,76 +320,34 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");
 });
 
-test("fixed texts are changed in Admin, and an empty one brings the original back", async ({ page, browser }) => {
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: LANGUAGES_ON ? "Languages" : "Texts" }).click();
-  const title = page.getByLabel("Your text for: See for yourself", { exact: true });
-  const save = async () => {
-    await page.getByRole("button", { name: "Save texts" }).click();
-    await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-  };
-  const stars = page.getByLabel("Your text for: {count} stars", { exact: true });
-  await stars.fill("{number} stars");
-  await expect(page.getByText("the words in braces must be the same")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save texts" })).toBeDisabled();
-  await stars.fill("");
-  await title.fill("Look around");
-  await save();
-  const context = await browser.newContext();
-  const visitor = await context.newPage();
-  await visitor.goto("/");
-  await expect(visitor.getByRole("main").getByRole("heading", { name: "Look around" })).toBeAttached();
-  await title.fill("");
-  await save();
-  await visitor.reload();
-  await expect(visitor.getByRole("main").getByRole("heading", { name: "See for yourself" })).toBeAttached();
-  await context.close();
-});
-
-test("a changed English text takes the place of its old translations until there are new ones", async ({ page, browser }) => {
-  test.skip(!LANGUAGES_ON, "languages are hidden");
+test("the rest of the homepage and the description are changed in Admin, and emptying brings the original back", async ({ page, browser }) => {
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
-  const text = page.getByLabel("Subheadline", { exact: true });
+  const fields = [
+    { label: "Text of point 2", text: "Changed point." },
+    { label: "Line beside LeetCode", text: "Changed line." },
+    { label: "Description of the site", text: "Changed description." },
+  ];
   const save = async () => {
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
   };
-  await text.fill("Something new.");
+  for (const { label, text } of fields) await page.getByLabel(label, { exact: true }).fill(text);
   await save();
-  await expect(page.getByText("Needs translating: Armenian (1), Russian (1).")).toBeVisible();
 
   const context = await browser.newContext();
-  await context.addCookies([{ name: "arkos-language", value: "hy", url: new URL(page.url()).origin }]);
   const visitor = await context.newPage();
   const main = visitor.getByRole("main");
   await visitor.goto("/");
-  await expect(main.getByText("Something new.")).toBeVisible();
-  await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toHaveCount(0);
+  await expect(main.getByText("Changed point.")).toBeAttached();
+  await expect(main.getByText("Changed line.")).toBeAttached();
+  await expect(visitor.locator('meta[name="description"]')).toHaveAttribute("content", "Changed description.");
 
-  await page.getByLabel("Words in").selectOption("Armenian");
-  await expect(page.getByText("The English is now “Something new.”, and visitors see that")).toBeVisible();
-  await text.fill("Նոր խոսքեր։");
+  for (const { label } of fields) await page.getByLabel(label, { exact: true }).fill("");
   await save();
-  await expect(page.getByText("Needs translating: Russian (1).")).toBeVisible();
+  await expect(page.getByLabel("Line beside LeetCode", { exact: true })).toHaveValue("Every problem solved, and how hard it was.");
   await visitor.reload();
-  await expect(main.getByText("Նոր խոսքեր։")).toBeVisible();
-
-  // The old words can also be kept as they are.
-  await page.getByLabel("Words in").selectOption("Russian");
-  await page.getByRole("button", { name: "This one still fits" }).click();
-  await save();
-  await expect(page.getByText(/^Needs translating/)).toHaveCount(0);
-
-  // With the original English back, the original translation is too.
-  for (const language of ["English", "Armenian", "Russian"]) {
-    await page.getByLabel("Words in").selectOption(language);
-    await text.fill("");
-  }
-  await save();
-  await expect(page.getByText(/^Needs translating/)).toHaveCount(0);
-  await visitor.reload();
-  await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toBeVisible();
+  await expect(main.getByText("Every problem solved, and how hard it was.")).toBeAttached();
   await context.close();
 });
 

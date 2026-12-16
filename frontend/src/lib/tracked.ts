@@ -53,3 +53,8 @@ export function ringParts(counts: Counts): { difficulty: Difficulty; start: numb
     return part;
   });
 }
+
+export function everyWhile(minutes: number): string {
+  const [amount, unit] = minutes % 1440 === 0 ? [minutes / 1440, "day"] : minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
+  return amount === 1 ? `every ${unit}` : `every ${amount} ${unit}s`;
+}

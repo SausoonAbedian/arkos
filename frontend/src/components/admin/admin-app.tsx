@@ -3,11 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { LANGUAGES_ON } from "@/content/languages";
 import { adminFetch, AdminError } from "@/lib/admin-api";
 import { ContactForm } from "./contact-form";
 import { HomeForm } from "./home-form";
-import { FixedTexts, LanguagesPanel } from "./languages-panel";
 import { PageEditor } from "./page-editor";
 import { ProjectsPicker } from "./projects-picker";
 import { SignIn } from "./sign-in";
@@ -24,7 +22,6 @@ const AREAS = [
   { id: "projects", label: "Projects", view: <ProjectsPicker /> },
   { id: "trackers", label: "Trackers", view: <TrackersPanel /> },
   { id: "visits", label: "Visits", view: <VisitsPanel /> },
-  LANGUAGES_ON ? { id: "languages", label: "Languages", view: <LanguagesPanel /> } : { id: "texts", label: "Texts", view: <FixedTexts /> },
   { id: "contact", label: "Contact", view: <ContactForm /> },
 ];
 

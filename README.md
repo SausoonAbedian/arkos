@@ -33,10 +33,6 @@ Then sign in at http://localhost:3100/admin. If you lose the password or the pho
 
 Visits are counted anonymously per day, page, country and device. The country comes from MaxMind's free GeoLite file, which each installation downloads for itself. To turn it on, set `MAXMIND_ACCOUNT` and `MAXMIND_KEY` in a `.env` file beside the Compose file. Without them, countries are unknown and everything else works. On your own machine, `PRETEND_COUNTRY=AM` makes every visitor come from Armenia.
 
-## Languages
-
-The site has words in English, Armenian and Russian, in `frontend/src/content`. Pages have the same address in every language; the visitor's choice is kept in a cookie. All of this is hidden for now: `LANGUAGES_ON` in `frontend/src/content/languages.ts` switches it on. Armenian and Russian are then offered once they are switched on in Admin.
-
 ## Test it
 
 ```

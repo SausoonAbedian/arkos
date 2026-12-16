@@ -7,7 +7,7 @@ COPY src src
 RUN dotnet publish src/Arkos.Api --no-restore -c Release -o /app
 
 # Chiseled: no shell or package manager, and it runs as a non-root user.
-# "extra" adds the language data needed for Armenian and Russian.
+# "extra" adds language data, so names in any alphabet are handled properly.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app .

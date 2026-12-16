@@ -71,7 +71,7 @@ public class ResumeFileTests
     {
         const string text = "Built the routing service. I care about honest tests, and the support team still uses it at four times the load.";
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = text }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact, "en")));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
         var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
         Assert.Equal(text.Split(' '), words[^text.Split(' ').Length..]);
     }
@@ -81,7 +81,7 @@ public class ResumeFileTests
     {
         var entries = Enumerable.Range(1, 60).Select(i => new Block { Id = Guid.NewGuid(), Text = En(new() { Title = $"Entry number {i}", Body = "Some words about it." }) });
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Many" }), Blocks = [.. entries] }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact, "en")));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
         var text = string.Join('\n', pdf.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
         Assert.True(pdf.NumberOfPages > 2);
         Assert.All(Enumerable.Range(1, 60), i => Assert.Contains($"Entry number {i}", text, StringComparison.Ordinal));
@@ -96,7 +96,7 @@ public class ResumeFileTests
             var filler = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Filler", Body = string.Join('\n', Enumerable.Repeat("- a line", lines)) }) };
             var child = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Firstentry" }) };
             var last = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Lastsection" }), Blocks = [child] };
-            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] }, Contact, "en")));
+            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] }, Contact)));
             int PageOf(string word) => pdf.GetPages().Single(page => page.GetWords().Any(w => w.Text == word)).Number;
             Assert.Equal(PageOf("Lastsection"), PageOf("Firstentry"));
         }
@@ -106,7 +106,7 @@ public class ResumeFileTests
     public void Pdf_breaks_a_word_that_is_wider_than_the_page()
     {
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = new string('w', 500) }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact, "en")));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
         var letters = pdf.GetPage(1).Letters.Where(letter => letter.Value == "w").ToList();
         Assert.Equal(500, letters.Count - CountInHeader('w'));
         Assert.All(letters, letter => Assert.InRange(letter.BoundingBox.Right, 0, 595 - 50));
@@ -131,7 +131,7 @@ public class ResumeFileTests
     [Fact]
     public void An_empty_resume_still_makes_all_three_files()
     {
-        var resume = ResumeDocument.From(new ContentBody(), new ContactDetails(), "en");
+        var resume = ResumeDocument.From(new ContentBody(), new ContactDetails());
         Assert.NotEmpty(PdfResume.Write(resume));
         Assert.NotEmpty(WordResume.Write(resume));
         Assert.Equal("# Resume\n", Encoding.UTF8.GetString(MarkdownResume.Write(resume)));
@@ -143,13 +143,13 @@ public class ResumeFileTests
         Assert.Equal("Ani-O-Petrosyan-Resume", (Resume() with { Name = "Ani O'Petrosyan / " }).FileName);
 
     [Theory]
-    [InlineData("2021-03", "2023-11", false, "en", "Mar 2021 – Nov 2023")]
-    [InlineData("2021", null, true, "en", "2021 – Present")]
-    [InlineData("2021", "2021", false, "en", "2021")]
-    [InlineData(null, "2021", false, "en", "2021")]
-    [InlineData(null, null, false, "en", null)]
-    public void Dates_read_naturally(string? start, string? end, bool ongoing, string language, string? expected) =>
-        Assert.Equal(expected, ResumeDocument.Dates(start, end, ongoing, language));
+    [InlineData("2021-03", "2023-11", false, "Mar 2021 – Nov 2023")]
+    [InlineData("2021", null, true, "2021 – Present")]
+    [InlineData("2021", "2021", false, "2021")]
+    [InlineData(null, "2021", false, "2021")]
+    [InlineData(null, null, false, null)]
+    public void Dates_read_naturally(string? start, string? end, bool ongoing, string? expected) =>
+        Assert.Equal(expected, ResumeDocument.Dates(start, end, ongoing));
 
     [Fact]
     public void Text_splits_into_paragraphs_and_lists()
@@ -160,7 +160,7 @@ public class ResumeFileTests
 
     private static int CountInHeader(char letter)
     {
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [] }, Contact, "en")));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [] }, Contact)));
         return pdf.GetPage(1).Letters.Count(l => l.Value == letter.ToString());
     }
 
@@ -195,5 +195,5 @@ public class ResumeFileTests
         ],
     };
 
-    private static ResumeDocument Resume() => ResumeDocument.From(Body(), Contact, "en");
+    private static ResumeDocument Resume() => ResumeDocument.From(Body(), Contact);
 }

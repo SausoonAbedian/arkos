@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BeingBuilt } from "@/components/site/being-built";
 import { ProjectsView } from "@/components/tracked/projects-view";
-import { getText } from "@/content/server-text";
 import { getPublic } from "@/lib/published";
 import type { ProjectsPage } from "@/lib/tracked";
 
-export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getText()).t("page.projects") });
+export const metadata: Metadata = { title: "Projects" };
 
 async function Latest() {
   const page = await getPublic<ProjectsPage>("projects");
-  return page ? <ProjectsView page={page} /> : <BeingBuilt page="projects" />;
+  return page ? <ProjectsView page={page} /> : <BeingBuilt href="/projects" />;
 }
 
 export default function Page() {

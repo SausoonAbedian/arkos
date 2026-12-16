@@ -3,8 +3,6 @@
 import { useState } from "react";
 import { AboutView } from "@/components/content/about-view";
 import { ResumeView } from "@/components/content/resume-view";
-import { TextProvider } from "@/components/language/text-provider";
-import { isLanguage, LANGUAGES, LANGUAGES_ON, type Language } from "@/content/languages";
 import { adminFetch, AdminError, downloadFile } from "@/lib/admin-api";
 import type { Block, Contact, ContentBody, PageKey } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
@@ -39,7 +37,6 @@ const STEPS: { step: Step; label: string }[] = [
 export function PageEditor({ page }: { page: PageKey }) {
   const { draft, state, problems, change, save, publish, load, addPhoto } = useDraft(page);
   const [selected, setSelected] = useState<string | null>(null);
-  const [language, setLanguage] = useState<Language>("en");
   const [preview, setPreview] = useState<Contact>();
   const [removed, setRemoved] = useState<{ name: string; body: ContentBody }>();
   const [notice, setNotice] = useState<string>();
@@ -90,7 +87,7 @@ export function PageEditor({ page }: { page: PageKey }) {
     setNotice(undefined);
     if (!(await save())) return;
     try {
-      await downloadFile(`/resume/preview/${format}?language=${language}`);
+      await downloadFile(`/resume/preview/${format}`);
     } catch (error) {
       setNotice(error instanceof AdminError && error.status === 401 ? "You've been signed out." : "The file couldn't be made. Try again.");
     }
@@ -106,20 +103,6 @@ export function PageEditor({ page }: { page: PageKey }) {
           <span className={["refused", "outdated", "offline", "signed-out"].includes(state) ? "text-red-300" : ""}>{STATE_TEXT[state]}</span>
           <span className="text-ash"> · {publicState}</span>
         </p>
-        <label hidden={!LANGUAGES_ON} className="flex items-center gap-2 text-sm">
-          Words in
-          <select
-            value={language}
-            onChange={(event) => isLanguage(event.target.value) && setLanguage(event.target.value)}
-            className="border border-gold/35 bg-ink px-2 py-2 hover:border-gold"
-          >
-            {LANGUAGES.map((code) => (
-              <option key={code} value={code}>
-                {{ en: "English", hy: "Armenian", ru: "Russian" }[code]}
-              </option>
-            ))}
-          </select>
-        </label>
         {state === "outdated" && <QuietButton onClick={load}>Load the newer version</QuietButton>}
         {preview ? <QuietButton onClick={() => setPreview(undefined)}>Back to editing</QuietButton> : <QuietButton onClick={openPreview}>Preview page</QuietButton>}
         <PrimaryButton onClick={makePublic} disabled={publishing || upToDate || state === "outdated" || state === "signed-out"}>
@@ -156,7 +139,6 @@ export function PageEditor({ page }: { page: PageKey }) {
                       onClick={() => {
                         setPreview(undefined);
                         setSelected(problem.blockId);
-                        setLanguage("en");
                       }}
                     >
                       {block ? nameOf(block) : "Top of the page"}
@@ -180,14 +162,12 @@ export function PageEditor({ page }: { page: PageKey }) {
               <QuietButton onClick={() => previewFile("md")}>Markdown</QuietButton>
             </div>
           )}
-          <div lang={language} className="mt-5 border border-gold/20">
-            <TextProvider language={language}>
-              {page === "resume" ? (
-                <ResumeView preview page={{ body: draft.body, photos: draft.photos, contact: preview }} />
-              ) : (
-                <AboutView page={{ body: draft.body, photos: draft.photos, contact: preview }} />
-              )}
-            </TextProvider>
+          <div className="mt-5 border border-gold/20">
+            {page === "resume" ? (
+              <ResumeView preview page={{ body: draft.body, photos: draft.photos, contact: preview }} />
+            ) : (
+              <AboutView page={{ body: draft.body, photos: draft.photos, contact: preview }} />
+            )}
           </div>
         </div>
       ) : (
@@ -239,7 +219,6 @@ export function PageEditor({ page }: { page: PageKey }) {
                 </div>
                 <BlockForm
                   block={current}
-                  language={language}
                   photos={draft.photos}
                   problems={problems}
                   onPhoto={addPhoto}
@@ -252,9 +231,8 @@ export function PageEditor({ page }: { page: PageKey }) {
                 <HeaderForm
                   page={page}
                   body={draft.body}
-                  language={language}
                   problems={problems}
-                  onChange={(update) => change((body) => ({ ...body, header: { ...body.header, [language]: { ...body.header[language], ...update } } }))}
+                  onChange={(update) => change((body) => ({ ...body, header: { ...body.header, en: { ...body.header.en, ...update } } }))}
                 />
               </>
             )}

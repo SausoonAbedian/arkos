@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BeingBuilt } from "@/components/site/being-built";
 import { LeetCodeView } from "@/components/tracked/leetcode-view";
-import { getText } from "@/content/server-text";
 import { getPublic } from "@/lib/published";
 import type { LeetCodePage } from "@/lib/tracked";
 
-export const generateMetadata = async (): Promise<Metadata> => ({ title: (await getText()).t("page.leetcode") });
+export const metadata: Metadata = { title: "LeetCode" };
 
 async function Latest() {
   const page = await getPublic<LeetCodePage>("leetcode");
-  return page ? <LeetCodeView page={page} /> : <BeingBuilt page="leetcode" />;
+  return page ? <LeetCodeView page={page} /> : <BeingBuilt href="/leetcode" />;
 }
 
 export default function Page() {

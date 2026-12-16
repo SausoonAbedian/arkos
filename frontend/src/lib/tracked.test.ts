@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findProblems, languageShares, ringParts, type Problem } from "./tracked";
+import { everyWhile, findProblems, languageShares, ringParts, type Problem } from "./tracked";
 
 const problem = (number: number, title: string, difficulty: Problem["difficulty"]): Problem => ({
   number, title, difficulty, slug: title.toLowerCase().replaceAll(" ", "-"), lastSolvedAt: "2026-01-01T00:00:00Z", submissions: 1,
@@ -25,4 +25,8 @@ test("the ring's parts follow each other and fill it", () => {
 test("language shares leave out traces", () => {
   expect(languageShares([{ name: "C#", bytes: 9970 }, { name: "Shell", bytes: 30 }])).toEqual([{ name: "C#", percent: 100 }]);
   expect(languageShares([])).toEqual([]);
+});
+
+test("intervals read naturally", () => {
+  expect([30, 60, 360, 1440, 10080].map(everyWhile)).toEqual(["every 30 minutes", "every hour", "every 6 hours", "every day", "every 7 days"]);
 });

@@ -1,13 +1,10 @@
-"use client";
-
-import { useText } from "@/components/language/text-provider";
+import { en } from "@/content/en";
 import { headerOf, textOf, type Block, type PhotoSizes, type PublicPage } from "@/lib/content";
 import { BlockDetails, BlockLink, ContactLinks, Prose, Tags } from "./parts";
 import { Photo } from "./photo";
 
 export function AboutView({ page }: { page: PublicPage }) {
-  const { t, language } = useText();
-  const header = headerOf(page.body, language);
+  const header = headerOf(page.body);
   const { email, linkedIn, gitHub } = page.contact;
   return (
     <main id="content" className="relative flex-1 overflow-x-clip pb-28">
@@ -16,7 +13,7 @@ export function AboutView({ page }: { page: PublicPage }) {
         className="absolute inset-x-0 top-0 h-[40rem] bg-[url(/traces.svg)] bg-[position:80%_32%] bg-no-repeat opacity-40 mask-[radial-gradient(60%_75%_at_78%_35%,black,transparent)]"
       />
       <header className="relative mx-auto max-w-6xl px-5 pt-20 pb-20 sm:px-8 sm:pt-32">
-        <h1 className="max-w-4xl text-5xl leading-[1.05] font-medium sm:text-7xl">{header.title || t("page.about")}</h1>
+        <h1 className="max-w-4xl text-5xl leading-[1.05] font-medium sm:text-7xl">{header.title || en.nav.pages[0].label}</h1>
         {header.subtitle && <p className="mt-6 max-w-2xl text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
         <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
       </header>
@@ -26,7 +23,7 @@ export function AboutView({ page }: { page: PublicPage }) {
         ))}
         {(email || linkedIn || gitHub) && (
           <section className="mx-auto max-w-6xl px-5 sm:px-8">
-            <h2 className="text-4xl font-medium sm:text-5xl">{t("about.contact")}</h2>
+            <h2 className="text-4xl font-medium sm:text-5xl">{en.about.contact}</h2>
             <ContactLinks contact={page.contact} className="mt-7 text-xl" />
           </section>
         )}
@@ -36,8 +33,7 @@ export function AboutView({ page }: { page: PublicPage }) {
 }
 
 function AboutSection({ block, photos, photoFirst }: { block: Block; photos: PhotoSizes; photoFirst: boolean }) {
-  const { language } = useText();
-  const text = textOf(block, language);
+  const text = textOf(block);
   const hasPhoto = !!block.photoId && !!photos[block.photoId];
   return (
     <section className="mx-auto max-w-6xl px-5 sm:px-8">
@@ -72,8 +68,7 @@ function AboutSection({ block, photos, photoFirst }: { block: Block; photos: Pho
 }
 
 function AboutItem({ block, photos }: { block: Block; photos: PhotoSizes }) {
-  const { language } = useText();
-  const text = textOf(block, language);
+  const text = textOf(block);
   return (
     <div className="space-y-3">
       <Photo block={block} photos={photos} sizes="(min-width: 40rem) 22rem, 92vw" className="h-auto max-h-64 w-auto max-w-full" />

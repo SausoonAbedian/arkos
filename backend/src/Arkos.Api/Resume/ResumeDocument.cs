@@ -23,17 +23,17 @@ public sealed record ResumeNode(
 }
 
 /// <summary>
-/// The resume in one language, worked out once for all three files. Photos are left out on purpose: they get in
+/// The resume, worked out once for all three files. Photos are left out on purpose: they get in
 /// the way of the software many employers use to read resumes.
 /// </summary>
 public sealed record ResumeDocument(
     string Name, string? Headline, IReadOnlyList<TextPart> Summary, IReadOnlyList<ContactLink> Contact, IReadOnlyList<ResumeNode> Sections)
 {
-    public static ResumeDocument From(ContentBody body, ContactDetails contact, string language)
+    public static ResumeDocument From(ContentBody body, ContactDetails contact)
     {
         ArgumentNullException.ThrowIfNull(body);
         ArgumentNullException.ThrowIfNull(contact);
-        var header = body.HeaderIn(language);
+        var header = body.HeaderWords();
         var links = new List<ContactLink>();
         if (contact.Email is { } email)
         {
@@ -43,7 +43,7 @@ public sealed record ResumeDocument(
         links.AddRange(new[] { contact.LinkedIn, contact.GitHub }.OfType<string>().Select(address => new ContactLink(Readable(address), address)));
         return new(
             Clean(header.Title) ?? "Resume", Clean(header.Subtitle), Split(header.Summary), links,
-            [.. body.Blocks.Select(block => Node(block, language))]);
+            [.. body.Blocks.Select(Node)]);
     }
 
     /// <summary>The name in the file names, such as "Ani-Petrosyan-Resume".</summary>
@@ -83,30 +83,23 @@ public sealed record ResumeDocument(
         return parts;
     }
 
-    public static string? Dates(string? start, string? end, bool ongoing, string language)
+    public static string? Dates(string? start, string? end, bool ongoing)
     {
-        var from = Date(start, language);
-        var to = ongoing ? Present(language) : Date(end, language);
+        var from = Date(start);
+        var to = ongoing ? "Present" : Date(end);
         return from == to ? from : ResumeNode.Join(" – ", from, to);
     }
 
-    private static string? Date(string? date, string language) => date is { Length: 7 }
-        ? DateOnly.ParseExact(date, "yyyy-MM", CultureInfo.InvariantCulture).ToString("MMM yyyy", CultureInfo.GetCultureInfo(language))
+    private static string? Date(string? date) => date is { Length: 7 }
+        ? DateOnly.ParseExact(date, "yyyy-MM", CultureInfo.InvariantCulture).ToString("MMM yyyy", CultureInfo.InvariantCulture)
         : date;
 
-    private static string Present(string language) => language switch
+    private static ResumeNode Node(Block block)
     {
-        "hy" => "այժմ",
-        "ru" => "по настоящее время",
-        _ => "Present",
-    };
-
-    private static ResumeNode Node(Block block, string language)
-    {
-        var text = block.In(language);
+        var text = block.Words();
         return new(
-            Clean(text.Title), Clean(text.Subtitle), Dates(block.Start, block.End, block.Ongoing, language), Clean(text.Location),
-            Clean(block.Link), Split(text.Body), block.Tags, [.. block.Blocks.Select(child => Node(child, language))]);
+            Clean(text.Title), Clean(text.Subtitle), Dates(block.Start, block.End, block.Ongoing), Clean(text.Location),
+            Clean(block.Link), Split(text.Body), block.Tags, [.. block.Blocks.Select(Node)]);
     }
 
     public static string Readable(string address)

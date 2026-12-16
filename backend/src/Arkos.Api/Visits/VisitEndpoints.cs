@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Arkos.Api.Data;
-using Arkos.Api.Languages;
 using Arkos.Api.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,10 +9,6 @@ namespace Arkos.Api.Visits;
 /// <param name="Page">The address of the page, without anything after it.</param>
 /// <param name="TouchScreen">Whether the device has one, which tells an iPad from a Mac.</param>
 public sealed record VisitRequest(string? Page, bool TouchScreen);
-
-/// <param name="Country">Where the visitor seems to be.</param>
-/// <param name="Languages">What the site is offered in right now.</param>
-public sealed record VisitorResponse(string Country, IReadOnlyList<string> Languages);
 
 public sealed record NamedCount(string Name, int Count);
 
@@ -47,15 +42,14 @@ public static class VisitEndpoints
     }
 
     public static void MapVisits(this IEndpointRouteBuilder app) =>
-        app.MapPost("/api/visits", async (
-            VisitRequest visit, HttpContext http, VisitRecorder visits, Countries countries, ArkosDbContext db, CancellationToken ct) =>
+        app.MapPost("/api/visits", async (VisitRequest visit, HttpContext http, VisitRecorder visits, CancellationToken ct) =>
         {
             if (visit.Page is { } page && VisitRecorder.Pages.Contains(page))
             {
                 await visits.RecordAsync(page, http, visit.TouchScreen, ct);
             }
 
-            return new VisitorResponse(countries.Find(http.Connection.RemoteIpAddress), await db.OfferedAsync(ct));
+            return Results.NoContent();
         }).RequireRateLimiting(SecuritySetup.VisitLimit);
 
     public static void MapAdminVisits(this IEndpointRouteBuilder admin)

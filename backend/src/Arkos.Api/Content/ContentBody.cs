@@ -1,8 +1,8 @@
 namespace Arkos.Api.Content;
 
 /// <summary>
-/// A page built from blocks: the resume or About. Words are kept per language, keyed "en", "hy" or "ru";
-/// everything else is the same in every language.
+/// A page built from blocks: the resume or About. Its words are stored under "en", so the stored pages can stay as they
+/// are if there is ever more to tell apart.
 /// </summary>
 public sealed record ContentBody
 {
@@ -12,16 +12,9 @@ public sealed record ContentBody
 
     public IEnumerable<Block> AllBlocks() => Blocks.SelectMany(block => block.WithDescendants());
 
-    /// <summary>The header in a language, with English for whatever isn't translated yet.</summary>
-    public HeaderText HeaderIn(string language)
-    {
-        var own = Header.GetValueOrDefault(language) ?? new HeaderText();
-        var english = Header.GetValueOrDefault(Languages.Default) ?? new HeaderText();
-        return new()
-        {
-            Title = Languages.Either(own.Title, english.Title), Subtitle = Languages.Either(own.Subtitle, english.Subtitle), Summary = Languages.Either(own.Summary, english.Summary),
-        };
-    }
+    public const string Words = "en";
+
+    public HeaderText HeaderWords() => Header.GetValueOrDefault(Words) ?? new HeaderText();
 }
 
 /// <summary>The top of the page. On the resume the title is the person's name.</summary>
@@ -59,18 +52,7 @@ public sealed record Block
 
     public IReadOnlyList<Block> Blocks { get; init; } = [];
 
-    /// <summary>The words in a language, with English for whatever isn't translated yet.</summary>
-    public BlockText In(string language)
-    {
-        var own = Text.GetValueOrDefault(language) ?? new BlockText();
-        var english = Text.GetValueOrDefault(Languages.Default) ?? new BlockText();
-        return new()
-        {
-            Title = Languages.Either(own.Title, english.Title), Subtitle = Languages.Either(own.Subtitle, english.Subtitle),
-            Location = Languages.Either(own.Location, english.Location), Body = Languages.Either(own.Body, english.Body),
-            PhotoDescription = Languages.Either(own.PhotoDescription, english.PhotoDescription),
-        };
-    }
+    public BlockText Words() => Text.GetValueOrDefault(ContentBody.Words) ?? new BlockText();
 
     public IEnumerable<Block> WithDescendants() => Blocks.SelectMany(block => block.WithDescendants()).Prepend(this);
 }
@@ -88,13 +70,4 @@ public sealed record BlockText
 
     /// <summary>What the photo shows, for people who can't see it.</summary>
     public string? PhotoDescription { get; init; }
-}
-
-public static class Languages
-{
-    public const string Default = "en";
-
-    public static readonly IReadOnlySet<string> All = new HashSet<string> { Default, "hy", "ru" };
-
-    public static string? Either(string? own, string? english) => string.IsNullOrWhiteSpace(own) ? english : own;
 }

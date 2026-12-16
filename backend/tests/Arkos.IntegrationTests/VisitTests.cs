@@ -89,7 +89,7 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
     {
         using var admin = await _fixture.CreateSignedInClientAsync();
         admin.DefaultRequestHeaders.UserAgent.ParseAdd(Chrome);
-        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/visits", new VisitRequest("/", false), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync("/api/visits", new VisitRequest("/", false), Ct)).StatusCode);
         Assert.Equal(0, await _fixture.WithDatabaseAsync(db => db.VisitCounts.CountAsync(Ct)));
     }
 
@@ -165,7 +165,7 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
         using var visitor = _fixture.CreateClient(asWebsite: false);
         visitor.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", browser);
         visitor.DefaultRequestHeaders.Add("X-Forwarded-For", British);
-        Assert.Equal(HttpStatusCode.OK, (await visitor.PostAsJsonAsync("/api/visits", new VisitRequest(page, false), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await visitor.PostAsJsonAsync("/api/visits", new VisitRequest(page, false), Ct)).StatusCode);
     }
 
     private Task WaitForFileAsync() => WaitForFileAsync(_fixture.Api.Services);

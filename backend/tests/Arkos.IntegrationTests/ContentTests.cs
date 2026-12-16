@@ -60,7 +60,7 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
         var inner = new Block
         {
             Id = Guid.NewGuid(), Start = "2021-03", Ongoing = true, Link = "https://example.com", Tags = ["C#"],
-            Text = new Dictionary<string, BlockText> { ["en"] = new() { Title = "Work", Body = "- one\n- two" }, ["hy"] = new() { Title = "Աշխատանք" } },
+            Text = new Dictionary<string, BlockText> { ["en"] = new() { Title = "Work", Body = "- one\n- two" } },
         };
         var page = Page("Nested") with { Blocks = [new Block { Id = Guid.NewGuid(), Blocks = [inner] }] };
         await SaveAsync(page, 0);
@@ -78,7 +78,7 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
         var late = await _admin.PutAsJsonAsync(Draft, new SaveDraftRequest(Page("Window two"), 0), Ct);
         Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await _admin.PostAsJsonAsync(Publish, new PublishRequest(0), Ct)).StatusCode);
-        Assert.Equal("Window one", (await _admin.GetFromJsonAsync<DraftPage>(Draft, Ct))!.Body.HeaderIn("en").Title);
+        Assert.Equal("Window one", (await _admin.GetFromJsonAsync<DraftPage>(Draft, Ct))!.Body.HeaderWords().Title);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
         Assert.Equal(basedOn + 1, (await response.Content.ReadFromJsonAsync<VersionResponse>(Ct))!.Version);
     }
 
-    private async Task<string?> PublicTitleAsync() => (await _visitor.GetFromJsonAsync<PublicPage>(Public, Ct))!.Body.HeaderIn("en").Title;
+    private async Task<string?> PublicTitleAsync() => (await _visitor.GetFromJsonAsync<PublicPage>(Public, Ct))!.Body.HeaderWords().Title;
 
     private static async Task<HttpStatusCode> StatusAsync(HttpClient client, string address) =>
         (await client.GetAsync(new Uri(address, UriKind.Relative), Ct)).StatusCode;

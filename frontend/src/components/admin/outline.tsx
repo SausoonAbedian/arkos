@@ -7,7 +7,7 @@ import type { Problem } from "./use-draft";
 
 /** What a block is called in the list: its title, or the start of its text. */
 export function nameOf(block: Block): string {
-  const { title, subtitle, body } = textOf(block, "en");
+  const { title, subtitle, body } = textOf(block);
   return title?.trim() || subtitle?.trim() || body?.trim().slice(0, 60) || "Untitled block";
 }
 

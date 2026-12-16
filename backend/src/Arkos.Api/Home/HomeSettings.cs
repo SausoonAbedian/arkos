@@ -1,6 +1,6 @@
 namespace Arkos.Api.Home;
 
-/// <summary>What the top of the homepage shows, in every language. Its words are texts like any other. There is only ever one row.</summary>
+/// <summary>What the top of the homepage shows. Its words are texts, see <see cref="Texts.ChangedText"/>. There is only ever one row.</summary>
 public sealed class HomeSettings
 {
     public const int OnlyId = 1;

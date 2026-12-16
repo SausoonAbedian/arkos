@@ -20,13 +20,9 @@ public static class SecuritySetup
     /// <summary>The limit for counted page views from one address.</summary>
     public const string VisitLimit = "visit";
 
-    /// <summary>The limit for language requests from one address.</summary>
-    public const string LanguageLimit = "language";
-
     private const int SignInAttemptsPerMinute = 10;
     private const int DownloadsPerMinute = 30;
     private const int VisitsPerMinute = 60;
-    private const int LanguageRequestsPerMinute = 10;
 
     /// <summary>For everyone together, so faking addresses doesn't get around the limit per address.</summary>
     private const int AllSignInAttemptsPerMinute = 40;
@@ -93,7 +89,6 @@ public static class SecuritySetup
             options.AddPolicy(SignInLimit, context => PerAddress(context, SignInAttemptsPerMinute));
             options.AddPolicy(DownloadLimit, context => PerAddress(context, DownloadsPerMinute));
             options.AddPolicy(VisitLimit, context => PerAddress(context, config.GetValue("Limits:VisitsPerMinute", VisitsPerMinute)));
-            options.AddPolicy(LanguageLimit, context => PerAddress(context, config.GetValue("Limits:LanguageRequestsPerMinute", LanguageRequestsPerMinute)));
         });
     }
 
