@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Arkos.Api.Admin;
 using Arkos.Api.Content;
 using Arkos.Api.Data;
+using Arkos.Api.Home;
 using Arkos.Api.Languages;
 using Arkos.Api.Photos;
 using Arkos.Api.Resume;
@@ -60,6 +61,7 @@ app.MapResume();
 app.MapTrackedPages();
 app.MapVisits();
 app.MapLanguages();
+app.MapHome();
 
 var admin = app.MapAdmin();
 admin.MapAdminContent();
@@ -68,6 +70,7 @@ admin.MapAdminResume();
 admin.MapAdminTrackers();
 admin.MapAdminVisits();
 admin.MapAdminLanguages();
+admin.MapAdminHome();
 
 await app.RunAsync();
 return 0;

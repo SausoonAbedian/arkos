@@ -29,7 +29,7 @@ test.describe("addresses that don't exist", () => {
     expect(response!.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("There's nothing here");
     await page.getByRole("link", { name: "Go to the homepage" }).click();
-    await expect(page).toHaveTitle("Arkos");
+    await expect(page).toHaveTitle(/^Arkos: ./);
   });
 
   test("are in the visitor's language", async ({ page, baseURL }) => {
@@ -140,7 +140,7 @@ test.describe("opening animation", () => {
     test.skip(isMobile, "phones get the still version");
     await page.goto("/projects");
     await page.getByRole("link", { name: "Arkos, home" }).click();
-    const title = page.getByRole("heading", { level: 1, name: "Built to lead" });
+    const title = page.getByRole("heading", { level: 1 }).and(page.locator("h1.after-impact"));
     await expect(title).toBeVisible();
     expect(await intro(page)).toBeUndefined();
     await page.goBack();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Arkos.Api.Content;
+using Arkos.Api.Home;
 using Arkos.Api.Languages;
 using Arkos.Api.Photos;
 using Arkos.Api.Trackers;
@@ -21,6 +22,8 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
     public DbSet<ContentPage> ContentPages => Set<ContentPage>();
 
     public DbSet<ContactDetails> ContactDetails => Set<ContactDetails>();
+
+    public DbSet<HomeSettings> HomeSettings => Set<HomeSettings>();
 
     public DbSet<Photo> Photos => Set<Photo>();
 
@@ -73,6 +76,12 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
             AsJson(page.Property(p => p.Published));
         });
         builder.Entity<ContactDetails>().Property(contact => contact.Id).ValueGeneratedNever();
+        builder.Entity<HomeSettings>(home =>
+        {
+            home.Property(h => h.Id).ValueGeneratedNever();
+            home.Property(h => h.PrimaryTarget).HasMaxLength(20);
+            home.Property(h => h.SecondaryTarget).HasMaxLength(20);
+        });
         builder.Entity<OfferedLanguage>(language =>
         {
             language.HasKey(l => l.Code);

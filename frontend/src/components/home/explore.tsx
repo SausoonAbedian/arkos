@@ -6,7 +6,7 @@ import { CircuitDivider } from "./circuit-divider";
 export async function Explore() {
   const { t } = await getText();
   return (
-    <section className="relative overflow-clip pb-32 sm:pb-44">
+    <section id="explore" className="relative scroll-mt-16 overflow-clip pb-32 sm:pb-44">
       <CircuitDivider flip />
       <div
         aria-hidden

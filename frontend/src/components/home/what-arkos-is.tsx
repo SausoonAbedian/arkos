@@ -15,7 +15,7 @@ const PRINCIPLES = [
 export async function WhatArkosIs() {
   const { t } = await getText();
   return (
-    <section className="relative pt-10 pb-28 sm:pb-40">
+    <section id="what" className="relative scroll-mt-16 pt-10 pb-28 sm:pb-40">
       <CircuitDivider />
       <div className="mx-auto mt-10 max-w-6xl px-5 sm:px-8">
         <h2 className="rise-on-scroll max-w-3xl text-4xl leading-tight font-medium sm:text-6xl">{t("what.title")}</h2>

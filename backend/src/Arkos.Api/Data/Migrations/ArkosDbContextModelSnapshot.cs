@@ -134,6 +134,35 @@ namespace Arkos.Api.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Arkos.Api.Home.HomeSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PrimaryTarget")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SecondaryTarget")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("ShowPrimary")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ShowSecondary")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ShowText")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("HomeSettings");
+                });
+
             modelBuilder.Entity("Arkos.Api.Languages.ChangedText", b =>
                 {
                     b.Property<string>("Language")

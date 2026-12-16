@@ -1,12 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getText } from "@/content/server-text";
+import { addressOf, DEFAULT_HOME } from "@/lib/home";
+import { getRemembered } from "@/lib/remembered";
 import crest from "./crest.png";
 import { HeroStage } from "./hero-stage";
 import { introScript } from "./intro";
 
 export async function Hero() {
   const { t } = await getText();
+  const { showText, primary, secondary } = await getRemembered("home", DEFAULT_HOME);
   return (
     <section className="relative -mt-16 flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-16 text-center">
       <script dangerouslySetInnerHTML={{ __html: introScript }} />
@@ -29,20 +32,28 @@ export async function Hero() {
       <h1 className="after-impact relative mt-5 max-w-5xl text-5xl leading-none font-medium sm:text-7xl lang-hy:text-4xl lang-hy:leading-tight sm:lang-hy:text-6xl" style={{ "--delay": "0s" }}>
         {t("hero.title")}
       </h1>
-      <p className="after-impact relative mt-6 max-w-xl text-lg text-ivory/85" style={{ "--delay": "0.12s" }}>
-        {t("hero.text")}
-      </p>
-      <div className="after-impact relative mt-9 flex flex-wrap justify-center gap-4" style={{ "--delay": "0.24s" }}>
-        <Link
-          href="/projects"
-          className="cut-corners bg-linear-to-b from-hot to-amber px-7 py-3 font-medium text-ink transition-[filter] hover:brightness-110"
-        >
-          {t("hero.primary")}
-        </Link>
-        <Link href="/about" className="px-5 py-3 text-ivory transition-colors hover:text-amber">
-          {t("hero.secondary")}
-        </Link>
-      </div>
+      {showText && (
+        <p className="after-impact relative mt-6 max-w-xl text-lg text-ivory/85" style={{ "--delay": "0.12s" }}>
+          {t("hero.text")}
+        </p>
+      )}
+      {(primary.show || secondary.show) && (
+        <div className="after-impact relative mt-9 flex flex-wrap justify-center gap-4" style={{ "--delay": "0.24s" }}>
+          {primary.show && (
+            <Link
+              href={addressOf(primary.target)}
+              className="cut-corners bg-linear-to-b from-hot to-amber px-7 py-3 font-medium text-ink transition-[filter] hover:brightness-110"
+            >
+              {t("hero.primary")}
+            </Link>
+          )}
+          {secondary.show && (
+            <Link href={addressOf(secondary.target)} className="px-5 py-3 text-ivory transition-colors hover:text-amber">
+              {t("hero.secondary")}
+            </Link>
+          )}
+        </div>
+      )}
     </section>
   );
 }

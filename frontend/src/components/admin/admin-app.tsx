@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { adminFetch, AdminError } from "@/lib/admin-api";
 import { ContactForm } from "./contact-form";
+import { HomeForm } from "./home-form";
 import { LanguagesPanel } from "./languages-panel";
 import { PageEditor } from "./page-editor";
 import { ProjectsPicker } from "./projects-picker";
@@ -18,6 +19,7 @@ type Session = { email: string };
 const AREAS = [
   { id: "resume", label: "Resume", view: <PageEditor key="resume" page="resume" /> },
   { id: "about", label: "About", view: <PageEditor key="about" page="about" /> },
+  { id: "home", label: "Homepage", view: <HomeForm /> },
   { id: "projects", label: "Projects", view: <ProjectsPicker /> },
   { id: "trackers", label: "Trackers", view: <TrackersPanel /> },
   { id: "visits", label: "Visits", view: <VisitsPanel /> },

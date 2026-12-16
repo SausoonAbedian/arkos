@@ -1,0 +1,20 @@
+import { cacheLife } from "next/cache";
+import { backendUrl } from "./backend";
+
+const lastAnswers = new Map<string, unknown>();
+
+/**
+ * Asks the API for something changed in Admin now and then. The answer is kept for half a minute, so pages stay as
+ * fast as if it were part of them. If the API doesn't answer, its last answer still counts.
+ */
+export async function getRemembered<T>(path: string, fallback: T): Promise<T> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
+  try {
+    const response = await fetch(backendUrl(`/api/${path}`), { signal: AbortSignal.timeout(3000) });
+    if (response.ok) lastAnswers.set(path, await response.json());
+  } catch {
+    // While the site is being built there is no API yet. The fallback does fine.
+  }
+  return (lastAnswers.get(path) as T | undefined) ?? fallback;
+}

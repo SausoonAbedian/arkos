@@ -46,6 +46,7 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
     [Theory]
     [InlineData("/api/admin/content/resume")]
     [InlineData("/api/admin/contact")]
+    [InlineData("/api/admin/home")]
     [InlineData("/api/admin/resume/preview/pdf")]
     public async Task Signed_out_visitors_get_nothing_from_admin(string address)
     {

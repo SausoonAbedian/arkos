@@ -376,6 +376,54 @@ test("blocks and fixed texts are translated in Admin", async ({ page, browser })
   await context.close();
 });
 
+test("the top of the homepage is changed in Admin", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
+  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");
+  // In Armenian, because other tests look at the English homepage at the same time.
+  await page.getByLabel("Words in").selectOption("Armenian");
+  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Ստեղծված առաջնորդելու համար");
+  await page.getByLabel("Headline", { exact: true }).fill("Փորձնական վերնագիր");
+  await expect(page.getByText("show “Arkos: Փորձնական վերնագիր”")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Show the subheadline" }).uncheck();
+  await page.getByLabel("Words on the button").first().fill("Ներքև");
+  await page.getByLabel("Leads to").first().selectOption({ label: "See for yourself" });
+  await page.getByRole("checkbox", { name: "Show the second button" }).uncheck();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. It shows within a minute.")).toBeVisible();
+
+  const context = await browser.newContext();
+  await context.addCookies([{ name: "arkos-language", value: "hy", url: new URL(page.url()).origin }]);
+  const visitor = await context.newPage();
+  const main = visitor.getByRole("main");
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor).toHaveTitle("Arkos: Փորձնական վերնագիր", { timeout: 500 });
+    await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 90_000, intervals: [5000] });
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Փորձնական վերնագիր");
+  await expect(main.getByRole("link", { name: "Arkos-ի մասին" })).toHaveCount(0);
+  await visitor.keyboard.press("Escape");
+  await main.getByRole("link", { name: "Ներքև" }).click();
+  await expect(visitor).toHaveURL(/\/#explore$/);
+  await expect(main.getByRole("heading", { name: "Համոզվեք ինքներդ" })).toBeInViewport();
+  await context.close();
+
+  // Back as it was, after a reload shows what was saved.
+  await page.reload();
+  await expect(page.getByLabel("Leads to")).toHaveValue("explore");
+  await page.getByLabel("Words in").selectOption("Armenian");
+  await page.getByLabel("Headline", { exact: true }).fill("");
+  await page.getByLabel("Words on the button").fill("");
+  await page.getByLabel("Leads to").selectOption({ label: "Projects" });
+  await page.getByRole("checkbox", { name: "Show the subheadline" }).check();
+  await page.getByRole("checkbox", { name: "Show the second button" }).check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. It shows within a minute.")).toBeVisible();
+  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Ստեղծված առաջնորդելու համար");
+});
+
 test("large photos get through, and ones over 10 MB are refused", async ({ page }) => {
   await openAdmin(page);
   const send = (bytes: number) =>
