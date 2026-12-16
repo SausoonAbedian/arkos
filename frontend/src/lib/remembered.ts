@@ -1,5 +1,8 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { backendUrl } from "./backend";
+
+/** Marks everything kept here, so a save in Admin can clear it. */
+export const CHANGED_IN_ADMIN = "changed-in-admin";
 
 const lastAnswers = new Map<string, unknown>();
 
@@ -10,6 +13,7 @@ const lastAnswers = new Map<string, unknown>();
 export async function getRemembered<T>(path: string, fallback: T): Promise<T> {
   "use cache";
   cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
+  cacheTag(CHANGED_IN_ADMIN);
   try {
     const response = await fetch(backendUrl(`/api/${path}`), { signal: AbortSignal.timeout(3000) });
     if (response.ok) lastAnswers.set(path, await response.json());

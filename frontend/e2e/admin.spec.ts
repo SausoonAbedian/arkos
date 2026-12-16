@@ -355,7 +355,7 @@ test("blocks and fixed texts are translated in Admin", async ({ page, browser })
   await work.fill("");
   await page.getByLabel("Your text for: Создан вести вперёд").fill("Первый среди лучших");
   await page.getByRole("button", { name: "Save texts" }).click();
-  await expect(page.getByText("Saved. It shows within a minute.")).toBeVisible();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const context = await browser.newContext();
   await context.addCookies([{ name: "arkos-language", value: "ru", url: new URL(page.url()).origin }]);
@@ -369,10 +369,8 @@ test("blocks and fixed texts are translated in Admin", async ({ page, browser })
   const chunks: Buffer[] = [];
   for await (const chunk of await (await download).createReadStream()) chunks.push(chunk as Buffer);
   expect(Buffer.concat(chunks).toString("utf8")).toContain("### Пример");
-  await expect(async () => {
-    await visitor.goto("/");
-    await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Первый среди лучших", { timeout: 500 });
-  }).toPass({ timeout: 90_000, intervals: [5000] });
+  await visitor.goto("/");
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Первый среди лучших");
   await context.close();
 });
 
@@ -391,18 +389,17 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await page.getByLabel("Leads to").first().selectOption({ label: "See for yourself" });
   await page.getByRole("checkbox", { name: "Show the second button" }).uncheck();
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved. It shows within a minute.")).toBeVisible();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const context = await browser.newContext();
   await context.addCookies([{ name: "arkos-language", value: "hy", url: new URL(page.url()).origin }]);
   const visitor = await context.newPage();
   const main = visitor.getByRole("main");
-  await expect(async () => {
-    await visitor.goto("/");
-    await expect(visitor).toHaveTitle("Arkos: Փորձնական վերնագիր", { timeout: 500 });
-    await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toHaveCount(0, { timeout: 500 });
-  }).toPass({ timeout: 90_000, intervals: [5000] });
+  // The very next visit has it, without waiting for the page that was kept.
+  await visitor.goto("/");
+  await expect(visitor).toHaveTitle("Arkos: Փորձնական վերնագիր");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Փորձնական վերնագիր");
+  await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Arkos-ի մասին" })).toHaveCount(0);
   await visitor.keyboard.press("Escape");
   await main.getByRole("link", { name: "Ներքև" }).click();
@@ -420,8 +417,12 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await page.getByRole("checkbox", { name: "Show the subheadline" }).check();
   await page.getByRole("checkbox", { name: "Show the second button" }).check();
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved. It shows within a minute.")).toBeVisible();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
   await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Ստեղծված առաջնորդելու համար");
+});
+
+test("only the admin can make the site drop the pages it keeps", async ({ request }) => {
+  expect((await request.post("/admin/refresh", { headers: { "X-Arkos-Admin": "1" } })).status()).toBe(401);
 });
 
 test("large photos get through, and ones over 10 MB are refused", async ({ page }) => {

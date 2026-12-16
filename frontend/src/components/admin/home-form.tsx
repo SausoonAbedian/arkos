@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { isLanguage, LANGUAGES, type Language, type TextKey, type Words } from "@/content/languages";
 import { WORDS } from "@/content/text";
-import { adminFetch, AdminError } from "@/lib/admin-api";
+import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import type { HomeButton, HomeSettings } from "@/lib/home";
 import { Field, fieldStyle, PrimaryButton, TextArea } from "./ui";
 
@@ -75,7 +75,7 @@ export function HomeForm() {
         setSaved((current) => ({ ...current, [code]: Object.fromEntries(Object.entries({ ...current[code], ...changes }).filter(([, text]) => text !== "")) }));
         setTyped((current) => ({ ...current, [code]: {} }));
       }
-      setNotice({ text: "Saved. It shows within a minute." });
+      setNotice({ text: await showChanges() });
     } catch (error) {
       setNotice({ text: error instanceof AdminError && error.status === 401 ? "Not saved: you've been signed out." : "Not saved. Try again in a moment.", bad: true });
     }

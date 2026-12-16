@@ -35,6 +35,13 @@ export async function adminFetch<T = void>(path: string, options?: Options): Pro
   return (response.headers.get("Content-Type")?.includes("json") ? await response.json() : undefined) as T;
 }
 
+/** Makes saved texts and homepage settings show at once, and returns the words that say when visitors see them. */
+export async function showChanges(): Promise<string> {
+  const response = await fetch("/admin/refresh", { method: "POST", headers: { "X-Arkos-Admin": "1" } }).catch(() => undefined);
+  // Pages check for changes by themselves too, only less often.
+  return response?.ok ? "Saved. Visitors see it now." : "Saved. Visitors see it within a minute.";
+}
+
 /** Saves a file from the admin API, under the name the API gives it. */
 export async function downloadFile(path: string) {
   const response = await send(path);

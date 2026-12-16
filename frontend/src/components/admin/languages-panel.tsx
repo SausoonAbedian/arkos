@@ -6,7 +6,7 @@ import { rememberLanguage } from "@/components/language/choice";
 import { en } from "@/content/en";
 import { isLanguage, LANGUAGES, ownName, type Language, type Words } from "@/content/languages";
 import { WORDS, wrongPlaceholders } from "@/content/text";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, showChanges } from "@/lib/admin-api";
 import { countryName } from "@/lib/visits";
 import { fieldStyle, PrimaryButton, QuietButton } from "./ui";
 
@@ -131,7 +131,7 @@ function FixedTexts() {
     <section>
       <h2 className="text-2xl font-medium">Fixed texts</h2>
       <p className="mt-3 max-w-2xl text-ash">
-        The words that aren&apos;t in the resume or About. Leave a field empty to use the original. Words in {"{braces}"} are filled in by the site and must stay. Changes show within a minute.
+        The words that aren&apos;t in the resume or About. Leave a field empty to use the original. Words in {"{braces}"} are filled in by the site and must stay.
       </p>
       <label className="mt-5 block max-w-xs">
         <span className="mb-1.5 block text-sm text-ivory/85">Texts in</span>
@@ -176,7 +176,7 @@ function TextsForm({ language }: { language: Language }) {
       await adminFetch(`/text/${language}`, { method: "PUT", json: typed });
       setSaved(Object.fromEntries(Object.entries({ ...saved, ...typed }).filter(([, text]) => text.trim() !== "")));
       setTyped({});
-      setNotice({ text: "Saved. It shows within a minute." });
+      setNotice({ text: await showChanges() });
     } catch {
       setNotice({ text: "Not saved. Try again in a moment.", bad: true });
     }
