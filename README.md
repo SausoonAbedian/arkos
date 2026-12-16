@@ -19,6 +19,16 @@ docker compose up --build --wait
 
 Then open http://localhost:3100.
 
+## The admin account
+
+There is one account and no sign-up page. With the site running, create it from the command line. It asks for an email address and a password, then shows a code to scan with an authenticator app:
+
+```
+docker compose exec api dotnet Arkos.Api.dll admin create
+```
+
+Then sign in at http://localhost:3100/admin. If you lose the password or the phone, use `admin reset-password` or `admin reset-authenticator` in the same way.
+
 ## Test it
 
 ```

@@ -1,0 +1,111 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using Arkos.Api.Data;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+
+namespace Arkos.Api.Security;
+
+public static class SecuritySetup
+{
+    /// <summary>The limit for sign-in attempts from one address. The account itself also locks; see below.</summary>
+    public const string SignInLimit = "sign-in";
+
+    private const int SignInAttemptsPerMinute = 10;
+
+    /// <summary>For everyone together, so faking addresses doesn't get around the limit per address.</summary>
+    private const int AllSignInAttemptsPerMinute = 40;
+
+    public static void AddArkosSecurity(this IServiceCollection services, IConfiguration config)
+    {
+        services.AddDataProtection().SetApplicationName("arkos").PersistKeysToDbContext<ArkosDbContext>();
+
+        services.AddIdentityCore<AdminUser>(options =>
+            {
+                // Length beats forced symbols.
+                options.Password.RequiredLength = 14;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequiredUniqueChars = 6;
+                options.User.RequireUniqueEmail = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
+            .AddEntityFrameworkStores<ArkosDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
+
+        // Resetting the password or authenticator changes the stamp, which ends every session within a minute.
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
+
+        services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(cookies =>
+        {
+            cookies.ApplicationCookie!.Configure(options => Harden(options, "__Host-arkos-admin", TimeSpan.FromHours(8)));
+            cookies.TwoFactorUserIdCookie!.Configure(options => Harden(options, "__Host-arkos-code", TimeSpan.FromMinutes(5)));
+        });
+        services.AddAuthorization();
+
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+            // How many proxies in front of the API add an address. Anything further left was sent by the visitor,
+            // who can write what they like there.
+            options.ForwardLimit = config.GetValue("ForwardedHeaders:Limit", 1);
+            // The API isn't reachable from outside, so whatever calls it is our own website.
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = (context, _) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                }
+
+                return ValueTask.CompletedTask;
+            };
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                context.Request.Path.StartsWithSegments("/api/admin/sign-in", StringComparison.OrdinalIgnoreCase)
+                    ? RateLimitPartition.GetFixedWindowLimiter("sign-in", _ => PerMinute(AllSignInAttemptsPerMinute))
+                    : RateLimitPartition.GetNoLimiter(""));
+            options.AddPolicy(SignInLimit, context => PerAddress(context, SignInAttemptsPerMinute));
+        });
+    }
+
+    public static RateLimitPartition<string> PerAddress(HttpContext context, int perMinute) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => PerMinute(perMinute));
+
+    private static FixedWindowRateLimiterOptions PerMinute(int permits) =>
+        new() { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) };
+
+    private static void Harden(CookieAuthenticationOptions options, string name, TimeSpan lifetime)
+    {
+        options.Cookie.Name = name;
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        // Always, because the API itself only ever sees plain http from the website in front of it.
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.ExpireTimeSpan = lifetime;
+        // This is an API: answer with a status, not a redirect to a sign-in page.
+        options.Events.OnRedirectToLogin = context => Answer(context, StatusCodes.Status401Unauthorized);
+        options.Events.OnRedirectToAccessDenied = context => Answer(context, StatusCodes.Status403Forbidden);
+    }
+
+    private static Task Answer(RedirectContext<CookieAuthenticationOptions> context, int status)
+    {
+        context.Response.StatusCode = status;
+        return Task.CompletedTask;
+    }
+}

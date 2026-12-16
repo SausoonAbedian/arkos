@@ -1,0 +1,63 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { adminFetch, AdminError } from "@/lib/admin-api";
+import { SignIn } from "./sign-in";
+import { QuietButton } from "./ui";
+
+type Session = { email: string };
+
+export function AdminApp() {
+  // undefined: still asking; null: signed out
+  const [session, setSession] = useState<Session | null>();
+  const [unreachable, setUnreachable] = useState(false);
+
+  const check = useCallback(async () => {
+    try {
+      setSession(await adminFetch<Session>("/session"));
+      setUnreachable(false);
+    } catch (error) {
+      if (error instanceof AdminError && error.status === 401) setSession(null);
+      else setUnreachable(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Asks the server, then updates; nothing is set during the effect itself.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void check();
+  }, [check]);
+
+  if (unreachable) {
+    return (
+      <main className="flex min-h-svh flex-col items-center justify-center gap-5">
+        <p>The server isn&apos;t answering.</p>
+        <QuietButton onClick={check}>Try again</QuietButton>
+      </main>
+    );
+  }
+  if (session === undefined) return <main className="min-h-svh" aria-busy />;
+  if (session === null) return <SignIn onSignedIn={check} />;
+
+  return (
+    <>
+      <header className="border-b border-gold/15">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
+          <Link href="/" aria-label="Arkos, home">
+            <Image src="/arkos-logo.svg" alt="" width={149} height={32} unoptimized priority />
+          </Link>
+          <div className="flex items-center gap-5 text-sm">
+            <span className="hidden text-ash sm:inline">{session.email}</span>
+            <QuietButton onClick={() => adminFetch("/sign-out", { method: "POST" }).finally(check)}>Sign out</QuietButton>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8">
+        <h1 className="text-3xl font-medium">Admin</h1>
+        <p className="mt-4 text-ash">You&apos;re signed in.</p>
+      </main>
+    </>
+  );
+}

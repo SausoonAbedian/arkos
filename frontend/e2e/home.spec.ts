@@ -1,15 +1,4 @@
-import { expect, test as base, type Page } from "@playwright/test";
-
-/** Every test also fails on any browser error, which includes anything the security policy blocks. */
-const test = base.extend<{ page: Page }>({
-  page: async ({ page }, provide) => {
-    const problems: string[] = [];
-    page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
-    page.on("pageerror", (error) => problems.push(error.message));
-    await provide(page);
-    expect(problems).toEqual([]);
-  },
-});
+import { expect, test, type Page } from "./browser";
 
 const intro = (page: Page) => page.evaluate(() => document.documentElement?.dataset.intro);
 

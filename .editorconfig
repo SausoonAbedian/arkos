@@ -19,3 +19,7 @@ dotnet_sort_system_directives_first = true
 [backend/tests/**.cs]
 # Test names read as sentences.
 dotnet_diagnostic.CA1707.severity = none
+
+[backend/src/Arkos.Api/Data/Migrations/**.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
