@@ -1,0 +1,15 @@
+# Added to compose.yaml for the browser tests: a made-up GitHub and LeetCode instead of the real ones.
+services:
+  api:
+    environment:
+      Trackers__GitHubAddress: http://internet:8080/
+      Trackers__LeetCodeAddress: http://internet:8080/
+      Trackers__LeetCodePauseMilliseconds: "0"
+    depends_on:
+      internet: { condition: service_started }
+
+  internet:
+    image: node:26-alpine
+    command: [node, /fake-internet.mjs]
+    volumes: [./frontend/e2e/fake-internet.mjs:/fake-internet.mjs:ro]
+    init: true

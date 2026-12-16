@@ -1,10 +1,12 @@
 using System.Net.Http.Json;
 using Arkos.Api.Admin;
 using Arkos.Api.Data;
+using Arkos.Api.Trackers;
 using Arkos.IntegrationTests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,7 +20,9 @@ namespace Arkos.IntegrationTests;
 /// <summary>One PostgreSQL and one photo store for the whole run; each test gets its own empty database.</summary>
 public sealed class DatabaseServer : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
+        // Every test has an API and a database of its own, and they run side by side.
+        .WithCommand("-c", "max_connections=500").Build();
 
     private readonly AzuriteContainer _blobs = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:3.38.0")
         .WithCommand("--skipApiVersionCheck").Build();
@@ -38,7 +42,9 @@ public sealed class DatabaseServer : IAsyncLifetime
         _container.GetConnectionString().Replace("Database=postgres", $"Database=test_{Guid.NewGuid():N}", StringComparison.Ordinal);
 }
 
-public sealed class ApiFixture(DatabaseServer server) : IAsyncLifetime
+/// <param name="server">The shared servers.</param>
+/// <param name="internet">Stands in for GitHub and LeetCode. Tests never call the real ones.</param>
+public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? internet = null) : IAsyncLifetime
 {
     public const string Email = "admin@example.test";
     public const string Password = "correct horse battery staple";
@@ -51,7 +57,7 @@ public sealed class ApiFixture(DatabaseServer server) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        Api = Create(_connectionString, server.Blobs);
+        Api = Create(_connectionString, server.Blobs, internet);
         await WaitUntilReadyAsync(Api);
         var (exitCode, output) = await RunCommandAsync(["create"], [Email], [Password, Password]);
         Assert.True(exitCode == 0, output);
@@ -59,11 +65,31 @@ public sealed class ApiFixture(DatabaseServer server) : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await Api.DisposeAsync();
 
-    public static WebApplicationFactory<Program> Create(string connectionString, string? blobs = null) =>
+    public static WebApplicationFactory<Program> Create(string connectionString, string? blobs = null, HttpMessageHandler? internet = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
             .UseSetting("ConnectionStrings:Arkos", connectionString)
             .UseSetting("ConnectionStrings:Blobs", blobs)
-            .ConfigureLogging(logging => logging.ClearProviders()));
+            .UseSetting("Trackers:LeetCodePauseMilliseconds", "0")
+            .ConfigureLogging(logging => logging.ClearProviders())
+            .ConfigureTestServices(services =>
+            {
+                // Set on each client by name, because a client's own handler wins over a general default.
+                services.AddHttpClient<GitHubClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
+                services.AddHttpClient<LeetCodeClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
+            }));
+
+    /// <summary>Hands every request to the stand-in, and fails without one.</summary>
+    private sealed class Offline(HttpMessageHandler? internet) : DelegatingHandler(internet ?? new NoInternet())
+    {
+        // The stand-in belongs to the test and outlives any one client.
+        protected override void Dispose(bool disposing) => base.Dispose(false);
+    }
+
+    private sealed class NoInternet : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("Tests don't go on the internet.");
+    }
 
     /// <summary>The API creates and updates its own database when it starts.</summary>
     public static async Task WaitUntilReadyAsync(WebApplicationFactory<Program> api)

@@ -6,7 +6,9 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { adminFetch, AdminError } from "@/lib/admin-api";
 import { ContactForm } from "./contact-form";
 import { PageEditor } from "./page-editor";
+import { ProjectsPicker } from "./projects-picker";
 import { SignIn } from "./sign-in";
+import { TrackersPanel } from "./trackers-panel";
 import { QuietButton } from "./ui";
 
 type Session = { email: string };
@@ -14,6 +16,8 @@ type Session = { email: string };
 const AREAS = [
   { id: "resume", label: "Resume", view: <PageEditor key="resume" page="resume" /> },
   { id: "about", label: "About", view: <PageEditor key="about" page="about" /> },
+  { id: "projects", label: "Projects", view: <ProjectsPicker /> },
+  { id: "trackers", label: "Trackers", view: <TrackersPanel /> },
   { id: "contact", label: "Contact", view: <ContactForm /> },
 ];
 
@@ -76,7 +80,7 @@ export function AdminApp() {
       </header>
       <main className="mx-auto w-full max-w-7xl flex-1 px-5 pt-8 sm:px-8">
         <h1 className="sr-only">Admin: {area.label}</h1>
-        <nav aria-label="Admin" className="mb-4 flex gap-8">
+        <nav aria-label="Admin" className="mb-4 flex flex-wrap gap-x-8 gap-y-2">
           {AREAS.map(({ id, label }) => (
             <a
               key={id}

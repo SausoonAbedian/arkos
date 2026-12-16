@@ -18,9 +18,6 @@ export const BOARD = { left: -1440, right: 1440, top: -560, bottom: 1000 };
 
 const SEED = 7;
 const CELL = 12;
-const ROOTS = 52;
-const ROOT_RADIUS = 92;
-const MAX_TRACES = 1100;
 const DIRECTIONS: Point[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const PADS: Pad[] = ["dot", "ring", "ring", "square"];
 
@@ -35,7 +32,10 @@ export function randomFrom(seed: number): () => number {
   };
 }
 
-export function growTraces(seed = SEED): Trace[] {
+type Options = { board: typeof BOARD; roots: number; rootRadius: number; maxTraces: number };
+const AROUND_CREST: Options = { board: BOARD, roots: 52, rootRadius: 92, maxTraces: 1100 };
+
+export function growTraces(seed = SEED, { board, roots, rootRadius, maxTraces } = AROUND_CREST): Trace[] {
   const random = randomFrom(seed);
   const taken = new Set<string>();
   const diagonals = new Set<string>();
@@ -46,7 +46,7 @@ export function growTraces(seed = SEED): Trace[] {
   const canStep = (x: number, y: number, direction: number) => {
     const [dx, dy] = DIRECTIONS[direction];
     const [nx, ny] = [x + dx, y + dy];
-    if (nx * CELL < BOARD.left || nx * CELL > BOARD.right || ny * CELL < BOARD.top || ny * CELL > BOARD.bottom) return false;
+    if (nx * CELL < board.left || nx * CELL > board.right || ny * CELL < board.top || ny * CELL > board.bottom) return false;
     if (taken.has(key(nx, ny))) return false;
     // Two diagonals can cross between grid points without sharing one.
     return dx === 0 || dy === 0 || !diagonals.has(key(x + nx, y + ny));
@@ -54,17 +54,17 @@ export function growTraces(seed = SEED): Trace[] {
 
   type Walker = { x: number; y: number; direction: number; heading: number; start: number };
   const walkers: Walker[] = [];
-  for (let i = 0; i < ROOTS; i++) {
-    const angle = ((i + random() * 0.6) / ROOTS) * Math.PI * 2;
-    const x = Math.round((Math.cos(angle) * ROOT_RADIUS) / CELL);
-    const y = Math.round((Math.sin(angle) * ROOT_RADIUS) / CELL);
+  for (let i = 0; i < roots; i++) {
+    const angle = ((i + random() * 0.6) / roots) * Math.PI * 2;
+    const x = Math.round((Math.cos(angle) * rootRadius) / CELL);
+    const y = Math.round((Math.sin(angle) * rootRadius) / CELL);
     if (taken.has(key(x, y))) continue;
     taken.add(key(x, y));
     const heading = wrap(Math.round((angle / (Math.PI * 2)) * 8));
     walkers.push({ x, y, direction: heading, heading, start: 0 });
   }
 
-  while (walkers.length > 0 && traces.length < MAX_TRACES) {
+  while (walkers.length > 0 && traces.length < maxTraces) {
     const walker = walkers.splice(Math.floor(random() * Math.min(walkers.length, 24)), 1)[0];
     let { x, y, direction } = walker;
     const cells: Point[] = [[x, y]];

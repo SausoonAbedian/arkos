@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ResumeView } from "@/components/content/resume-view";
 import { BeingBuilt } from "@/components/site/being-built";
-import { getPublished } from "@/lib/published";
+import type { PublicPage } from "@/lib/content";
+import { getPublic } from "@/lib/published";
 
 export const metadata: Metadata = { title: "Resume" };
 
 async function Published() {
-  const page = await getPublished("resume");
+  const page = await getPublic<PublicPage>("content/resume");
   return page ? <ResumeView page={page} /> : <BeingBuilt href="/resume" />;
 }
 

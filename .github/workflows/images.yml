@@ -47,4 +47,4 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           build-args: ARKOS_VERSION=${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+          cache-to: type=gha,scope=${{ matrix.image }}

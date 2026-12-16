@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Arkos.Api.Content;
 using Arkos.Api.Photos;
+using Arkos.Api.Trackers;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,34 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
 
     public DbSet<Photo> Photos => Set<Photo>();
 
+    public DbSet<TrackerSettings> TrackerSettings => Set<TrackerSettings>();
+
+    public DbSet<TrackerStatus> TrackerStatuses => Set<TrackerStatus>();
+
+    public DbSet<Repository> Repositories => Set<Repository>();
+
+    public DbSet<LeetCodeTotals> LeetCodeTotals => Set<LeetCodeTotals>();
+
+    public DbSet<LeetCodeProblem> LeetCodeProblems => Set<LeetCodeProblem>();
+
+    public DbSet<LeetCodeSubmission> LeetCodeSubmissions => Set<LeetCodeSubmission>();
+
+    /// <summary>Removes everything one tracker has collected, for when it's about to follow someone else.</summary>
+    public async Task ForgetTrackedAsync(TrackerKind kind, CancellationToken ct)
+    {
+        if (kind == TrackerKind.GitHub)
+        {
+            await Repositories.ExecuteDeleteAsync(ct);
+        }
+        else
+        {
+            await LeetCodeProblems.ExecuteDeleteAsync(ct);
+            await LeetCodeTotals.ExecuteDeleteAsync(ct);
+        }
+
+        await TrackerStatuses.Where(status => status.Kind == kind).ExecuteDeleteAsync(ct);
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -34,6 +63,27 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
             AsJson(page.Property(p => p.Published));
         });
         builder.Entity<ContactDetails>().Property(contact => contact.Id).ValueGeneratedNever();
+        builder.Entity<TrackerSettings>().Property(settings => settings.Id).ValueGeneratedNever();
+        builder.Entity<LeetCodeTotals>().Property(totals => totals.Id).ValueGeneratedNever();
+        builder.Entity<TrackerStatus>(status =>
+        {
+            status.HasKey(s => s.Kind);
+            // Names rather than numbers, so adding one later can't change what the old rows mean.
+            status.Property(s => s.Kind).HasConversion<string>().HasMaxLength(20);
+            status.Property(s => s.Problem).HasConversion<string>().HasMaxLength(40);
+        });
+        builder.Entity<Repository>(repository =>
+        {
+            repository.Property(r => r.Id).ValueGeneratedNever();
+            AsJson(repository.Property(r => r.Languages));
+        });
+        builder.Entity<LeetCodeProblem>(problem =>
+        {
+            problem.HasKey(p => p.Slug);
+            problem.Property(p => p.Difficulty).HasConversion<string>().HasMaxLength(10);
+            problem.HasMany(p => p.Submissions).WithOne().HasForeignKey(submission => submission.ProblemSlug);
+        });
+        builder.Entity<LeetCodeSubmission>().Property(submission => submission.Id).ValueGeneratedNever();
     }
 
     /// <summary>A page is always read and saved whole, so its blocks are one document rather than many rows.</summary>

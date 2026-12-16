@@ -34,7 +34,13 @@ Then sign in at http://localhost:3100/admin. If you lose the password or the pho
 ```
 cd backend && dotnet test
 cd frontend && npm test
-cd frontend && npm run e2e     # needs the site running, as above
+```
+
+The browser tests need the site running with a made-up GitHub and LeetCode:
+
+```
+docker compose -f compose.yaml -f compose.test.yaml up --build --wait
+cd frontend && npm run e2e
 ```
 
 ## How changes get in

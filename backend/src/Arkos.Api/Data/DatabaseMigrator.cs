@@ -11,7 +11,10 @@ public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, ILogge
     : BackgroundService, IHealthCheck
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
-    private volatile bool _done;
+    private readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes once the database is up to date, for anything in the background that needs its tables.</summary>
+    public Task Done => _done.Task;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -20,7 +23,7 @@ public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, ILogge
             try
             {
                 await MigrateAsync(scopes, stoppingToken);
-                _done = true;
+                _done.TrySetResult();
                 return;
             }
 #pragma warning disable CA1031 // Whatever the database's problem is, the answer is to try again.
@@ -40,7 +43,7 @@ public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, ILogge
     }
 
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_done ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy("The database isn't up to date yet."));
+        Task.FromResult(_done.Task.IsCompleted ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy("The database isn't up to date yet."));
 
     [LoggerMessage(LogLevel.Warning, "The database can't be updated yet; trying again shortly.")]
     private static partial void LogRetry(ILogger logger, Exception exception);

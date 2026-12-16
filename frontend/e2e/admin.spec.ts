@@ -188,6 +188,70 @@ test("About shows a photo and contact links, and says what to fix before publish
   await visitor.context().close();
 });
 
+test("projects are picked and ordered in Admin, and shown on the site", async ({ page, browser }) => {
+  await openAdmin(page);
+  const areas = page.getByRole("navigation", { name: "Admin" });
+  await areas.getByRole("link", { name: "Trackers" }).click();
+  await page.getByLabel("GitHub username").fill("https://github.com/ani-example");
+  await page.getByLabel("LeetCode username").fill("ani-example");
+  await page.getByLabel("How often to refresh").selectOption("Every 6 hours");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("region", { name: "GitHub" }).getByText(/^Updated/)).toBeVisible({ timeout: 15_000 });
+
+  await areas.getByRole("link", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "Add ledger to the site" }).click();
+  await page.getByRole("button", { name: "Add route-planner to the site" }).click();
+  await page.getByRole("button", { name: "Move route-planner up" }).click();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  // Languages arrive a moment after a project is added.
+  await expect(async () => {
+    await visitor.goto("/projects");
+    await expect(visitor.getByText("C# 90%")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["route-planner", "ledger"]);
+  await expect(visitor.getByText("Scribbles")).toBeHidden();
+  await expect(visitor.getByText(/^Updated .* Checked every 6 hours\.$/)).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "View the code: ledger" })).toHaveAttribute("href", "https://github.com/ani-example/ledger");
+  await visitor.context().close();
+});
+
+test("LeetCode shows recent solves at first, and everything once there is a session", async ({ page, browser }) => {
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/leetcode");
+  await expect(visitor.getByRole("img", { name: "3 problems solved: 33% easy, 33% medium, 33% hard" })).toBeVisible();
+  await expect(visitor.getByText("Showing 2 of 3 so far.")).toBeVisible();
+
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Trackers" }).click();
+  await page.getByLabel("LEETCODE_SESSION").fill("too short");
+  await page.getByRole("button", { name: "Save session" }).click();
+  await expect(page.getByText("That doesn't look like a LeetCode session.")).toBeVisible();
+  await page.getByLabel("LEETCODE_SESSION").fill("made-up-session-for-browser-tests");
+  await page.getByRole("button", { name: "Save session" }).click();
+  await expect(page.getByText("A session is saved.")).toBeVisible();
+  await expect(page.getByLabel("LEETCODE_SESSION")).toHaveValue("");
+
+  await expect(async () => {
+    await visitor.reload();
+    await expect(visitor.getByText("Trapping Rain Water")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await visitor.getByLabel("Search by number or name").fill("146");
+  await expect(visitor.getByRole("status").filter({ hasText: "1 of 3 problems" })).toBeVisible();
+  await visitor.getByRole("button", { name: "LRU Cache" }).click();
+  const history = visitor.getByRole("list", { name: "Submissions to LRU Cache" });
+  await expect(history.getByRole("listitem")).toHaveCount(2);
+  await expect(history).toContainText("Wrong Answer");
+  await expect(history).toContainText("C# · 71 ms · 44 MB");
+  await visitor.getByLabel("Search by number or name").fill("");
+  await visitor.getByRole("button", { name: "Hard", exact: true }).click();
+  await expect(visitor.getByRole("button", { name: "Trapping Rain Water" })).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Two Sum" })).toBeHidden();
+  expect(await visitor.context().cookies()).toEqual([]);
+  await visitor.context().close();
+});
+
 test("large photos get through, and ones over 10 MB are refused", async ({ page }) => {
   await openAdmin(page);
   const send = (bytes: number) =>
