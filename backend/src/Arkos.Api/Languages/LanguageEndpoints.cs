@@ -16,8 +16,17 @@ public sealed record LanguagesResponse(IReadOnlyList<string> Offered, IReadOnlyL
 
 public sealed record SaveLanguagesRequest(IReadOnlyList<string> Offered);
 
+/// <param name="Texts">The texts changed in this language, outdated ones too.</param>
+/// <param name="English">The texts changed in English, to translate from.</param>
+/// <param name="Outdated">The keys whose words in this language belong to an earlier English text.</param>
+public sealed record AdminTextsResponse(
+    IReadOnlyDictionary<string, string> Texts, IReadOnlyDictionary<string, string> English, IReadOnlyList<string> Outdated);
+
 public static partial class LanguageEndpoints
 {
+    /// <summary>Number forms that some languages have and English doesn't. They translate the English "other" form.</summary>
+    private static readonly string[] ExtraForms = [".few", ".many"];
+
     private const int MostTexts = 600;
     private const int LongestText = 2000;
 
@@ -34,7 +43,22 @@ public static partial class LanguageEndpoints
     public static void MapLanguages(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/text/{language}", async (string language, ArkosDbContext db, CancellationToken ct) =>
-            await TextsAsync(language, db, ct));
+        {
+            if (!Content.Languages.All.Contains(language))
+            {
+                return Results.NotFound();
+            }
+
+            // A changed English text takes the place of its translations until there are new ones.
+            var (own, english) = await ChangedAsync(language, db, ct);
+            var texts = WithExtraForms(english);
+            foreach (var text in own.Where(text => IsCurrent(text, english)))
+            {
+                texts[text.Key] = text.Text;
+            }
+
+            return Results.Ok(texts);
+        });
 
         app.MapPost("/api/languages/requests", async (
             WantedLanguage wanted, HttpContext http, ArkosDbContext db, Countries countries, TimeProvider clock, CancellationToken ct) =>
@@ -88,7 +112,20 @@ public static partial class LanguageEndpoints
             return Results.NoContent();
         });
 
-        admin.MapGet("/text/{language}", async (string language, ArkosDbContext db, CancellationToken ct) => await TextsAsync(language, db, ct));
+        admin.MapGet("/text/{language}", async (string language, ArkosDbContext db, CancellationToken ct) =>
+        {
+            if (!Content.Languages.All.Contains(language))
+            {
+                return Results.NotFound();
+            }
+
+            var (own, english) = await ChangedAsync(language, db, ct);
+            IEnumerable<string> outdated = language == Content.Languages.Default
+                ? []
+                : WithExtraForms(english).Keys.Union(own.Select(text => text.Key))
+                    .Except(own.Where(text => IsCurrent(text, english)).Select(text => text.Key)).Order(StringComparer.Ordinal);
+            return Results.Ok(new AdminTextsResponse(own.ToDictionary(text => text.Key, text => text.Text), english, [.. outdated]));
+        });
 
         // An empty text puts the original back.
         admin.MapPut("/text/{language}", async (string language, Dictionary<string, string?> changes, ArkosDbContext db, CancellationToken ct) =>
@@ -99,6 +136,7 @@ public static partial class LanguageEndpoints
             }
 
             var saved = await db.ChangedTexts.Where(text => text.Language == language).ToDictionaryAsync(text => text.Key, ct);
+            var (_, english) = await ChangedAsync(language, db, ct);
             foreach (var (key, value) in changes)
             {
                 var own = saved.GetValueOrDefault(key);
@@ -113,10 +151,12 @@ public static partial class LanguageEndpoints
                 else if (own is not null)
                 {
                     own.Text = value.Trim();
+                    own.English = EnglishFor(own, english);
                 }
                 else
                 {
                     own = new ChangedText { Language = language, Key = key, Text = value.Trim() };
+                    own.English = EnglishFor(own, english);
                     db.Add(own);
                     saved.Add(key, own);
                 }
@@ -132,9 +172,36 @@ public static partial class LanguageEndpoints
         });
     }
 
-    private static async Task<IResult> TextsAsync(string language, ArkosDbContext db, CancellationToken ct) => Content.Languages.All.Contains(language)
-        ? Results.Ok(await db.ChangedTexts.AsNoTracking().Where(text => text.Language == language).ToDictionaryAsync(text => text.Key, text => text.Text, ct))
-        : Results.NotFound();
+    private static async Task<(List<ChangedText> Own, Dictionary<string, string> English)> ChangedAsync(string language, ArkosDbContext db, CancellationToken ct)
+    {
+        var changed = await db.ChangedTexts.AsNoTracking()
+            .Where(text => text.Language == language || text.Language == Content.Languages.Default).ToListAsync(ct);
+        return (
+            [.. changed.Where(text => text.Language == language)],
+            changed.Where(text => text.Language == Content.Languages.Default).ToDictionary(text => text.Key, text => text.Text));
+    }
+
+    private static string? EnglishFor(ChangedText text, Dictionary<string, string> english)
+    {
+        var form = ExtraForms.FirstOrDefault(form => text.Key.EndsWith(form, StringComparison.Ordinal));
+        return text.Language == Content.Languages.Default ? null : english.GetValueOrDefault(form is null ? text.Key : text.Key[..^form.Length] + ".other");
+    }
+
+    private static bool IsCurrent(ChangedText text, Dictionary<string, string> english) => text.English == EnglishFor(text, english);
+
+    private static Dictionary<string, string> WithExtraForms(Dictionary<string, string> english)
+    {
+        var texts = new Dictionary<string, string>(english);
+        foreach (var (key, text) in english.Where(text => text.Key.EndsWith(".other", StringComparison.Ordinal)))
+        {
+            foreach (var form in ExtraForms)
+            {
+                texts[key[..^".other".Length] + form] = text;
+            }
+        }
+
+        return texts;
+    }
 
     [GeneratedRegex(@"^[a-z]+(\.[a-z0-9]+){1,4}\z")]
     private static partial Regex Key();

@@ -14,6 +14,12 @@ public sealed class ChangedText
     public required string Key { get; init; }
 
     public required string Text { get; set; }
+
+    /// <summary>
+    /// For a translation, the changed English it was written for, or null if the English was still the original.
+    /// Once the English is something else, the translation is outdated and no longer shows.
+    /// </summary>
+    public string? English { get; set; }
 }
 
 /// <summary>How often a language the site doesn't have was wanted. Totals only, like the visits.</summary>

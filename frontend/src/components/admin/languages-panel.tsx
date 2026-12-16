@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
 import { rememberLanguage } from "@/components/language/choice";
-import { en } from "@/content/en";
 import { isLanguage, LANGUAGES, ownName, type Language, type Words } from "@/content/languages";
 import { WORDS, wrongPlaceholders } from "@/content/text";
 import { adminFetch, showChanges } from "@/lib/admin-api";
 import { countryName } from "@/lib/visits";
+import { englishNow, loadTexts, OutdatedNote, saveTexts, type AdminTexts } from "./texts";
 import { fieldStyle, PrimaryButton, QuietButton } from "./ui";
 
 type Request = { language: string; country: string; chosen: number; fromCountry: number; lastDay: string };
@@ -150,21 +150,29 @@ function FixedTexts() {
 }
 
 function TextsForm({ language }: { language: Language }) {
-  const [saved, setSaved] = useState<Words>();
+  const [saved, setSaved] = useState<AdminTexts>();
+  const [onlyOutdated, setOnlyOutdated] = useState(false);
   const [typed, setTyped] = useState<Words>({});
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState<{ text: string; bad?: boolean }>();
 
   useEffect(() => {
-    adminFetch<Words>(`/text/${language}`).then(setSaved, () => setNotice({ text: "The texts can't be loaded. Reload the page to try again.", bad: true }));
+    loadTexts(language).then(setSaved, () => setNotice({ text: "The texts can't be loaded. Reload the page to try again.", bad: true }));
   }, [language]);
   if (!saved) return <p role="status" className="mt-6">{notice?.text ?? "Loading…"}</p>;
 
   const original = WORDS[language];
   const wanted = search.trim().toLowerCase();
+  const outdated = saved.outdated.filter((key) => key in original);
   const keys = Object.keys(original).filter(
-    (key) => wanted === "" || [key, original[key], (en as Words)[key], saved[key], typed[key]].some((text) => text?.toLowerCase().includes(wanted)),
+    (key) =>
+      (!onlyOutdated || outdated.includes(key)) &&
+      (wanted === "" || [key, original[key], englishNow(key, saved.english), saved.texts[key], typed[key]].some((text) => text?.toLowerCase().includes(wanted))),
   );
+  const type = (key: string, text: string) => {
+    setNotice(undefined);
+    setTyped({ ...typed, [key]: text });
+  };
   const problem = (key: string) => {
     const wrong = typed[key]?.trim() ? wrongPlaceholders(key, typed[key]) : [];
     return wrong.length > 0 ? `Check ${wrong.join(" and ")}: the words in braces must be the same as in the original.` : undefined;
@@ -173,8 +181,8 @@ function TextsForm({ language }: { language: Language }) {
 
   async function save() {
     try {
-      await adminFetch(`/text/${language}`, { method: "PUT", json: typed });
-      setSaved(Object.fromEntries(Object.entries({ ...saved, ...typed }).filter(([, text]) => text.trim() !== "")));
+      await saveTexts(language, typed);
+      setSaved(await loadTexts(language));
       setTyped({});
       setNotice({ text: await showChanges() });
     } catch {
@@ -189,6 +197,12 @@ function TextsForm({ language }: { language: Language }) {
         <PrimaryButton onClick={save} disabled={Object.keys(typed).length === 0 || broken}>
           Save texts
         </PrimaryButton>
+        {(outdated.length > 0 || onlyOutdated) && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-amber" checked={onlyOutdated} onChange={(event) => setOnlyOutdated(event.target.checked)} />
+            Only what needs translating ({outdated.length})
+          </label>
+        )}
         <p role="status" className={`text-sm ${notice?.bad ? "text-red-300" : "text-amber"}`}>
           {notice?.text}
         </p>
@@ -201,9 +215,9 @@ function TextsForm({ language }: { language: Language }) {
             {part !== keys[i - 1]?.split(".")[0] && <h3 className="pt-8 pb-1 text-lg font-medium">{PARTS[part] ?? part}</h3>}
             <div className="grid gap-x-8 gap-y-2 border-b border-gold/10 py-3 sm:grid-cols-2">
               <p id={`original-${key}`} lang={language} className="text-ash">
-                {language !== "en" && (en as Words)[key] && (
+                {language !== "en" && (
                   <span lang="en" className="block text-ivory/85">
-                    {(en as Words)[key]}
+                    {englishNow(key, saved.english)}
                   </span>
                 )}
                 {original[key]}
@@ -215,14 +229,12 @@ function TextsForm({ language }: { language: Language }) {
                   lang={language}
                   rows={1}
                   maxLength={2000}
-                  value={typed[key] ?? saved[key] ?? ""}
-                  onChange={(event) => {
-                    setNotice(undefined);
-                    setTyped({ ...typed, [key]: event.target.value });
-                  }}
+                  value={typed[key] ?? saved.texts[key] ?? ""}
+                  onChange={(event) => type(key, event.target.value)}
                   className={`${fieldStyle} field-sizing-content py-2!`}
                 />
                 {error && <p className="mt-1 text-sm text-red-300">{error}</p>}
+                {outdated.includes(key) && typed[key] === undefined && <OutdatedNote language={language} textKey={key} saved={saved} onKeep={(text) => type(key, text)} />}
               </div>
             </div>
           </div>

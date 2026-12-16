@@ -421,6 +421,52 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Ստեղծված առաջնորդելու համար");
 });
 
+test("a changed English text takes the place of its old translations until there are new ones", async ({ page, browser }) => {
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
+  const text = page.getByLabel("Subheadline", { exact: true });
+  const save = async () => {
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  };
+  await text.fill("Something new.");
+  await save();
+  await expect(page.getByText("Needs translating: Armenian (1), Russian (1).")).toBeVisible();
+
+  const context = await browser.newContext();
+  await context.addCookies([{ name: "arkos-language", value: "hy", url: new URL(page.url()).origin }]);
+  const visitor = await context.newPage();
+  const main = visitor.getByRole("main");
+  await visitor.goto("/");
+  await expect(main.getByText("Something new.")).toBeVisible();
+  await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toHaveCount(0);
+
+  await page.getByLabel("Words in").selectOption("Armenian");
+  await expect(page.getByText("The English is now “Something new.”, and visitors see that")).toBeVisible();
+  await text.fill("Նոր խոսքեր։");
+  await save();
+  await expect(page.getByText("Needs translating: Russian (1).")).toBeVisible();
+  await visitor.reload();
+  await expect(main.getByText("Նոր խոսքեր։")).toBeVisible();
+
+  // The old words can also be kept as they are.
+  await page.getByLabel("Words in").selectOption("Russian");
+  await page.getByRole("button", { name: "This one still fits" }).click();
+  await save();
+  await expect(page.getByText(/^Needs translating/)).toHaveCount(0);
+
+  // With the original English back, the original translation is too.
+  for (const language of ["English", "Armenian", "Russian"]) {
+    await page.getByLabel("Words in").selectOption(language);
+    await text.fill("");
+  }
+  await save();
+  await expect(page.getByText(/^Needs translating/)).toHaveCount(0);
+  await visitor.reload();
+  await expect(main.getByText("Arkos-ում Sausoon Abedian-ը")).toBeVisible();
+  await context.close();
+});
+
 test("only the admin can make the site drop the pages it keeps", async ({ request }) => {
   expect((await request.post("/admin/refresh", { headers: { "X-Arkos-Admin": "1" } })).status()).toBe(401);
 });

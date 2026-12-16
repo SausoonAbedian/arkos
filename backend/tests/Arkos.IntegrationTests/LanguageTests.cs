@@ -86,6 +86,39 @@ public sealed class LanguageTests(DatabaseServer server) : IAsyncLifetime
         Assert.Empty((await _visitor.GetFromJsonAsync<Dictionary<string, string>>("/api/text/ru", Ct))!);
     }
 
+    [Fact]
+    public async Task A_translation_stops_showing_once_the_English_changes_and_comes_back_with_it()
+    {
+        await SaveTextAsync("hy", new() { ["hero.title"] = "Հին" });
+        Assert.Empty((await InAdminAsync("hy")).Outdated);
+
+        await SaveTextAsync("en", new() { ["hero.title"] = "New", ["hero.text"] = "Words" });
+        Assert.Equal(new() { ["hero.title"] = "New", ["hero.text"] = "Words" }, await SeenAsync("hy"));
+        var admin = await InAdminAsync("hy");
+        Assert.Equal(["hero.text", "hero.title"], admin.Outdated);
+        Assert.Equal(("Հին", "New"), (admin.Texts["hero.title"], admin.English["hero.title"]));
+
+        await SaveTextAsync("hy", new() { ["hero.title"] = "Նոր" });
+        Assert.Equal(new() { ["hero.title"] = "Նոր", ["hero.text"] = "Words" }, await SeenAsync("hy"));
+        Assert.Equal(["hero.text"], (await InAdminAsync("hy")).Outdated);
+
+        // With the original English back, a translation of the changed one is the outdated one.
+        await SaveTextAsync("en", new() { ["hero.title"] = "", ["hero.text"] = "" });
+        Assert.Empty(await SeenAsync("hy"));
+        Assert.Equal(["hero.title"], (await InAdminAsync("hy")).Outdated);
+        Assert.Empty((await InAdminAsync("en")).Outdated);
+    }
+
+    [Fact]
+    public async Task Number_forms_English_does_not_have_follow_its_general_form()
+    {
+        await SaveTextAsync("en", new() { ["projects.stars.other"] = "{count} likes" });
+        Assert.Equal("{count} likes", (await SeenAsync("ru"))["projects.stars.few"]);
+        await SaveTextAsync("ru", new() { ["projects.stars.few"] = "{count} отметки" });
+        Assert.Equal("{count} отметки", (await SeenAsync("ru"))["projects.stars.few"]);
+        Assert.Equal(["projects.stars.many", "projects.stars.other"], (await InAdminAsync("ru")).Outdated);
+    }
+
     [Theory]
     [InlineData("de", "hero.title", "x")]
     [InlineData("hy", "not a key", "x")]
@@ -124,6 +157,12 @@ public sealed class LanguageTests(DatabaseServer server) : IAsyncLifetime
 
     private async Task<HttpStatusCode> WantAsync(string? language, bool chosen) =>
         (await _visitor.PostAsJsonAsync("/api/languages/requests", new WantedLanguage(language, chosen), Ct)).StatusCode;
+
+    private async Task<Dictionary<string, string>> SeenAsync(string language) =>
+        (await _visitor.GetFromJsonAsync<Dictionary<string, string>>($"/api/text/{language}", Ct))!;
+
+    private async Task<AdminTextsResponse> InAdminAsync(string language) =>
+        (await _admin.GetFromJsonAsync<AdminTextsResponse>($"/api/admin/text/{language}", Ct))!;
 
     private async Task SaveTextAsync(string language, Dictionary<string, string?> changes) =>
         Assert.Equal(HttpStatusCode.NoContent, (await _admin.PutAsJsonAsync($"/api/admin/text/{language}", changes, Ct)).StatusCode);
