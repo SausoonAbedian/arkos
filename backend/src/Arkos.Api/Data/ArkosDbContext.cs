@@ -2,6 +2,7 @@ using System.Text.Json;
 using Arkos.Api.Content;
 using Arkos.Api.Photos;
 using Arkos.Api.Trackers;
+using Arkos.Api.Visits;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,8 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
     public DbSet<ContactDetails> ContactDetails => Set<ContactDetails>();
 
     public DbSet<Photo> Photos => Set<Photo>();
+
+    public DbSet<VisitCount> VisitCounts => Set<VisitCount>();
 
     public DbSet<TrackerSettings> TrackerSettings => Set<TrackerSettings>();
 
@@ -63,6 +66,13 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
             AsJson(page.Property(p => p.Published));
         });
         builder.Entity<ContactDetails>().Property(contact => contact.Id).ValueGeneratedNever();
+        builder.Entity<VisitCount>(count =>
+        {
+            count.HasKey(c => new { c.Day, c.What, c.Country, c.Device });
+            count.Property(c => c.What).HasMaxLength(40);
+            count.Property(c => c.Country).HasMaxLength(2);
+            count.Property(c => c.Device).HasConversion<string>().HasMaxLength(10);
+        });
         builder.Entity<TrackerSettings>().Property(settings => settings.Id).ValueGeneratedNever();
         builder.Entity<LeetCodeTotals>().Property(totals => totals.Id).ValueGeneratedNever();
         builder.Entity<TrackerStatus>(status =>

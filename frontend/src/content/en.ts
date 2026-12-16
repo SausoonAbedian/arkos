@@ -78,5 +78,9 @@ export const en = {
     open: "Open the problem on LeetCode",
   },
   error: { title: "This page can't load right now", retry: "Try again" },
-  footer: { copyright: "© 2026 Sausoon Abedian. All rights reserved." },
+  footer: {
+    copyright: "© 2026 Sausoon Abedian. All rights reserved.",
+    /** Required by MaxMind, word for word. */
+    maxMind: "This product includes GeoLite Data created by MaxMind, available from",
+  },
 } as const;

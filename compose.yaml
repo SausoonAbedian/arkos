@@ -20,6 +20,11 @@ services:
       # Throwaway database on this machine only; real environments set their own password.
       ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=local-only;GSS Encryption Mode=Disable
       ConnectionStrings__Blobs: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://blobs
+      # Optional: without them, visitors' countries are unknown.
+      Countries__MaxMindAccount: ${MAXMIND_ACCOUNT:-}
+      Countries__MaxMindKey: ${MAXMIND_KEY:-}
+      # On this machine every visitor has a private address. This two-letter code makes them come from somewhere.
+      Countries__PretendCountry: ${PRETEND_COUNTRY:-}
     depends_on:
       db: { condition: service_healthy }
       blobs: { condition: service_started }

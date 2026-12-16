@@ -8,6 +8,7 @@ using Arkos.Api.Resume;
 using Arkos.Api.Security;
 using Arkos.Api.Status;
 using Arkos.Api.Trackers;
+using Arkos.Api.Visits;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,6 +29,7 @@ builder.Services.AddHealthChecks()
     .AddCheck<DatabaseMigrator>("migrations");
 builder.Services.AddArkosSecurity(builder.Configuration);
 builder.Services.AddTrackers(builder.Configuration);
+builder.Services.AddVisits();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -55,12 +57,14 @@ app.MapPublicContent();
 app.MapPhotos();
 app.MapResume();
 app.MapTrackedPages();
+app.MapVisits();
 
 var admin = app.MapAdmin();
 admin.MapAdminContent();
 admin.MapAdminPhotos();
 admin.MapAdminResume();
 admin.MapAdminTrackers();
+admin.MapAdminVisits();
 
 await app.RunAsync();
 return 0;

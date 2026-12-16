@@ -1,4 +1,4 @@
-import type { Cookie } from "@playwright/test";
+import { devices, type Cookie } from "@playwright/test";
 import { createAccount, signIn, type Account } from "./admin-account";
 import { expect, test, type Page } from "./browser";
 
@@ -250,6 +250,31 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await expect(visitor.getByRole("button", { name: "Two Sum" })).toBeHidden();
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
+});
+
+test("visits and downloads are counted, and can be exported", async ({ page, browser }) => {
+  const visitor = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await visitor.goto("/projects");
+  await visitor.getByRole("button", { name: "Menu" }).click();
+  await visitor.getByRole("navigation").getByRole("link", { name: "Resume" }).click();
+  await expect(visitor.getByRole("link", { name: "Markdown" })).toBeVisible();
+  const download = visitor.waitForEvent("download");
+  await visitor.getByRole("link", { name: "Markdown" }).click();
+  await download;
+  expect(await visitor.context().cookies()).toEqual([]);
+  await visitor.context().close();
+
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Visits" }).click();
+  const row = (table: string, name: string) => page.getByRole("table", { name: table }).getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
+  await expect(row("Pages", "Projects")).toBeVisible();
+  await expect(row("Countries", "Armenia")).toBeVisible();
+  await expect(row("Devices", "Phone")).toBeVisible();
+  await expect(row("Resume downloads", "Markdown")).toBeVisible();
+
+  const csv = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download as CSV" }).click();
+  expect((await csv).suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
 });
 
 test("large photos get through, and ones over 10 MB are refused", async ({ page }) => {

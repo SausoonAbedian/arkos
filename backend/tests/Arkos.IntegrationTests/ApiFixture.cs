@@ -2,12 +2,14 @@ using System.Net.Http.Json;
 using Arkos.Api.Admin;
 using Arkos.Api.Data;
 using Arkos.Api.Trackers;
+using Arkos.Api.Visits;
 using Arkos.IntegrationTests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Testcontainers.Azurite;
@@ -44,7 +46,8 @@ public sealed class DatabaseServer : IAsyncLifetime
 
 /// <param name="server">The shared servers.</param>
 /// <param name="internet">Stands in for GitHub and LeetCode. Tests never call the real ones.</param>
-public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? internet = null) : IAsyncLifetime
+/// <param name="settings">Extra settings, for tests that need them.</param>
+public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? internet = null, IReadOnlyDictionary<string, string>? settings = null) : IAsyncLifetime
 {
     public const string Email = "admin@example.test";
     public const string Password = "correct horse battery staple";
@@ -57,7 +60,7 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
 
     public async ValueTask InitializeAsync()
     {
-        Api = Create(_connectionString, server.Blobs, internet);
+        Api = Create(_connectionString, server.Blobs, internet, settings);
         await WaitUntilReadyAsync(Api);
         var (exitCode, output) = await RunCommandAsync(["create"], [Email], [Password, Password]);
         Assert.True(exitCode == 0, output);
@@ -65,16 +68,19 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
 
     public async ValueTask DisposeAsync() => await Api.DisposeAsync();
 
-    public static WebApplicationFactory<Program> Create(string connectionString, string? blobs = null, HttpMessageHandler? internet = null) =>
+    public static WebApplicationFactory<Program> Create(
+        string connectionString, string? blobs = null, HttpMessageHandler? internet = null, IReadOnlyDictionary<string, string>? settings = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
             .UseSetting("ConnectionStrings:Arkos", connectionString)
             .UseSetting("ConnectionStrings:Blobs", blobs)
             .UseSetting("Trackers:LeetCodePauseMilliseconds", "0")
+            .ConfigureAppConfiguration(config => config.AddInMemoryCollection((settings ?? new Dictionary<string, string>()).Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value))))
             .ConfigureLogging(logging => logging.ClearProviders())
             .ConfigureTestServices(services =>
             {
                 // Set on each client by name, because a client's own handler wins over a general default.
                 services.AddHttpClient<GitHubClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
+                services.AddHttpClient(CountryFileUpdater.ClientName).ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 services.AddHttpClient<LeetCodeClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
             }));
 

@@ -1,2 +1,4 @@
 # Local-only files: never committed
 /private/
+# Settings with passwords and keys
+.env

@@ -17,8 +17,12 @@ public static class SecuritySetup
     /// <summary>The limit for resume downloads from one address.</summary>
     public const string DownloadLimit = "download";
 
+    /// <summary>The limit for counted page views from one address.</summary>
+    public const string VisitLimit = "visit";
+
     private const int SignInAttemptsPerMinute = 10;
     private const int DownloadsPerMinute = 30;
+    private const int VisitsPerMinute = 60;
 
     /// <summary>For everyone together, so faking addresses doesn't get around the limit per address.</summary>
     private const int AllSignInAttemptsPerMinute = 40;
@@ -84,6 +88,7 @@ public static class SecuritySetup
                     : RateLimitPartition.GetNoLimiter(""));
             options.AddPolicy(SignInLimit, context => PerAddress(context, SignInAttemptsPerMinute));
             options.AddPolicy(DownloadLimit, context => PerAddress(context, DownloadsPerMinute));
+            options.AddPolicy(VisitLimit, context => PerAddress(context, VisitsPerMinute));
         });
     }
 

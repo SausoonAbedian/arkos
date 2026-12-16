@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { VisitCounter } from "@/components/site/visit-counter";
 import { en } from "@/content/en";
 
 export default function SiteLayout({ children }: { children: ReactNode }) {
@@ -15,6 +16,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       <SiteHeader />
       {children}
       <SiteFooter />
+      <VisitCounter />
     </>
   );
 }

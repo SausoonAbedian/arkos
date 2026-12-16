@@ -19,4 +19,8 @@
     <ProjectReference Include="..\..\src\Arkos.Api\Arkos.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Data/country-test.mmdb" LogicalName="country-test.mmdb" />
+  </ItemGroup>
+
 </Project>

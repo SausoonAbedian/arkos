@@ -5,6 +5,7 @@ services:
       Trackers__GitHubAddress: http://internet:8080/
       Trackers__LeetCodeAddress: http://internet:8080/
       Trackers__LeetCodePauseMilliseconds: "0"
+      Countries__PretendCountry: AM
     depends_on:
       internet: { condition: service_started }
 

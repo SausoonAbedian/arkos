@@ -1,5 +1,6 @@
 using Arkos.Api.Content;
 using Arkos.Api.Security;
+using Arkos.Api.Visits;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Arkos.Api.Resume;
@@ -16,7 +17,8 @@ public static class ResumeEndpoints
     };
 
     public static void MapResume(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/resume/download/{format}", async (string format, ContentService content, IMemoryCache cache, CancellationToken ct) =>
+        app.MapGet("/api/resume/download/{format}", async (
+            string format, ContentService content, IMemoryCache cache, VisitRecorder visits, HttpContext http, CancellationToken ct) =>
         {
             var page = await content.GetAsync(ContentPage.Resume, ct);
             if (page.Published is null || !Formats.TryGetValue(format, out var kind))
@@ -32,6 +34,7 @@ public static class ResumeEndpoints
                 entry.SlidingExpiration = TimeSpan.FromHours(6);
                 return Make(page.Published, contact, format, kind);
             })!;
+            await visits.RecordAsync(VisitRecorder.DownloadPrefix + format, http, touchScreen: false, ct);
             return Results.File(file.Content, kind.ContentType, file.Name);
         }).RequireRateLimiting(SecuritySetup.DownloadLimit);
 

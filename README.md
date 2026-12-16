@@ -29,6 +29,10 @@ docker compose exec api dotnet Arkos.Api.dll admin create
 
 Then sign in at http://localhost:3100/admin. If you lose the password or the phone, use `admin reset-password` or `admin reset-authenticator` in the same way.
 
+## Visitors' countries
+
+Visits are counted anonymously per day, page, country and device. The country comes from MaxMind's free GeoLite file, which each installation downloads for itself. To turn it on, set `MAXMIND_ACCOUNT` and `MAXMIND_KEY` in a `.env` file beside the Compose file. Without them, countries are unknown and everything else works. On your own machine, `PRETEND_COUNTRY=AM` makes every visitor come from Armenia.
+
 ## Test it
 
 ```

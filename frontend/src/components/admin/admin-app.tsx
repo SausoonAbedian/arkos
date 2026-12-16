@@ -10,6 +10,7 @@ import { ProjectsPicker } from "./projects-picker";
 import { SignIn } from "./sign-in";
 import { TrackersPanel } from "./trackers-panel";
 import { QuietButton } from "./ui";
+import { VisitsPanel } from "./visits-panel";
 
 type Session = { email: string };
 
@@ -18,6 +19,7 @@ const AREAS = [
   { id: "about", label: "About", view: <PageEditor key="about" page="about" /> },
   { id: "projects", label: "Projects", view: <ProjectsPicker /> },
   { id: "trackers", label: "Trackers", view: <TrackersPanel /> },
+  { id: "visits", label: "Visits", view: <VisitsPanel /> },
   { id: "contact", label: "Contact", view: <ContactForm /> },
 ];
 

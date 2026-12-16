@@ -15,9 +15,15 @@ if (-not (Test-Path $envFile)) {
   [IO.File]::WriteAllText($envFile, "DB_PASSWORD=$password`n")
 }
 
+# Settings to fill in by hand. Only missing lines are added; what's there is never shown or changed.
+if (-not [IO.File]::ReadAllText($envFile).EndsWith("`n")) { [IO.File]::AppendAllText($envFile, "`n") }
+foreach ($name in 'MAXMIND_ACCOUNT', 'MAXMIND_KEY', 'PRETEND_COUNTRY') {
+  if (-not (Select-String -Path $envFile -Pattern "^$name=" -Quiet)) { [IO.File]::AppendAllText($envFile, "$name=`n") }
+}
+
 Push-Location $target
 try {
-  foreach ($step in @(@('compose.yaml', 'pull', '--quiet'), @('compose.yaml', 'up', '--detach', '--wait'), @('updater.yaml', 'up', '--detach'))) {
+  foreach ($step in @(@('compose.yaml', 'pull', '--quiet'), @('compose.yaml', 'up', '--detach', '--wait'), @('updater.yaml', 'up', '--detach', '--force-recreate'))) {
     docker compose --file $step[0] $step[1..($step.Length - 1)]
     if ($LASTEXITCODE -ne 0) { throw "docker compose $($step -join ' ') failed" }
   }
