@@ -55,6 +55,150 @@ test("the header and the footer stay in view while scrolling", async ({ page }) 
   await expect.poll(room).toBeGreaterThanOrEqual(10);
 });
 
+test.describe("the homepage card by card", () => {
+  const scrolled = (page: Page) => page.evaluate(() => Math.round(scrollY));
+
+  /** Which card fills the room between the header and the footer, or -1 while the page is between two. */
+  const cardInView = (page: Page) =>
+    page.evaluate(() => {
+      const top = document.querySelector("header")!.getBoundingClientRect().bottom;
+      const bottom = document.querySelector("footer")!.getBoundingClientRect().top;
+      return [...document.querySelectorAll("main > section")].findIndex((card, i) => {
+        const box = card.getBoundingClientRect();
+        // The first one also runs behind both bars.
+        return i === 0 ? Math.abs(box.top) <= 1 : Math.abs(box.top - top) <= 1 && box.bottom <= bottom + 1;
+      });
+    });
+
+  for (const [width, height] of [[1920, 950], [1366, 650], [820, 1180]]) {
+    test(`one turn of the wheel moves one whole card at ${width} by ${height}`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "phones scroll normally");
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await page.keyboard.press("Escape");
+      await page.mouse.move(width / 2, height / 2);
+      // The first turns may come before the page's code has loaded. Until then they change nothing.
+      await expect(async () => {
+        await page.mouse.wheel(0, 100);
+        await expect.poll(() => cardInView(page), { timeout: 2000 }).toBe(1);
+      }).toPass();
+      for (const [turn, card] of [[100, 2], [100, 2], [-100, 1], [-100, 0]]) {
+        // Two turns right after each other would count as one.
+        await page.waitForTimeout(800);
+        await page.mouse.wheel(0, turn);
+        await page.waitForTimeout(800);
+        expect(await cardInView(page)).toBe(card);
+        // Everything in the card has finished coming in, and the card itself isn't fading away.
+        const section = page.locator("main > section").nth(card);
+        await expect(section).toHaveCSS("opacity", "1");
+        for (const part of await section.locator(".rise-on-scroll").all()) await expect(part).toHaveCSS("opacity", "1");
+        for (const wire of await section.locator(".draw-on-scroll path").all()) await expect(wire).toHaveCSS("stroke-dashoffset", "0px");
+      }
+    });
+  }
+
+  test("a long swipe counts once, and the arrow keys move one card", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones scroll normally");
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.keyboard.press("Escape");
+    for (let step = 0; step < 60; step++) {
+      await page.mouse.wheel(0, Math.max(1, Math.round(90 * Math.exp(-step / 12))));
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(800);
+    expect(await cardInView(page)).toBe(1);
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => cardInView(page)).toBe(2);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => cardInView(page)).toBe(1);
+  });
+
+  test("the dots name the card in view, open up when pointed at, and lead to every card", async ({ page, isMobile }) => {
+    const dots = page.getByRole("navigation", { name: "On this page" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    if (isMobile) return expect(dots).toBeHidden();
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe("none");
+    const names = await page.locator("main > section").evaluateAll((cards) => cards.map((card) => card.querySelector("h1, h2")!.textContent));
+    await expect(dots.getByRole("link")).toHaveText(names as string[]);
+    const width = async (card: number) => (await dots.getByRole("link").nth(card).boundingBox())!.width;
+    for (const card of [2, 0, 1]) {
+      const dot = dots.getByRole("link").nth(card);
+      const closed = await width(card);
+      expect(closed).toBeLessThan(40);
+      await dot.hover();
+      await expect.poll(() => width(card)).toBeGreaterThan(closed + 60);
+      await dot.click();
+      await expect.poll(() => cardInView(page)).toBe(card);
+      await expect(dots.locator("[aria-current]")).toHaveText(names[card]!);
+      await page.mouse.move(400, 400);
+      // Only the card in view keeps its name open.
+      for (const other of [0, 1, 2].filter((other) => other !== card)) await expect.poll(() => width(other)).toBe(closed);
+      expect(await width(card)).toBeGreaterThan(closed + 60);
+    }
+    for (const size of [1280, 1366, 1440, 1920]) {
+      await page.setViewportSize({ width: size, height: 720 });
+      for (const [card, content] of [[1, "#what ul"], [2, "#explore ul"]] as const) {
+        await dots.getByRole("link").nth(card).click();
+        await expect.poll(() => cardInView(page)).toBe(card);
+        await expect.poll(() => width(card)).toBeGreaterThan(90);
+        await page.waitForTimeout(400);
+        const beside = (await page.locator(content).boundingBox())!;
+        expect((await dots.getByRole("link").nth(card).boundingBox())!.x).toBeGreaterThanOrEqual(beside.x + beside.width);
+      }
+    }
+    // A refresh should still play the opening, which an address with a card in it would prevent.
+    expect(new URL(page.url()).hash).toBe("");
+  });
+
+  test("a card with a long text scrolls to its end before the next one comes", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones scroll normally");
+    await page.setViewportSize({ width: 1440, height: 780 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.keyboard.press("Escape");
+    await page.locator("#what li p").evaluateAll((texts) => texts.forEach((text) => (text.textContent += text.textContent!.repeat(5))));
+    const stops: number[] = [];
+    for (let turn = 0; turn < 6; turn++) {
+      await page.mouse.wheel(0, 100);
+      await page.waitForTimeout(800);
+      stops.push(await scrolled(page));
+      if ((await cardInView(page)) === 2) break;
+    }
+    const start = 780 - 65;
+    expect(stops.slice(0, 2)).toEqual([start, start + 100]);
+    expect(await cardInView(page)).toBe(2);
+    // The stop before the last card was the end of the long one.
+    const end = await page.locator("#what").evaluate((card) => card.getBoundingClientRect().bottom + scrollY - document.querySelector("footer")!.getBoundingClientRect().top);
+    expect(Math.abs(stops.at(-2)! - end)).toBeLessThanOrEqual(1);
+  });
+
+  test("other pages, and visitors who turn animations off, scroll normally", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones scroll normally anyway");
+    await page.setViewportSize({ width: 1280, height: 600 });
+    const snaps = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType);
+    await page.goto("/");
+    await expect.poll(snaps).toBe("y mandatory");
+    await page.getByRole("banner").getByRole("link", { name: "Projects" }).click();
+    await expect(page).toHaveTitle("Projects · Arkos");
+    await expect.poll(snaps).toBe("none");
+    await page.goBack();
+    await expect.poll(snaps).toBe("y mandatory");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "networkidle" });
+    expect(await snaps()).toBe("none");
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => scrolled(page)).toBe(100);
+  });
+
+  test("phones scroll normally", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "for phones");
+    await page.goto("/");
+    await page.evaluate(() => scrollTo({ top: 300, behavior: "instant" }));
+    await page.waitForTimeout(500);
+    expect(await scrolled(page)).toBe(300);
+  });
+});
+
 test("the page never scrolls sideways", async ({ page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -94,6 +238,17 @@ test.describe("opening animation", () => {
     await expect(page.getByRole("button", { name: "Skip intro" })).toBeHidden();
     await expect(page.getByRole("banner")).toHaveCSS("opacity", "1");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
+  });
+
+  test("ends at the first turn of the wheel, without leaving the crest", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones get the still version");
+    await pretendGraphicsCard(page, { hold: true });
+    await page.goto("/");
+    expect(await intro(page)).toBe("play");
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => intro(page)).toBe("done");
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
   test("never hides the page for long, even if it can't load", async ({ page, isMobile }) => {

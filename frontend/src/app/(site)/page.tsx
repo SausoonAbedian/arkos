@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { CardDots } from "@/components/home/card-dots";
+import { CardScroll } from "@/components/home/card-scroll";
 import { Explore } from "@/components/home/explore";
 import { WhatArkosIs } from "@/components/home/what-arkos-is";
 import { Hero } from "@/components/hero/hero";
@@ -10,12 +12,23 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { absolute: `${en.site.title}: ${(await getHomeTexts())["hero.title"]}` } };
 }
 
-export default function Home() {
+export default async function Home() {
+  const texts = await getHomeTexts();
   return (
-    <main id="content">
-      <Hero />
-      <WhatArkosIs />
-      <Explore />
-    </main>
+    <>
+      <main id="content" className="cards">
+        <Hero />
+        <WhatArkosIs />
+        <Explore />
+      </main>
+      <CardDots
+        cards={[
+          { id: "content", name: texts["card.hero"] || texts["hero.title"] },
+          { id: "what", name: texts["card.what"] || texts["what.title"] },
+          { id: "explore", name: texts["card.explore"] || texts["explore.title"] },
+        ]}
+      />
+      <CardScroll />
+    </>
   );
 }

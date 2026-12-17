@@ -1,5 +1,5 @@
 /** A run of circuit that draws itself as the next section scrolls into view. */
-export function CircuitDivider({ flip = false }: { flip?: boolean }) {
+export function CircuitDivider() {
   const paths = [
     "M0 60H210L240 90H470L500 60H720",
     "M0 74H196L226 104H430L444 90",
@@ -13,7 +13,7 @@ export function CircuitDivider({ flip = false }: { flip?: boolean }) {
     <svg
       aria-hidden
       viewBox="0 0 740 130"
-      className={`draw-on-scroll h-auto w-full max-w-[46rem] ${flip ? "ml-auto -scale-x-100" : ""}`}
+      className="draw-on-scroll h-auto w-full max-w-[46rem] cards:max-w-[min(46rem,60svh)]"
       fill="none"
       stroke="var(--color-gold)"
       strokeWidth="1.2"

@@ -15,7 +15,7 @@ export async function Hero() {
   const hasButtons = primary.show || secondary.show;
   return (
     <section
-      className="relative -mt-16 flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-24 text-center md:pb-32"
+      className="relative -mt-(--header) flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-24 text-center md:pb-[calc(var(--footer)+0.5rem)]"
       style={{ "--buttons": hasButtons ? "5rem" : "0rem" }}
     >
       {/* Fixed code from intro.ts, with nothing from outside in it. */}

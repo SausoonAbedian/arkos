@@ -8,6 +8,7 @@ export const en = {
     home: "Arkos, home",
     open: "Menu",
     skipToContent: "Skip to content",
+    cards: "On this page",
     pages: [
       { name: "about", href: "/about", label: "About" },
       { name: "resume", href: "/resume", label: "Resume" },

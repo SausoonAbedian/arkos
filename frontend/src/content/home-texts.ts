@@ -24,6 +24,11 @@ export const HOME_TEXTS = {
   "page.projects.summary": "Selected code, straight from GitHub.",
   "page.leetcode.summary": "Every problem solved, and how hard it was.",
 
+  // The cards' names beside the dots. An empty one follows the card's title.
+  "card.hero": "",
+  "card.what": "",
+  "card.explore": "",
+
   "site.description": "Arkos is where Sausoon Abedian designs and builds software: precise in the work, clear in the explanation.",
 } as const;
 

@@ -6,7 +6,7 @@ import { en } from "@/content/en";
 export function SiteFooter() {
   return (
     <footer className="after-impact mt-auto border-t border-gold/15 bottom-0 z-10 bg-ink/80 backdrop-blur-md [@media(min-height:40rem)]:sticky md:[@media(min-height:34rem)]:sticky">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-3 text-sm text-ash sm:px-8 md:[@media(min-height:46rem)]:py-10 md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-3 text-sm text-ash sm:px-8 md:h-[calc(var(--footer)-1px)] md:flex-row md:py-0 md:items-center md:justify-between">
         <div className="flex items-start gap-4">
           <Image src="/arkos-mark.svg" alt="" width={28} height={28} unoptimized />
           <div className="space-y-1">

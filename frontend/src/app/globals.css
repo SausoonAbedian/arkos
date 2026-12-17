@@ -14,6 +14,25 @@
   --breakpoint-live: 64rem;
 }
 
+/* Windows with room to show each part of the homepage as one whole card. Narrow ones need more height. */
+@custom-variant cards {
+  @media ((min-width: 64rem) and (min-height: 37rem)) or ((min-width: 48rem) and (min-height: 64rem)) {
+    @slot;
+  }
+}
+
+:root {
+  /* The bars that stay in view, with their lines. */
+  --header: calc(4rem + 1px);
+  --footer: 4rem;
+  /* Keeps the cards clear of the open dot at the right edge, where the window has no margin for it. */
+  --beside-dots: max(2rem, 14rem - (100vw - 72rem) / 2);
+
+  @media (min-height: 46rem) {
+    --footer: 7.5rem;
+  }
+}
+
 html {
   background: var(--color-ink);
   color: var(--color-ivory);
@@ -23,6 +42,36 @@ html {
 
 body {
   overflow-x: clip;
+}
+
+/* --- The homepage, card by card: scrolling always ends with one whole card between the header and the footer ---
+   A card that still doesn't fit, because of a long text or a zoomed page, scrolls normally until its end. */
+@variant cards {
+  .cards > section {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    scroll-margin: 0;
+  }
+
+  /* The first one also runs behind both bars. Only what is between them counts. */
+  .cards > section:first-child {
+    scroll-margin: calc(-1 * var(--header)) 0 calc(-1 * var(--footer));
+  }
+
+  .cards > section + section {
+    min-height: calc(100svh - var(--header) - var(--footer));
+  }
+
+  /* On other pages the homepage may still be there, hidden by React. */
+  html:has(> body > .cards:not([style*="display: none"])) {
+    scroll-padding: var(--header) 0 var(--footer);
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-snap-type: y mandatory;
+      /* The dots at the right edge show where the page is, and move it: card-dots.tsx */
+      scrollbar-width: none;
+    }
+  }
 }
 
 h1,
@@ -173,6 +222,105 @@ p {
       animation-range: entry 5% entry 70%;
     }
   }
+}
+
+/* --- From card to card: the one being left sinks back and fades, then the next one's circuit is drawn and its parts
+   come in one after another, from the side it came from. card-dots.tsx sets data-card. --- */
+@variant cards {
+  @media (prefers-reduced-motion: no-preference) {
+    .cards > section[data-card] {
+      & .rise-on-scroll {
+        animation: none;
+        transition: opacity 0.2s, translate 0.2s;
+      }
+
+      & .draw-on-scroll path {
+        animation: none;
+        stroke-dasharray: 1;
+      }
+
+      & .draw-on-scroll circle {
+        transition: opacity 0.2s;
+      }
+    }
+
+    .cards > section:is([data-card="before"], [data-card="after"]) {
+      --from: 3rem;
+
+      & .rise-on-scroll,
+      & .draw-on-scroll circle {
+        opacity: 0;
+      }
+
+      & .rise-on-scroll {
+        translate: 0 var(--from);
+      }
+
+      & .draw-on-scroll path {
+        stroke: var(--color-hot);
+        stroke-dashoffset: 1;
+      }
+    }
+
+    .cards > section[data-card="before"] {
+      --from: -3rem;
+    }
+
+    .cards > section[data-card="current"] {
+      & .rise-on-scroll {
+        transition: opacity 0.45s ease-out, translate 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      & p.rise-on-scroll {
+        transition-delay: 0.05s;
+      }
+
+      & li.rise-on-scroll {
+        transition-delay: calc(0.08s + 0.09s * var(--nth, 0));
+      }
+
+      & li:nth-child(2) { --nth: 1; }
+      & li:nth-child(3) { --nth: 2; }
+      & li:nth-child(4) { --nth: 3; }
+
+      & .draw-on-scroll path {
+        transition: stroke-dashoffset 0.9s cubic-bezier(0.3, 0, 0.2, 1), stroke 0.8s 0.7s;
+      }
+
+      & .draw-on-scroll circle {
+        transition: opacity 0.4s 0.6s;
+      }
+    }
+
+    @supports (animation-timeline: view()) {
+      .cards > section {
+        view-timeline: --card;
+      }
+
+      /* Not while the opening plays, which has its own way of showing the first card. */
+      html:not([data-intro="play"]) .cards > section {
+        animation: fade-away linear forwards;
+        animation-timeline: view();
+        animation-range: exit 15% exit 100%;
+      }
+
+      html:not([data-intro="play"]) .cards > section > :not(script) {
+        animation: sink-back linear forwards;
+        animation-timeline: --card;
+        animation-range: exit 0% exit 100%;
+      }
+    }
+  }
+}
+
+@keyframes fade-away {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes sink-back {
+  from { scale: 1; }
+  to { scale: 0.8; }
 }
 
 @keyframes draw {

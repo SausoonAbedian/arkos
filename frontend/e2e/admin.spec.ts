@@ -403,6 +403,33 @@ test("the rest of the homepage and the description are changed in Admin, and emp
   await context.close();
 });
 
+test("the cards of the homepage are named in Admin, and an empty name follows the card's title", async ({ page, browser, isMobile }) => {
+  test.skip(isMobile, "phones have no dots");
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
+  const save = async () => {
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  };
+  await page.getByLabel("Second card", { exact: true }).fill("Our standard");
+  await page.getByLabel("Title of the page list", { exact: true }).fill("Look around");
+  await expect(page.getByLabel("Third card", { exact: true })).toHaveAttribute("placeholder", "Look around");
+  await save();
+
+  const context = await browser.newContext();
+  const visitor = await context.newPage();
+  const dots = visitor.getByRole("navigation", { name: "On this page" }).getByRole("link");
+  await visitor.goto("/");
+  await expect(dots).toHaveText(["Built to lead", "Our standard", "Look around"]);
+
+  await page.getByLabel("Second card", { exact: true }).fill("");
+  await page.getByLabel("Title of the page list", { exact: true }).fill("");
+  await save();
+  await visitor.reload();
+  await expect(dots).toHaveText(["Built to lead", "What Arkos is", "See for yourself"]);
+  await context.close();
+});
+
 test("only the admin can make the site drop the pages it keeps", async ({ request }) => {
   expect((await request.post("/admin/refresh", { headers: { "X-Arkos-Admin": "1" } })).status()).toBe(401);
 });

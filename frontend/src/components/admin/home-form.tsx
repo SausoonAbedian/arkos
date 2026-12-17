@@ -56,6 +56,8 @@ export function HomeForm() {
 
   if (!home) return <p role="status" className="pt-8">{notice?.text ?? "Loading…"}</p>;
   const headline = textField("hero.title");
+  const whatTitle = textField("what.title");
+  const exploreTitle = textField("explore.title");
   return (
     <form onSubmit={submit} noValidate className="max-w-xl space-y-14 pt-8">
       <p className="text-ash">Empty a text to get the original back.</p>
@@ -75,7 +77,7 @@ export function HomeForm() {
       </Section>
 
       <Section title="What Arkos is">
-        <Field label="Section title" maxLength={80} {...textField("what.title")} />
+        <Field label="Section title" maxLength={80} {...whatTitle} />
         <TextArea label="Introduction" rows={3} maxLength={600} {...textField("what.text")} />
         {([1, 2, 3] as const).map((number) => (
           <div key={number} className="space-y-4 border-t border-gold/20 pt-5">
@@ -86,10 +88,19 @@ export function HomeForm() {
       </Section>
 
       <Section title="See for yourself">
-        <Field label="Title of the page list" maxLength={80} {...textField("explore.title")} />
+        <Field label="Title of the page list" maxLength={80} {...exploreTitle} />
         {en.nav.pages.map(({ name, label }) => (
           <Field key={name} label={`Line beside ${label}`} maxLength={120} {...textField(`page.${name}.summary`)} />
         ))}
+      </Section>
+
+      <Section title="Names beside the dots">
+        <p className="text-ash">The dots at the right edge of the homepage show these. An empty one shows the title of its card.</p>
+        {([["card.hero", "First card", headline], ["card.what", "Second card", whatTitle], ["card.explore", "Third card", exploreTitle]] as const).map(
+          ([key, label, title]) => (
+            <Field key={key} label={label} maxLength={20} placeholder={title.value.trim()} {...textField(key)} />
+          ),
+        )}
       </Section>
 
       <Section title="Search engines">
