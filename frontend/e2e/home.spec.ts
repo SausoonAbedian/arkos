@@ -46,6 +46,21 @@ test("the old address of About leads to its card", async ({ page }) => {
   await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
 });
 
+test("on phones, About's crest stands between Arkos and the person", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for phones");
+  // Without the parts moving as they come into view.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const middle = (selector: string) =>
+    page.locator(`#about ${selector}`).evaluate((part) => {
+      const { top, height } = part.getBoundingClientRect();
+      return top + height / 2;
+    });
+  const [arkos, crest, person] = [await middle('[data-main][data-side="left"]'), await middle(".about-crest"), await middle('[data-main][data-side="right"]')];
+  expect(arkos).toBeLessThan(crest);
+  expect(crest).toBeLessThan(person);
+});
+
 test.describe("addresses that don't exist", () => {
   test.use({ allowedErrors: [/status of 404/] });
   test("get the site's own page, and say so to search engines", async ({ page }) => {

@@ -220,7 +220,7 @@ test("a photo in the resume needs a description before visitors see it", async (
   await visitor.context().close();
 });
 
-test("About is a short form beside the card, which follows along and shows the contact links", async ({ page, browser }) => {
+test("About is a short form with a preview of the card, which shows the contact links", async ({ page, browser }) => {
   test.setTimeout(60_000);
   await openAdmin(page, "contact");
   await page.getByLabel("Email address").fill("ani@example.test");
@@ -238,11 +238,14 @@ test("About is a short form beside the card, which follows along and shows the c
   await part("Your box").getByLabel("Name").fill("Ani Petrosyan");
   await part("Your box").getByLabel("Role").fill("Founder");
   await part("Your box").getByLabel("Text").fill("Builds software that people rely on.");
-  // The card beside the form follows at once. Nothing in it can be clicked or read aloud.
+  // The preview has what was just typed. Nothing in it can be clicked or read aloud.
+  await page.getByRole("button", { name: "Preview" }).click();
   await expect(page.locator("[inert] h2")).toHaveText(["Arkos", "Ani Petrosyan", "Quality", "Speed"]);
   await expect(page.locator("[inert]").getByText("Builds software that people rely on.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to editing" }).click();
   // A part without words isn't shown.
   await part("Right section").getByLabel("Title").fill("");
+  await page.getByRole("button", { name: "Preview" }).click();
   await expect(page.locator("[inert] h2")).toHaveText(["Arkos", "Ani Petrosyan", "Quality"]);
   await saved(page);
   await page.reload();

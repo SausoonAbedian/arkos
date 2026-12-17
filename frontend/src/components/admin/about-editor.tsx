@@ -7,7 +7,7 @@ import { adminFetch, showChanges } from "@/lib/admin-api";
 import { textOf, type BlockText, type Contact } from "@/lib/content";
 import { newBlock } from "./block-tree";
 import { LoadingDraft, SaveBar } from "./save-bar";
-import { Field, TextArea } from "./ui";
+import { Field, QuietButton, TextArea } from "./ui";
 import { useDraft } from "./use-draft";
 
 /** What each part is called here, in the order they are stored. The boxes also have a role. */
@@ -18,13 +18,14 @@ const PARTS = [
   { name: "Right section", starter: "Speed", isBox: false },
 ];
 
-/** A few fields, and beside them the card as visitors will see it. */
+/** A few fields, placed like the parts of the card, and a preview of the card as visitors will see it. */
 export function AboutEditor() {
   const { draft, state, problems, change, publish, load } = useDraft("about");
   const [fresh] = useState(() => PARTS.map(({ starter }) => newBlock(starter)));
   const [contact, setContact] = useState<Contact>({});
   const [notice, setNotice] = useState<string>();
   const [publishing, setPublishing] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     // Without them the card only misses its links.
@@ -37,6 +38,8 @@ export function AboutEditor() {
     setPublishing(true);
     setNotice(undefined);
     if (await publish()) setNotice(`Published. ${await showChanges()}`);
+    // What to fix is shown at the fields.
+    else setPreview(false);
     setPublishing(false);
   }
 
@@ -45,7 +48,16 @@ export function AboutEditor() {
   const ofPage = problems.filter(({ blockId }) => !blocks.some(({ id }) => id === blockId));
   return (
     <div>
-      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={load} onPublish={makePublic} />
+      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={load} onPublish={makePublic}>
+        <QuietButton
+          onClick={() => {
+            setPreview(!preview);
+            scrollTo({ top: 0 });
+          }}
+        >
+          {preview ? "Back to editing" : "Preview"}
+        </QuietButton>
+      </SaveBar>
       <div aria-live="polite" className="text-sm">
         {notice && <p className="pt-4 text-amber">{notice}</p>}
         {ofPage.map(({ message }) => (
@@ -54,8 +66,12 @@ export function AboutEditor() {
           </p>
         ))}
       </div>
-      <div className="grid gap-x-10 gap-y-12 pt-6 pb-24 lg:grid-cols-[21rem_1fr]">
-        <div className="space-y-10">
+      {preview ? (
+        <Miniature>
+          <AboutView page={{ body: { header: {}, blocks }, photos, contact }} />
+        </Miniature>
+      ) : (
+        <div className="grid gap-x-12 gap-y-12 pt-6 pb-24 sm:grid-cols-2">
           {PARTS.map(({ name, isBox }, i) => {
             const text = textOf(blocks[i]);
             const error = (field: string) => problems.find((problem) => problem.blockId === blocks[i].id && problem.field === field)?.message;
@@ -77,7 +93,7 @@ export function AboutEditor() {
               </fieldset>
             );
           })}
-          <p className="text-sm text-ash">
+          <p className="text-sm text-ash sm:col-span-2">
             An empty line starts a new paragraph. A part you leave empty isn&apos;t shown. Your email and links come from{" "}
             <a href="#contact" className="underline decoration-gold/50 underline-offset-4 hover:text-amber">
               Contact
@@ -85,13 +101,7 @@ export function AboutEditor() {
             .
           </p>
         </div>
-        <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-          <p className="mb-3 text-sm text-ash">What visitors see after you publish</p>
-          <Miniature>
-            <AboutView page={{ body: { header: {}, blocks }, photos, contact }} />
-          </Miniature>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -99,7 +109,7 @@ export function AboutEditor() {
 /** As wide as the plates are on the homepage in this window: about-card.tsx */
 const cardWidth = () => (innerWidth < 1280 ? innerWidth - 64 : Math.min(1280, innerWidth - 288));
 
-/** The card as on a computer, made smaller to fit. Only to look at: nothing in it can be clicked. */
+/** The card as on a computer, fitted to the width here. Only to look at: nothing in it can be clicked. */
 function Miniature({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, zoom: 0 });
@@ -114,7 +124,7 @@ function Miniature({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="overflow-hidden border border-gold/20 p-5 sm:p-7">
+    <div className="mt-6 mb-24 overflow-hidden border border-gold/20 p-5 sm:p-7">
       <div ref={ref}>
         {/* On phones the card isn't a small copy: its parts stand below each other there. */}
         <div inert className="[&_.rise-on-scroll]:animate-none" style={matchMedia("(min-width: 64rem)").matches ? size : undefined}>

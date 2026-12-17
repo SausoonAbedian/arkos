@@ -293,6 +293,81 @@ p {
   }
 }
 
+/* On phones the crest joins the two main plates, and the short sections share a row where they have room. With only one
+   main plate, the crest stays above it. */
+@variant max-sm {
+  .about-plates {
+    --gap: 0.625rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+  }
+
+  .about-plate {
+    flex: 1 1 9.5rem;
+
+    &[data-main] {
+      flex-basis: 100%;
+    }
+
+    &:not([data-main]) .plate-face {
+      padding: 1rem 0.875rem 1.25rem;
+      background: linear-gradient(var(--warm), var(--color-board) 70%);
+    }
+  }
+
+  .about-plates:has([data-main] ~ [data-main]) {
+    --crest: 10.5rem;
+
+    & > .about-crest {
+      order: 1;
+      margin: calc(var(--crest) / -2) auto;
+    }
+
+    & > .about-plate {
+      order: 2;
+    }
+
+    & > [data-main][data-side="left"] {
+      order: 0;
+
+      & .plate-face {
+        padding-bottom: calc(var(--crest) / 2);
+        background: linear-gradient(var(--color-board) 35%, var(--warm));
+      }
+    }
+
+    & > [data-main][data-side="right"] {
+      /* The crest has a row of its own without any height, which only leaves a second gap. */
+      margin-top: calc(var(--gap) * -1);
+
+      & .plate-face {
+        padding-top: calc(var(--crest) / 2 + 0.5rem);
+        background: linear-gradient(var(--warm), var(--color-board) 65%);
+      }
+    }
+
+    /* Only the four outer corners are cut. */
+    & :is(.plate-edge, .plate-face) {
+      --tl: 0px;
+      --br: 0px;
+    }
+
+    & > [data-main][data-side="left"] :is(.plate-edge, .plate-face) {
+      --tl: 22px;
+      --tr: 22px;
+    }
+
+    & > :not([data-main])[data-side="left"] :is(.plate-edge, .plate-face) {
+      --bl: 22px;
+    }
+
+    & > :not([data-main])[data-side="right"] :is(.plate-edge, .plate-face) {
+      --br: 22px;
+    }
+  }
+}
+
 /* The resume's timeline: a wire with a pad at each stop, which lights up as it is read. */
 .circuit-rail::before,
 .circuit-rail::after {
