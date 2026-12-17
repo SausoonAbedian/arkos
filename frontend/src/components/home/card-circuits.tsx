@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 import { growCircuits, type Box, type CircuitName, type Circuits } from "./circuits";
 
-/** How long the electricity takes to reach the whole card, and to go out again, in seconds. */
-const ENTER = 2;
+/** How long the circuits take to appear on the whole card, and to fade away again, in seconds. */
+const ENTER = 3.5;
 const LEAVE = 0.45;
 /** Once they are there only a few pulses move, so fewer frames do. */
 const CALM_MS = 30;
@@ -22,7 +22,7 @@ function startsOf(card: HTMLElement): Box[] {
   });
 }
 
-/** The circuits behind a card. They charge up as it comes into the window, a little before the texts, and rest when it's out of view. */
+/** The circuits behind a card. They appear softly as it comes into the window, and rest when it's out of view. */
 export function CardCircuits({ name }: { name: CircuitName }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -33,8 +33,10 @@ export function CardCircuits({ name }: { name: CircuitName }) {
     if (!ctx) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let circuits: Circuits | undefined;
-    /** From 0, all dark, to 1, all charged. */
+    /** From 0, none, to 1, all there. */
     let shown = still ? 1 : 0;
+    /** Goes down to 0 when the card is left, and only then they start over. */
+    let opacity = 1;
     let time = 0;
     let inView = false;
     let frame = 0;
@@ -49,11 +51,14 @@ export function CardCircuits({ name }: { name: CircuitName }) {
 
     const step = (now: number) => {
       frame = inView || shown > 0 ? requestAnimationFrame(step) : 0;
-      if (inView && shown === 1 && now - last < CALM_MS) return;
+      if (inView && shown === 1 && opacity === 1 && now - last < CALM_MS) return;
       const passed = Math.min(0.05, (now - last) / 1000);
       last = now;
       time += passed;
-      shown = Math.min(1, Math.max(0, shown + (inView ? passed / ENTER : -passed / LEAVE)));
+      opacity = Math.min(1, Math.max(0, opacity + (inView ? passed : -passed) / LEAVE));
+      if (inView) shown = Math.min(1, shown + passed / ENTER);
+      else if (opacity === 0) shown = 0;
+      canvas.style.opacity = `${opacity}`;
       paint();
     };
 

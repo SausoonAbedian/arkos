@@ -1,8 +1,8 @@
 import { growTraces, randomFrom, type Root, type Trace } from "@/components/hero/traces";
 
-/** Draws one frame. "front" is how far the electricity has got, in pixels from where it starts. "time" is in seconds. */
+/** Draws one frame. "front" is how far the circuits have appeared, in pixels from where they start. "time" is in seconds. */
 type Draw = (ctx: CanvasRenderingContext2D, front: number, time: number) => void;
-/** Everything is charged once the front has gone "length" pixels. */
+/** Everything is there once the front has gone "length" pixels. */
 export type Circuits = { draw: Draw; length: number };
 export type CircuitName = "about" | "projects" | "leetcode";
 /** A part of the card that circuits start from, in pixels from the card's corner. */
@@ -10,10 +10,9 @@ export type Box = { left: number; top: number; width: number; height: number };
 
 const GOLD = "212 162 76";
 const AMBER = "255 201 104";
-const HOT = "255 239 200";
 const PIN_GAP = 24;
-/** How far behind the front of the electricity a wire still glows, in pixels. */
-const GLOW = 150;
+/** How far behind the front a wire has fully appeared, in pixels. The longer, the softer. */
+const FADE = 600;
 /** One pulse runs this far before the next one starts, as fast as around the crest. */
 const PULSE_EVERY = 5200;
 const PULSE_SPEED = 210;
@@ -74,7 +73,7 @@ function addPad(path: Path2D, { points, pad }: Trace) {
   }
 }
 
-/** The card's circuits: electricity runs through them as the card comes in, and afterwards only a pulse here and there. */
+/** The card's circuits: they appear softly from where they start, with only a pulse here and there. */
 export function growCircuits(name: CircuitName, width: number, height: number, boxes: Box[]): Circuits {
   if (boxes.length === 0) return { draw: () => {}, length: 1 };
   const { seed, roots, isBlocked } = PLANS[name](boxes);
@@ -100,9 +99,9 @@ export function growCircuits(name: CircuitName, width: number, height: number, b
     const length = trace.points.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - trace.points[i][0], y - trace.points[i][1]), 0);
     return { path, pad, isRing: trace.pad === "ring", start: trace.start, length, seed: trace.seed };
   });
-  // Each wire conducts at its own speed, so the edge of the charge is ragged.
+  // Each wire appears at its own speed, so there is no edge to see.
   const reachedBy = (front: number, seed: number) => front * (1 + 0.35 * seed);
-  const farthest = wires.reduce((most, { start, length, seed }) => Math.max(most, (start + length + GLOW) / reachedBy(1, seed)), 0);
+  const farthest = wires.reduce((most, { start, length, seed }) => Math.max(most, (start + length + FADE) / reachedBy(1, seed)), 0);
 
   const stretchOf = (ctx: CanvasRenderingContext2D, path: Path2D, from: number, to: number, length: number, style: string) => {
     ctx.strokeStyle = style;
@@ -110,45 +109,51 @@ export function growCircuits(name: CircuitName, width: number, height: number, b
     ctx.lineDashOffset = -from;
     ctx.stroke(path);
   };
-  const line = `rgb(${GOLD} / 0.36)`;
+  const LINE = 0.36;
+  const PAD = 0.5;
 
   const draw: Draw = (ctx, front, time) => {
+    /** How much of a wire has appeared, from 0 to 1. */
+    const shownOf = ({ start, length, seed }: (typeof wires)[number]) => Math.min(1, Math.max(0, (reachedBy(front, seed) - start) / (length + FADE)));
     ctx.lineWidth = 1.2;
     ctx.lineJoin = "round";
     ctx.setLineDash([]);
     if (front >= farthest) {
-      ctx.strokeStyle = line;
+      ctx.strokeStyle = `rgb(${GOLD} / ${LINE})`;
       ctx.stroke(lines);
       // Rings are hollow: the wire doesn't show through.
       ctx.globalCompositeOperation = "destination-out";
       ctx.fill(rings);
       ctx.globalCompositeOperation = "source-over";
-      ctx.strokeStyle = ctx.fillStyle = `rgb(${GOLD} / 0.5)`;
+      ctx.strokeStyle = ctx.fillStyle = `rgb(${GOLD} / ${PAD})`;
       ctx.stroke(rings);
       ctx.fill(filled);
     } else {
-      for (const { path, pad, isRing, start, length, seed } of wires) {
-        const reached = reachedBy(front, seed) - start;
-        if (reached <= 0) continue;
-        stretchOf(ctx, path, 0, Math.min(reached, length), length, line);
-        const behind = Math.max(0, reached - GLOW);
-        if (behind < length) stretchOf(ctx, path, behind, Math.min(reached, length), length, `rgb(${HOT} / 0.55)`);
-        if (reached < length) continue;
-        ctx.setLineDash([]);
-        ctx.strokeStyle = ctx.fillStyle = reached - length < GLOW ? `rgb(${HOT} / 0.8)` : `rgb(${GOLD} / 0.5)`;
-        if (isRing) ctx.stroke(pad);
-        else ctx.fill(pad);
+      for (const each of wires) {
+        const shown = shownOf(each);
+        if (shown === 0) continue;
+        ctx.strokeStyle = `rgb(${GOLD} / ${LINE * shown})`;
+        ctx.stroke(each.path);
+        if (each.isRing) {
+          ctx.globalCompositeOperation = "destination-out";
+          ctx.fill(each.pad);
+          ctx.globalCompositeOperation = "source-over";
+        }
+        ctx.strokeStyle = ctx.fillStyle = `rgb(${GOLD} / ${PAD * shown})`;
+        if (each.isRing) ctx.stroke(each.pad);
+        else ctx.fill(each.pad);
       }
-      ctx.setLineDash([]);
-      return;
     }
-    for (const { path, start, length, seed } of wires) {
+    for (const each of wires) {
+      const { path, start, length, seed } = each;
       const at = ((time * PULSE_SPEED + seed * PULSE_EVERY) % PULSE_EVERY) - start;
       if (at <= 0 || at > length + 90) continue;
+      const shown = shownOf(each);
+      if (shown === 0) continue;
       for (const [tail, strength] of [[90, 0.2], [45, 0.3], [16, 0.6]]) {
         const from = Math.max(0, at - tail);
         const to = Math.min(length, at);
-        if (to > from) stretchOf(ctx, path, from, to, length, `rgb(${AMBER} / ${strength})`);
+        if (to > from) stretchOf(ctx, path, from, to, length, `rgb(${AMBER} / ${strength * shown})`);
       }
     }
     ctx.setLineDash([]);
