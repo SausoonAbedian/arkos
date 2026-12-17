@@ -28,6 +28,8 @@ export async function Hero() {
           className="still relative h-full w-full"
         />
       </HeroStage>
+      {/* Where the page scrolls normally, as on phones, the circuits fade out before the next part. The live crest's already do. */}
+      <div aria-hidden className="still pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-linear-to-b from-transparent to-ink cards:hidden" />
       <h1 className="after-impact relative mt-5 max-w-5xl text-5xl leading-none font-medium sm:text-7xl" style={{ "--delay": "0s" }}>
         {texts["hero.title"]}
       </h1>
