@@ -218,12 +218,20 @@ p {
 
 /* The cards' circuits are strongest beside the texts and quiet behind them. Narrow windows have no room beside them. */
 .card-circuits {
+  --quiet: rgb(0 0 0 / 0.26);
   mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.36) 9rem, rgb(0 0 0 / 0.36) calc(100% - 9rem), transparent);
 
   @variant cards {
-    mask-image:
-      linear-gradient(to right, black 5%, rgb(0 0 0 / 0.26) 15%, rgb(0 0 0 / 0.26) 85%, black 95%),
-      linear-gradient(black 4%, transparent 17%, transparent 84%, black 96%);
+    /* How far the empty margin goes. Nothing on a tablet, where the texts reach both edges. */
+    --margin: min(15%, max(0px, (100vw - 72rem) / 2 + 1rem));
+    mask-image: linear-gradient(to right, black calc(var(--margin) / 3), var(--quiet) var(--margin), var(--quiet) calc(100% - var(--margin)), black calc(100% - var(--margin) / 3));
+
+    /* Strong above and below the texts too, where there is room for it. */
+    @media (min-width: 80rem) and (min-height: 46rem) {
+      mask-image:
+        linear-gradient(to right, black calc(var(--margin) / 3), var(--quiet) var(--margin), var(--quiet) calc(100% - var(--margin)), black calc(100% - var(--margin) / 3)),
+        linear-gradient(black 4%, transparent 17%, transparent 84%, black 96%);
+    }
   }
 }
 

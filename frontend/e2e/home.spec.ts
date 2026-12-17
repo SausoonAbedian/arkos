@@ -1,11 +1,14 @@
 import { expect, test, type Page } from "./browser";
 
+/** The one at the top. The cards may show photos of it too. */
+const theCrest = (page: Page) => page.locator("main > section").first().getByRole("img", { name: /Arkos crest/ });
+
 const intro = (page: Page) => page.evaluate(() => document.documentElement?.dataset.intro);
 
 test("the homepage shows the brand, and a card for everything there is to see", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole("img", { name: /Arkos crest/ })).toBeAttached();
+  await expect(theCrest(page)).toBeAttached();
   expect(await page.locator("main > section").evaluateAll((cards) => cards.slice(1).map(({ id }) => id))).toEqual(["about", "projects", "leetcode"]);
 });
 
@@ -413,7 +416,7 @@ async function expectStill(page: Page) {
   page.on("request", (request) => requests.push(request.url()));
   await page.goto("/", { waitUntil: "networkidle" });
   expect(await intro(page)).toBeUndefined();
-  await expect(page.getByRole("img", { name: /Arkos crest/ })).toBeVisible();
+  await expect(theCrest(page)).toBeVisible();
   // The live scene always loads the crest's circuit board first.
   expect(requests.some((url) => url.includes("crest-board"))).toBe(false);
 }
