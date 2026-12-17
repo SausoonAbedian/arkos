@@ -9,8 +9,8 @@ export const en = {
     open: "Menu",
     skipToContent: "Skip to content",
     cards: "On this page",
+    top: "Top of the page",
     pages: [
-      { name: "about", href: "/about", label: "About" },
       { name: "resume", href: "/resume", label: "Resume" },
       { name: "projects", href: "/projects", label: "Projects" },
       { name: "leetcode", href: "/leetcode", label: "LeetCode" },
@@ -29,11 +29,12 @@ export const en = {
     filter: "Show work that used",
     work: (count: number) => (count === 1 ? "One piece of work" : `${count} pieces of work`),
   },
-  about: { contact: "Get in touch" },
+  about: { title: "About", more: "More about me in my resume" },
   tracked: { updated: "Updated", checks: (often: string) => `Checked ${often}.` },
   projects: {
     title: "Projects",
     intro: "Selected work, straight from GitHub.",
+    all: "See all projects",
     profile: "See the full profile",
     languages: "Languages",
     topics: "Topics",
@@ -46,6 +47,8 @@ export const en = {
   leetcode: {
     title: "LeetCode",
     intro: "Problems solved, how hard they were, and every try along the way.",
+    all: "See every problem",
+    latest: "Solved last",
     profile: "See the profile",
     levels: { easy: "Easy", medium: "Medium", hard: "Hard" },
     solved: "solved",

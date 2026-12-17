@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type MouseEvent } from "react";
 import { en } from "@/content/en";
+import { goToCard } from "./go-to-card";
 
 export type CardName = { id: string; name: string };
 
@@ -32,10 +33,9 @@ export function CardDots({ cards }: { cards: CardName[] }) {
 
   const go = (event: MouseEvent, index: number) => {
     if (event.ctrlKey || event.shiftKey || event.metaKey) return;
-    // Keeps the address as it is: with a card in it, a refresh would go there instead of playing the opening.
     event.preventDefault();
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.querySelectorAll(".cards > section")[index]?.scrollIntoView({ behavior: calm ? "instant" : "smooth" });
+    const card = document.querySelectorAll(".cards > section")[index];
+    if (card) goToCard(card);
   };
 
   return (

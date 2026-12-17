@@ -1,12 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { en } from "@/content/en";
-import { getHomeTexts } from "@/lib/home-texts";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: { default: en.site.title, template: `%s · ${en.site.title}` }, description: (await getHomeTexts())["site.description"] };
-}
+export const metadata: Metadata = { title: { default: en.site.title, template: `%s · ${en.site.title}` } };
 
 export const viewport: Viewport = { colorScheme: "dark", themeColor: "#0b0b0d" };
 

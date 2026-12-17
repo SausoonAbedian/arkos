@@ -7,15 +7,16 @@ function seedFrom(name: string): number {
   return [...name].reduce((seed, letter) => Math.imul(seed ^ letter.codePointAt(0)!, 16777619), 2166136261) >>> 0;
 }
 
-/** A small circuit board of the project's own, grown the way the one around the crest is. */
-export function ProjectCircuit({ name }: { name: string }) {
+/** A small circuit board of the project's own, grown the way the one around the crest is. It can fill a space of any shape. */
+export function ProjectCircuit({ name, fill = false }: { name: string; fill?: boolean }) {
   const traces = growTraces(seedFrom(name), { board: BOARD, roots: 18, rootRadius: 34, maxTraces: 110 });
   const path = traces.map(({ points }) => `M${points.map(([x, y]) => `${x} ${y}`).join("L")}`).join("");
   return (
     <svg
       aria-hidden
       viewBox={`${BOARD.left} ${BOARD.top} ${BOARD.right - BOARD.left} ${BOARD.bottom - BOARD.top}`}
-      className="h-auto w-full"
+      preserveAspectRatio={fill ? "xMidYMid slice" : undefined}
+      className={`w-full ${fill ? "h-full" : "h-auto"}`}
       fill="none"
       stroke="var(--color-gold)"
       strokeWidth="1.2"

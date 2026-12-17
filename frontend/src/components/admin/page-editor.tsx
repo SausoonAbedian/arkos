@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AboutView } from "@/components/content/about-view";
 import { ResumeView } from "@/components/content/resume-view";
-import { adminFetch, AdminError, downloadFile } from "@/lib/admin-api";
+import { adminFetch, AdminError, downloadFile, showChanges } from "@/lib/admin-api";
 import type { Block, Contact, ContentBody, PageKey } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
 import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, stepBlock, updateBlock, type Step } from "./block-tree";
@@ -83,8 +83,9 @@ export function PageEditor({ page }: { page: PageKey }) {
     setNotice(undefined);
     setUploadNotes([]);
     const done = await publish();
+    // About is part of the homepage.
+    if (done) setNotice(`Published. ${await showChanges()}`);
     setPublishing(false);
-    if (done) setNotice("Published. Visitors see it now.");
   }
 
   async function previewFile(format: string) {
@@ -178,7 +179,9 @@ export function PageEditor({ page }: { page: PageKey }) {
             {page === "resume" ? (
               <ResumeView preview page={{ body: draft.body, photos: draft.photos, contact: preview }} />
             ) : (
-              <AboutView page={{ body: draft.body, photos: draft.photos, contact: preview }} />
+              <div className="px-5 py-12 sm:px-8">
+                <AboutView page={{ body: draft.body, photos: draft.photos, contact: preview }} />
+              </div>
             )}
           </div>
         </div>

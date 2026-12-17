@@ -1,97 +1,103 @@
+import { MoreLink } from "@/components/site/more-link";
 import { en } from "@/content/en";
-import { headerOf, textOf, type Block, type PhotoSizes, type PublicPage } from "@/lib/content";
+import { headerOf, splitText, textOf, type Block, type PhotoSizes, type PublicPage } from "@/lib/content";
 import { BlockDetails, BlockLink, ContactLinks, Prose, Tags } from "./parts";
 import { Photo } from "./photo";
 
 /** Straight edges on both sides. Only long words break, so narrow columns don't get wide gaps. */
 const JUSTIFIED = "text-justify text-pretty hyphens-auto [hyphenate-limit-chars:8_4_4]";
 
-/** How wide each block under a section starts out. They grow from there, so a row never has an empty end. */
-function widthFor(count: number): string {
-  if (count === 1) return "max-w-3xl";
-  const half = "sm:basis-[calc(50%-1.5rem)]";
-  return count % 3 !== 0 && count % 2 === 0 ? half : `${half} lg:basis-[calc(100%/3-2rem)]`;
-}
-
+/**
+ * About, small enough for one card of the homepage: the top beside the last section, which is the person, and
+ * everything between them in one row underneath. The resume is the way to read more.
+ */
 export function AboutView({ page }: { page: PublicPage }) {
   const header = headerOf(page.body);
-  const { email, linkedIn, gitHub } = page.contact;
+  const person = page.body.blocks.at(-1);
+  // A section and the blocks inside it stand next to each other.
+  const others = page.body.blocks.slice(0, -1).flatMap((section) => [{ ...section, blocks: [] }, ...section.blocks]);
   return (
-    <main id="content" className="relative flex-1 overflow-x-clip pb-28">
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 h-[40rem] bg-[url(/traces.svg)] bg-[position:80%_32%] bg-no-repeat opacity-40 mask-[radial-gradient(60%_75%_at_78%_35%,black,transparent)]"
-      />
-      <header className="relative mx-auto max-w-6xl px-5 pt-20 pb-20 sm:px-8 sm:pt-32">
-        <h1 className="max-w-4xl text-5xl leading-[1.05] font-medium sm:text-7xl">{header.title || en.nav.pages[0].label}</h1>
-        {header.subtitle && <p className="mt-6 max-w-2xl text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
-        <Prose text={header.summary} className={`mt-7 max-w-2xl text-lg text-ivory/85 ${JUSTIFIED}`} />
-      </header>
-      <div className="relative space-y-24 sm:space-y-36">
-        {page.body.blocks.map((block, i) => (
-          <AboutSection key={block.id} block={block} photos={page.photos} photoFirst={i % 2 === 1} />
-        ))}
-        {(email || linkedIn || gitHub) && (
-          <section className="mx-auto max-w-6xl px-5 sm:px-8">
-            <h2 className="text-4xl font-medium sm:text-5xl">{en.about.contact}</h2>
-            <ContactLinks contact={page.contact} className="mt-7 text-xl" />
-          </section>
-        )}
-      </div>
-    </main>
-  );
-}
-
-function AboutSection({ block, photos, photoFirst }: { block: Block; photos: PhotoSizes; photoFirst: boolean }) {
-  const text = textOf(block);
-  const hasPhoto = !!block.photoId && !!photos[block.photoId];
-  return (
-    <section className="mx-auto max-w-6xl px-5 sm:px-8">
-      <div className={hasPhoto ? "grid items-center gap-x-16 gap-y-10 lg:grid-cols-2" : ""}>
-        <div className="rise-on-scroll">
-          <BlockDetails block={block} className="mb-2 text-sm text-amber" />
-          {text.title && <h2 className="max-w-3xl text-4xl leading-tight font-medium sm:text-5xl">{text.title}</h2>}
-          {text.subtitle && <p className="mt-3 text-xl text-ivory/85">{text.subtitle}</p>}
-          <Prose text={text.body} className={`mt-6 max-w-2xl text-lg text-ivory/85 ${JUSTIFIED}`} />
-          <div className="mt-5 space-y-4 empty:hidden">
-            <BlockLink block={block} />
-            <Tags tags={block.tags} />
+    <>
+      <div className="grid items-center gap-x-12 gap-y-10 lg:grid-cols-[1fr_1.05fr]">
+        <header className="rise-on-scroll min-w-0">
+          <h2 className="text-4xl leading-[1.1] font-medium sm:text-6xl cards:lg:text-[clamp(2rem,6.2svh,3.75rem)]">{header.title || en.about.title}</h2>
+          {header.subtitle && <p className="mt-4 text-xl text-amber cards:text-lg cards:2xl:text-xl low:mt-3">{header.subtitle}</p>}
+          <Prose text={header.summary} className={`mt-4 text-lg text-ivory/85 cards:text-base cards:2xl:text-lg low:mt-3 low:space-y-2 low:text-[0.9375rem] low:leading-normal ${JUSTIFIED}`} />
+        </header>
+        <div className="rise-on-scroll cut-corners bg-gold/35 p-px [--cut:22px]">
+          <div className="cut-corners bg-board p-6 sm:p-7 low:px-6 low:py-5 [--cut:22px]">
+            {person && <Person block={person} photos={page.photos} />}
+            <ContactLinks contact={page.contact} className="mt-4 low:mt-3" />
+            <p className="mt-3 low:mt-2">
+              <MoreLink href="/resume">{en.about.more}</MoreLink>
+            </p>
           </div>
         </div>
-        {hasPhoto && (
-          <div className={`rise-on-scroll ${photoFirst ? "lg:-order-1" : ""}`}>
-            <Photo block={block} photos={photos} sizes="(min-width: 64rem) 32rem, 92vw" className="cut-corners h-auto max-h-[34rem] w-auto max-w-full [--cut:28px]" />
-          </div>
-        )}
       </div>
-      {block.blocks.length > 0 && (
-        <ul className="mt-14 flex flex-wrap justify-center gap-12">
-          {block.blocks.map((child) => (
-            <li key={child.id} className={`rise-on-scroll min-w-0 grow basis-full border-t border-gold/30 pt-6 ${widthFor(block.blocks.length)}`}>
-              <AboutItem block={child} photos={photos} />
+      {others.length > 0 && (
+        <ul className="mt-12 flex flex-wrap gap-x-10 gap-y-8 cards:mt-[clamp(1rem,3.6svh,3rem)]">
+          {others.map((block) => (
+            <li
+              key={block.id}
+              className={`rise-on-scroll ${isOnlyTitle(block) ? "basis-full" : "min-w-60 basis-0 border-t border-gold/30 pt-4 low:pt-3"}`}
+              // Several paragraphs take more lines, so they get more of the row.
+              style={{ flexGrow: splitText(textOf(block).body).length > 1 ? 1.7 : 1 }}
+            >
+              <AboutItem block={block} photos={page.photos} />
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </>
+  );
+}
+
+const isOnlyTitle = (block: Block) => block.blocks.length === 0 && !textOf(block).body && !block.photoId;
+
+function Person({ block, photos }: { block: Block; photos: PhotoSizes }) {
+  const text = textOf(block);
+  return (
+    <>
+      <div className="flex items-center gap-5">
+        <Photo block={block} photos={photos} sizes="8rem" className="size-20 rounded-2xl object-cover low:size-14 low:rounded-xl" />
+        <div>
+          <BlockDetails block={block} className="text-sm text-amber" />
+          {text.title && <h3 className="text-3xl leading-tight font-medium low:text-2xl">{text.title}</h3>}
+          {text.subtitle && <p className="mt-1 text-ivory/85">{text.subtitle}</p>}
+        </div>
+      </div>
+      <Prose text={text.body} className={`mt-4 text-ivory/85 low:mt-3 low:text-[0.9375rem] low:leading-normal ${JUSTIFIED}`} />
+      <Extras block={block} photos={photos} />
+    </>
   );
 }
 
 function AboutItem({ block, photos }: { block: Block; photos: PhotoSizes }) {
   const text = textOf(block);
   return (
-    <div className="space-y-3">
-      <Photo block={block} photos={photos} sizes="(min-width: 40rem) 22rem, 92vw" className="h-auto max-h-64 w-auto max-w-full" />
-      <div>
-        <BlockDetails block={block} className="mb-1 text-sm text-amber" />
-        {text.title && <h3 className="text-2xl font-medium">{text.title}</h3>}
-        {text.subtitle && <p className="text-ivory/85">{text.subtitle}</p>}
+    <>
+      <div className="flex items-center gap-4 cards:gap-3">
+        <Photo block={block} photos={photos} sizes="4rem" className="size-12 object-cover cards:size-9" />
+        <div>
+          <BlockDetails block={block} className="text-sm text-amber" />
+          {text.title && <h3 className="text-2xl font-medium low:text-xl">{text.title}</h3>}
+          {text.subtitle && <p className="text-ivory/85">{text.subtitle}</p>}
+        </div>
       </div>
-      <Prose text={text.body} className={`text-ash ${JUSTIFIED}`} />
+      <Prose text={text.body} className={`mt-2 text-ash cards:space-y-1.5 cards:text-[0.9375rem] low:mt-1 low:space-y-1 low:text-sm low:leading-normal ${JUSTIFIED}`} />
+      <Extras block={block} photos={photos} />
+    </>
+  );
+}
+
+/** What most blocks don't have: a link, skills, and blocks inside them. */
+function Extras({ block, photos }: { block: Block; photos: PhotoSizes }) {
+  return (
+    <div className="mt-3 space-y-3 empty:hidden">
       <BlockLink block={block} />
       <Tags tags={block.tags} />
       {block.blocks.map((child) => (
-        <div key={child.id} className="border-l border-gold/25 pl-5">
+        <div key={child.id} className="border-l border-gold/25 pl-4">
           <AboutItem block={child} photos={photos} />
         </div>
       ))}

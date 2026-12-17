@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Projects" };
 
 async function Latest() {
   const page = await getPublic<ProjectsPage>("projects");
-  return page ? <ProjectsView page={page} /> : <BeingBuilt href="/projects" />;
+  return page ? <ProjectsView page={page} /> : <BeingBuilt name="projects" />;
 }
 
 export default function Page() {

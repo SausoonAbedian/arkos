@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
       "*.css": { loaders: ["@tailwindcss/turbopack"] },
     },
   },
+  // About used to be a page. It is a card of the homepage now.
+  redirects: async () => [{ source: "/about", destination: "/#about", permanent: false }],
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 

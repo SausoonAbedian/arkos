@@ -12,8 +12,7 @@ test.describe.configure({ mode: "serial" });
 let account: Account;
 let session: Cookie[];
 
-test.beforeAll(async ({ browser }, info) => {
-  test.skip(info.project.name !== "desktop", "one account, one run");
+test.beforeAll(async ({ browser }) => {
   account = await createAccount();
   const context = await browser.newContext();
   await signIn(await context.newPage(), account);
@@ -22,9 +21,9 @@ test.beforeAll(async ({ browser }, info) => {
 });
 
 /** Signing in again for every test would run into the limit on sign-in attempts. */
-async function openAdmin(page: Page) {
+async function openAdmin(page: Page, area = "resume") {
   await page.context().addCookies(session);
-  await page.goto("/admin");
+  await page.goto(`/admin#${area}`);
   await page.getByRole("button", { name: "Sign out" }).waitFor();
 }
 
@@ -198,8 +197,7 @@ test("a removed block can be brought back, and blocks can be dragged", async ({ 
 
 test("About shows a photo and contact links, and says what to fix before publishing", async ({ page, browser }) => {
   test.setTimeout(60_000);
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Contact" }).click();
+  await openAdmin(page, "contact");
   await page.getByLabel("Email address").fill("ani@example.test");
   await page.getByLabel("GitHub").fill("github.com/ani");
   await page.getByRole("button", { name: "Save" }).click();
@@ -210,6 +208,12 @@ test("About shows a photo and contact links, and says what to fix before publish
 
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "About" }).click();
   await page.getByLabel("Headline", { exact: true }).fill("Software that leads");
+  for (const title of ["Precision", "Speed"]) {
+    await page.getByRole("button", { name: "Add a section" }).click();
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Text", { exact: true }).fill("A few words about how the work is done.");
+  }
+  // The last section is the one beside the headline.
   await page.getByRole("button", { name: "Add a section" }).click();
   await page.getByLabel("Title").fill("Who is behind it");
   const chooser = page.getByLabel("Add a photo");
@@ -226,12 +230,23 @@ test("About shows a photo and contact links, and says what to fix before publish
   await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();
-  await visitor.goto("/about");
-  await expect(visitor.getByRole("heading", { level: 1, name: "Software that leads" })).toBeVisible();
-  const photo = visitor.getByRole("img", { name: "A golden rectangle" });
+  await visitor.goto("/");
+  const about = visitor.locator("#about");
+  await expect(about.getByRole("heading", { level: 2, name: "Software that leads" })).toBeAttached();
+  await expect(about.getByRole("heading", { level: 3 })).toHaveText(["Who is behind it", "Precision", "Speed"]);
+  const photo = about.getByRole("img", { name: "A golden rectangle" });
   await photo.scrollIntoViewIfNeeded();
   await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-  await expect(visitor.getByRole("link", { name: "ani@example.test" })).toHaveAttribute("href", "mailto:ani@example.test");
+  const email = (address: string) => expect(about.getByRole("link", { name: address })).toHaveAttribute("href", `mailto:${address}`);
+  await email("ani@example.test");
+
+  // The very next visit has a change, without waiting for the page that was kept.
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Contact" }).click();
+  await page.getByLabel("Email address").fill("hello@example.test");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  await visitor.reload();
+  await email("hello@example.test");
   await visitor.context().close();
 });
 
@@ -252,6 +267,8 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/");
+  await expect(visitor.locator("#projects").getByRole("heading", { level: 3 })).toHaveText(["route-planner", "ledger"]);
   // Languages arrive a moment after a project is added.
   await expect(async () => {
     await visitor.goto("/projects");
@@ -265,6 +282,7 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
 });
 
 test("LeetCode shows recent solves at first, and everything once there is a session", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/leetcode");
   await expect(visitor.getByRole("img", { name: "3 problems solved: 33% easy, 33% medium, 33% hard" })).toBeVisible();
@@ -295,6 +313,11 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await visitor.getByRole("button", { name: "Hard", exact: true }).click();
   await expect(visitor.getByRole("button", { name: "Trapping Rain Water" })).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Two Sum" })).toBeHidden();
+  // The homepage asks for news every half a minute.
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor.locator("#leetcode").getByRole("listitem").filter({ hasText: "Trapping Rain Water" })).toBeAttached({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
 });
@@ -324,109 +347,51 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   expect((await csv).suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
 });
 
-test("the top of the homepage is changed in Admin", async ({ page, browser }) => {
-  test.setTimeout(150_000);
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
-  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");
-  await page.getByLabel("Headline", { exact: true }).fill("Test headline");
-  await expect(page.getByText("show “Arkos: Test headline”")).toBeVisible();
-  await page.getByRole("checkbox", { name: "Show the subheadline" }).uncheck();
-  await page.getByRole("checkbox", { name: "Show the main button" }).check();
-  await page.getByLabel("Words on the button").fill("Further down");
-  await page.getByLabel("Leads to").selectOption({ label: "See for yourself" });
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+test("the headline and the subheadline are changed in Admin, and can't be empty", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await openAdmin(page, "");
+  // It is the first area, and the one Admin opens with.
+  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link").first()).toHaveText("Homepage");
+  const headline = page.getByLabel("Headline", { exact: true });
+  const subheadline = page.getByLabel("Subheadline", { exact: true });
+  await expect(headline).toHaveValue("Built to lead");
+  const original = await subheadline.inputValue();
+  const save = () => page.getByRole("button", { name: "Save" }).click();
+  const isSaved = () => expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const context = await browser.newContext();
   const visitor = await context.newPage();
-  const main = visitor.getByRole("main");
-  // The very next visit has it, without waiting for the page that was kept.
-  await visitor.goto("/");
-  await expect(visitor).toHaveTitle("Arkos: Test headline");
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Test headline");
-  await expect(main.getByText("Arkos is where Sausoon Abedian")).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "About Arkos" })).toHaveCount(0);
-  await visitor.keyboard.press("Escape");
-  // Clear of the footer, which stays in view.
-  const room = async () => {
-    const [button, footer] = [await main.getByRole("link", { name: "Further down" }).boundingBox(), await visitor.getByRole("contentinfo").boundingBox()];
-    return footer!.y - (button!.y + button!.height);
+  const visitorSees = async (title: string, text: string) => {
+    await visitor.goto("/");
+    await expect(visitor).toHaveTitle(`Arkos: ${title}`);
+    await expect(visitor.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(visitor.getByRole("main").getByText(text, { exact: true })).toBeAttached();
   };
-  await expect.poll(room).toBeGreaterThanOrEqual(10);
-  await main.getByRole("link", { name: "Further down" }).click();
-  await expect(visitor).toHaveURL(/\/#explore$/);
-  await expect(main.getByRole("heading", { name: "See for yourself" })).toBeInViewport();
-  await context.close();
 
-  // Back as it was, after a reload shows what was saved.
+  await headline.fill("Test headline");
+  await expect(page.getByText("shows “Arkos: Test headline”")).toBeVisible();
+  await subheadline.fill("Test subheadline");
+  await save();
+  await isSaved();
+  await visitorSees("Test headline", "Test subheadline");
+
+  for (const [field, name, text] of [[headline, "headline", "Test headline"], [subheadline, "subheadline", "Test subheadline"]] as const) {
+    await field.fill("   ");
+    await save();
+    await expect(page.getByText(`The ${name} can't be empty.`)).toBeVisible();
+    await expect(page.getByText("Not saved: something is still empty.")).toBeVisible();
+    await expect(field).toBeFocused();
+    await visitorSees("Test headline", "Test subheadline");
+    await field.fill(text);
+  }
+
+  await headline.fill("Built to lead");
+  await subheadline.fill(original);
+  await save();
+  await isSaved();
+  await visitorSees("Built to lead", original);
   await page.reload();
-  await expect(page.getByLabel("Leads to")).toHaveValue("explore");
-  await page.getByLabel("Headline", { exact: true }).fill("");
-  await page.getByLabel("Words on the button").fill("");
-  await page.getByLabel("Leads to").selectOption({ label: "Projects" });
-  await page.getByRole("checkbox", { name: "Show the subheadline" }).check();
-  await page.getByRole("checkbox", { name: "Show the main button" }).uncheck();
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-  await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");
-});
-
-test("the rest of the homepage and the description are changed in Admin, and emptying brings the original back", async ({ page, browser }) => {
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
-  const fields = [
-    { label: "Text of point 2", text: "Changed point." },
-    { label: "Line beside LeetCode", text: "Changed line." },
-    { label: "Description of the site", text: "Changed description." },
-  ];
-  const save = async () => {
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-  };
-  for (const { label, text } of fields) await page.getByLabel(label, { exact: true }).fill(text);
-  await save();
-
-  const context = await browser.newContext();
-  const visitor = await context.newPage();
-  const main = visitor.getByRole("main");
-  await visitor.goto("/");
-  await expect(main.getByText("Changed point.")).toBeAttached();
-  await expect(main.getByText("Changed line.")).toBeAttached();
-  await expect(visitor.locator('meta[name="description"]')).toHaveAttribute("content", "Changed description.");
-
-  for (const { label } of fields) await page.getByLabel(label, { exact: true }).fill("");
-  await save();
-  await expect(page.getByLabel("Line beside LeetCode", { exact: true })).toHaveValue("Every problem solved, and how hard it was.");
-  await visitor.reload();
-  await expect(main.getByText("Every problem solved, and how hard it was.")).toBeAttached();
-  await context.close();
-});
-
-test("the cards of the homepage are named in Admin, and an empty name follows the card's title", async ({ page, browser, isMobile }) => {
-  test.skip(isMobile, "phones have no dots");
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Homepage" }).click();
-  const save = async () => {
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-  };
-  await page.getByLabel("Second card", { exact: true }).fill("Our standard");
-  await page.getByLabel("Title of the page list", { exact: true }).fill("Look around");
-  await expect(page.getByLabel("Third card", { exact: true })).toHaveAttribute("placeholder", "Look around");
-  await save();
-
-  const context = await browser.newContext();
-  const visitor = await context.newPage();
-  const dots = visitor.getByRole("navigation", { name: "On this page" }).getByRole("link");
-  await visitor.goto("/");
-  await expect(dots).toHaveText(["Built to lead", "Our standard", "Look around"]);
-
-  await page.getByLabel("Second card", { exact: true }).fill("");
-  await page.getByLabel("Title of the page list", { exact: true }).fill("");
-  await save();
-  await visitor.reload();
-  await expect(dots).toHaveText(["Built to lead", "What Arkos is", "See for yourself"]);
+  await expect(headline).toHaveValue("Built to lead");
   await context.close();
 });
 
@@ -451,7 +416,7 @@ test("large photos get through, and ones over 10 MB are refused", async ({ page 
 test("two windows can't overwrite each other", async ({ page, context }) => {
   await openAdmin(page);
   const other = await context.newPage();
-  await other.goto("/admin");
+  await other.goto("/admin#resume");
   await other.getByLabel("What you do").fill("Changed in the other window");
   await saved(other);
   await page.getByLabel("What you do").fill("Changed here");

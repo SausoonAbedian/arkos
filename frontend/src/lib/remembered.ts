@@ -17,8 +17,10 @@ export async function getRemembered<T>(path: string, fallback: T): Promise<T> {
   try {
     const response = await fetch(backendUrl(`/api/${path}`), { signal: AbortSignal.timeout(3000) });
     if (response.ok) lastAnswers.set(path, await response.json());
+    else if (response.status === 404) lastAnswers.delete(path);
   } catch {
-    // While the site is being built there is no API yet. The fallback does fine.
+    // While the site is being built there is no API yet. The fallback does, but not for long.
+    cacheLife({ stale: 30, revalidate: 5, expire: 3600 });
   }
   return (lastAnswers.get(path) as T | undefined) ?? fallback;
 }

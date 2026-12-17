@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "LeetCode" };
 
 async function Latest() {
   const page = await getPublic<LeetCodePage>("leetcode");
-  return page ? <LeetCodeView page={page} /> : <BeingBuilt href="/leetcode" />;
+  return page ? <LeetCodeView page={page} /> : <BeingBuilt name="leetcode" />;
 }
 
 export default function Page() {

@@ -11,7 +11,7 @@ test("marks the page you are on", () => {
   path.current = "/resume";
   render(<SiteHeader />);
   expect(screen.getByRole("link", { name: "Resume" }).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link", { name: "About" }).getAttribute("aria-current")).toBeNull();
+  expect(screen.getByRole("link", { name: "Projects" }).getAttribute("aria-current")).toBeNull();
 });
 
 test("the phone menu opens, and closes with Escape", () => {

@@ -9,7 +9,7 @@
   --color-gold: #d4a24c;
   --color-amber: #ffc968;
   --color-hot: #ffefc8;
-  --font-sans: var(--font-geist), var(--font-armenian), system-ui, sans-serif;
+  --font-sans: var(--font-oxanium), var(--font-armenian), system-ui, sans-serif;
   --font-display: var(--font-tektur), var(--font-armenian), system-ui, sans-serif;
   --breakpoint-live: 64rem;
 }
@@ -17,6 +17,13 @@
 /* Windows with room to show each part of the homepage as one whole card. Narrow ones need more height. */
 @custom-variant cards {
   @media ((min-width: 64rem) and (min-height: 37rem)) or ((min-width: 48rem) and (min-height: 64rem)) {
+    @slot;
+  }
+}
+
+/* Whole cards on a laptop's low window, where the fullest ones need smaller steps. Comes after "cards", so it wins. */
+@custom-variant low {
+  @media (min-width: 64rem) and (min-height: 37rem) and (max-height: 52rem) {
     @slot;
   }
 }
@@ -29,7 +36,7 @@
   --beside-dots: max(2rem, 14rem - (100vw - 72rem) / 2);
 
   @media (min-height: 46rem) {
-    --footer: 7.5rem;
+    --footer: 5.625rem;
   }
 }
 

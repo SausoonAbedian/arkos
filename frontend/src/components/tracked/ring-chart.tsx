@@ -12,14 +12,14 @@ const LENGTH = 2 * Math.PI * RADIUS;
 const GAP = 3;
 
 /** How much of what was solved is easy, medium and hard. The table beside it says the same in numbers. */
-export function RingChart({ solved, available }: { solved: Counts; available: Counts }) {
+export function RingChart({ solved, available, compact = false }: { solved: Counts; available: Counts; compact?: boolean }) {
   const [active, setActive] = useState<Difficulty>();
   const total = DIFFICULTIES.reduce((sum, difficulty) => sum + solved[difficulty], 0);
   const parts = ringParts(solved).filter(({ share }) => share > 0);
   const percent = (difficulty: Difficulty) => (total === 0 ? 0 : Math.round((solved[difficulty] / total) * 100));
   return (
-    <div className="flex flex-wrap items-center gap-x-14 gap-y-8">
-      <svg viewBox="0 0 200 200" className="size-60 sm:size-72" role="img" aria-label={leetcode.chart(total, percent("easy"), percent("medium"), percent("hard"))}>
+    <div className={`flex flex-wrap items-center gap-y-8 ${compact ? "gap-x-9" : "gap-x-14"}`}>
+      <svg viewBox="0 0 200 200" className={compact ? "size-52 cards:size-[clamp(11rem,34svh,17rem)]" : "size-60 sm:size-72"} role="img" aria-label={leetcode.chart(total, percent("easy"), percent("medium"), percent("hard"))}>
         <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="rgb(242 237 228 / 0.08)" strokeWidth="18" />
         {parts.map(({ difficulty, start, share }) => (
           <circle

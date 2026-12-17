@@ -39,7 +39,7 @@ export async function adminFetch<T = void>(path: string, options?: Options): Pro
 export async function showChanges(): Promise<string> {
   const response = await fetch("/admin/refresh", { method: "POST", headers: { "X-Arkos-Admin": "1" } }).catch(() => undefined);
   // Pages check for changes by themselves too, only less often.
-  return response?.ok ? "Saved. Visitors see it now." : "Saved. Visitors see it within a minute.";
+  return response?.ok ? "Visitors see it now." : "Visitors see it within a minute.";
 }
 
 /** Saves a file from the admin API, under the name the API gives it. */

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Resume" };
 
 async function Published() {
   const page = await getPublic<PublicPage>("content/resume");
-  return page ? <ResumeView page={page} /> : <BeingBuilt href="/resume" />;
+  return page ? <ResumeView page={page} /> : <BeingBuilt name="resume" />;
 }
 
 export default function ResumePage() {

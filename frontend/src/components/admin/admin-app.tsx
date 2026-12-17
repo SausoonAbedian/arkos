@@ -16,9 +16,9 @@ import { VisitsPanel } from "./visits-panel";
 type Session = { email: string };
 
 const AREAS = [
+  { id: "home", label: "Homepage", view: <HomeForm /> },
   { id: "resume", label: "Resume", view: <PageEditor key="resume" page="resume" /> },
   { id: "about", label: "About", view: <PageEditor key="about" page="about" /> },
-  { id: "home", label: "Homepage", view: <HomeForm /> },
   { id: "projects", label: "Projects", view: <ProjectsPicker /> },
   { id: "trackers", label: "Trackers", view: <TrackersPanel /> },
   { id: "visits", label: "Visits", view: <VisitsPanel /> },

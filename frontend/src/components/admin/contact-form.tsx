@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { adminFetch, AdminError } from "@/lib/admin-api";
+import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import type { Contact } from "@/lib/content";
 import { Field, PrimaryButton } from "./ui";
 import type { Problem } from "./use-draft";
@@ -27,7 +27,7 @@ export function ContactForm() {
     setProblems([]);
     try {
       await adminFetch("/contact", { method: "PUT", json: contact });
-      setNotice({ text: "Saved. Visitors see it now." });
+      setNotice({ text: `Saved. ${await showChanges()}` });
     } catch (error) {
       if (error instanceof AdminError && error.status === 422) setProblems(error.problems);
       else setNotice({ text: error instanceof AdminError && error.status === 401 ? "Not saved: you've been signed out." : "Not saved. Try again in a moment.", bad: true });

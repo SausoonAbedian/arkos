@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
-import { adminFetch, AdminError } from "@/lib/admin-api";
+import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import { QuietButton } from "./ui";
 import { useTrackers } from "./use-trackers";
 
@@ -41,7 +41,7 @@ export function ProjectsPicker() {
     setRepositories([...next.map((repository, position) => ({ ...repository, position })), ...before!.filter(({ id }) => !ids.includes(id)).map((repository) => ({ ...repository, position: null }))]);
     try {
       await adminFetch("/projects", { method: "PUT", json: { ids } });
-      setNotice({ text: "Saved. Visitors see it now." });
+      setNotice({ text: `Saved. ${await showChanges()}` });
     } catch (error) {
       setRepositories(before);
       const text = error instanceof AdminError && error.status === 422 ? error.problems[0].message : "Not saved. Try again in a moment.";

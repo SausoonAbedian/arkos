@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
-import { adminFetch, AdminError } from "@/lib/admin-api";
+import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import { everyWhile } from "@/lib/tracked";
 import { Field, fieldStyle, PrimaryButton, QuietButton } from "./ui";
 import type { Problem } from "./use-draft";
@@ -60,6 +60,8 @@ function SettingsForm({ trackers, onSaved }: { trackers: Trackers; onSaved: () =
     try {
       await adminFetch("/trackers", { method: "PUT", json: form });
       setProblems([]);
+      // Another username empties a card on the homepage.
+      await showChanges();
       setNotice("Saved.");
       await onSaved();
     } catch (reason) {
