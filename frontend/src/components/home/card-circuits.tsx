@@ -6,6 +6,9 @@ import { growCircuits, type Box, type CircuitName, type Circuits } from "./circu
 /** How long the circuits take to appear on the whole card, and to fade away again, in seconds. */
 const ENTER = 3.5;
 const LEAVE = 0.45;
+/** Left empty at the top and the bottom. Where a card starts between two rows of the screen's pixels, browsers don't fade
+ *  its first row, which would show as a thin line. */
+const EDGE = 2;
 /** Once they are there only a few pulses move, so fewer frames do. */
 const CALM_MS = 30;
 
@@ -47,6 +50,7 @@ export function CardCircuits({ name }: { name: CircuitName }) {
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
       circuits?.draw(ctx, shown * circuits.length, time);
+      for (const top of [0, canvas.clientHeight - EDGE]) ctx.clearRect(0, top, canvas.clientWidth, EDGE);
     };
 
     const step = (now: number) => {
