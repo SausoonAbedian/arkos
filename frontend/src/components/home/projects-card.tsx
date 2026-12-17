@@ -16,7 +16,7 @@ export function ProjectsCard({ page }: { page: ProjectsPage }) {
         {projects.map((project) => (
           <li key={project.id} className="rise-on-scroll min-w-0">
             <Link href={`/projects#${project.name}`} className="group block">
-              <div className="cut-corners h-44 bg-board cards:h-[clamp(8rem,100svh-33rem,19rem)]">
+              <div data-circuits-start className="cut-corners h-44 bg-board cards:h-[clamp(8rem,100svh-33rem,19rem)]">
                 <ProjectCircuit name={project.name} fill />
               </div>
               <h3 className="mt-4 text-2xl font-medium break-words transition-colors group-hover:text-amber">{project.name}</h3>

@@ -41,3 +41,17 @@ test("the still artwork was rebuilt after the last change to the circuits", () =
   expect(svg).toContain(path);
   expect(svg.match(/<(circle|rect) /g)).toHaveLength(traces.length);
 });
+
+test("circuits can start from given places, and stay out of what is blocked", () => {
+  const board = { left: 0, right: 600, top: 0, bottom: 400 };
+  const isBlocked = (x: number, y: number) => x > 240 && x < 360 && y > 120 && y < 240;
+  const grown = growTraces(3, { board, roots: [{ at: [240, 180], heading: 4 }, { at: [360, 180], heading: 0 }], maxTraces: 200, isBlocked });
+  const starts = grown.filter(({ start }) => start === 0).map(({ points }) => points[0]);
+  expect(starts).toContainEqual([240, 180]);
+  expect(starts).toContainEqual([360, 180]);
+  for (const { points } of grown) for (const [x, y] of points) expect(isBlocked(x, y)).toBe(false);
+  // They reach both ends.
+  const across = grown.flatMap(({ points }) => points.map(([x]) => x));
+  expect(Math.min(...across)).toBeLessThan(60);
+  expect(Math.max(...across)).toBeGreaterThan(540);
+});

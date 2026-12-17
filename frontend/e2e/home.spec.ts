@@ -76,6 +76,17 @@ test("the header and the footer stay in view while scrolling", async ({ page }) 
   await expect.poll(room).toBeGreaterThanOrEqual(10);
 });
 
+/** How much of each card's circuits is drawn: 0 when they are out. */
+const drawnCircuits = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLCanvasElement>("canvas.card-circuits")].map((canvas) => {
+      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      let drawn = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) drawn++;
+      return drawn;
+    }),
+  );
+
 test.describe("the homepage card by card", () => {
   const scrolled = (page: Page) => page.evaluate(() => Math.round(scrollY));
 
@@ -113,7 +124,9 @@ test.describe("the homepage card by card", () => {
         const section = page.locator("main > section").nth(card);
         await expect(section).toHaveCSS("opacity", "1");
         for (const part of await section.locator(".rise-on-scroll").all()) await expect(part).toHaveCSS("opacity", "1");
-        for (const wire of await section.locator(".draw-on-scroll path").all()) await expect(wire).toHaveCSS("stroke-dashoffset", "0px");
+        for (const ring of await section.locator(".build-ring").all()) await expect(ring).toHaveCSS("stroke-dashoffset", "0px");
+        // Only the card in view has its circuits charged. The first one has the crest's.
+        await expect.poll(async () => (await drawnCircuits(page)).map((drawn) => drawn > 0)).toEqual([1, 2, 3].map((other) => other === card));
       }
     });
   }
@@ -233,6 +246,11 @@ test.describe("the homepage card by card", () => {
     expect(await snaps()).toBe("none");
     await page.mouse.wheel(0, 100);
     await expect.poll(() => scrolled(page)).toBe(100);
+    // Their circuits are simply there, and nothing runs through them.
+    const before = await drawnCircuits(page);
+    expect(Math.min(...before)).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(await drawnCircuits(page)).toEqual(before);
   });
 
   test("phones scroll normally", async ({ page, isMobile }) => {
@@ -241,6 +259,10 @@ test.describe("the homepage card by card", () => {
     await page.evaluate(() => scrollTo({ top: 300, behavior: "instant" }));
     await page.waitForTimeout(500);
     expect(await scrolled(page)).toBe(300);
+    for (const [i, id] of ["about", "projects", "leetcode"].entries()) {
+      await page.locator(`#${id}`).evaluate((card) => card.scrollIntoView({ behavior: "instant" }));
+      await expect.poll(async () => (await drawnCircuits(page))[i]).toBeGreaterThan(0);
+    }
   });
 });
 

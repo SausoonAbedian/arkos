@@ -32,10 +32,20 @@ export function randomFrom(seed: number): () => number {
   };
 }
 
-type Options = { board: typeof BOARD; roots: number; rootRadius: number; maxTraces: number };
+/** Where a trace starts, and which of the eight directions it keeps heading back to: 0 is right, 2 down, 4 left, 6 up. */
+export type Root = { at: Point; heading: number };
+type Options = {
+  board: typeof BOARD;
+  /** This many around the middle, or exactly these. */
+  roots: number | Root[];
+  rootRadius?: number;
+  maxTraces: number;
+  /** Where no trace may go. */
+  isBlocked?: (x: number, y: number) => boolean;
+};
 const AROUND_CREST: Options = { board: BOARD, roots: 52, rootRadius: 92, maxTraces: 1300 };
 
-export function growTraces(seed = SEED, { board, roots, rootRadius, maxTraces } = AROUND_CREST): Trace[] {
+export function growTraces(seed = SEED, { board, roots, rootRadius = 0, maxTraces, isBlocked } = AROUND_CREST): Trace[] {
   const random = randomFrom(seed);
   const taken = new Set<string>();
   const diagonals = new Set<string>();
@@ -47,20 +57,22 @@ export function growTraces(seed = SEED, { board, roots, rootRadius, maxTraces } 
     const [dx, dy] = DIRECTIONS[direction];
     const [nx, ny] = [x + dx, y + dy];
     if (nx * CELL < board.left || nx * CELL > board.right || ny * CELL < board.top || ny * CELL > board.bottom) return false;
-    if (taken.has(key(nx, ny))) return false;
+    if (taken.has(key(nx, ny)) || isBlocked?.(nx * CELL, ny * CELL)) return false;
     // Two diagonals can cross between grid points without sharing one.
     return dx === 0 || dy === 0 || !diagonals.has(key(x + nx, y + ny));
   };
 
   type Walker = { x: number; y: number; direction: number; heading: number; start: number };
   const walkers: Walker[] = [];
-  for (let i = 0; i < roots; i++) {
-    const angle = ((i + random() * 0.6) / roots) * Math.PI * 2;
-    const x = Math.round((Math.cos(angle) * rootRadius) / CELL);
-    const y = Math.round((Math.sin(angle) * rootRadius) / CELL);
+  const around = (count: number) =>
+    Array.from({ length: count }, (_, i): Root => {
+      const angle = ((i + random() * 0.6) / count) * Math.PI * 2;
+      return { at: [Math.cos(angle) * rootRadius, Math.sin(angle) * rootRadius], heading: wrap(Math.round((angle / (Math.PI * 2)) * 8)) };
+    });
+  for (const { at, heading } of typeof roots === "number" ? around(roots) : roots) {
+    const [x, y] = [Math.round(at[0] / CELL), Math.round(at[1] / CELL)];
     if (taken.has(key(x, y))) continue;
     taken.add(key(x, y));
-    const heading = wrap(Math.round((angle / (Math.PI * 2)) * 8));
     walkers.push({ x, y, direction: heading, heading, start: 0 });
   }
 

@@ -24,7 +24,7 @@ export function AboutView({ page }: { page: PublicPage }) {
           {header.subtitle && <p className="mt-4 text-xl text-amber cards:text-lg cards:2xl:text-xl low:mt-3">{header.subtitle}</p>}
           <Prose text={header.summary} className={`mt-4 text-lg text-ivory/85 cards:text-base cards:2xl:text-lg low:mt-3 low:space-y-2 low:text-[0.9375rem] low:leading-normal ${JUSTIFIED}`} />
         </header>
-        <div className="rise-on-scroll cut-corners bg-gold/35 p-px [--cut:22px]">
+        <div data-circuits-start className="rise-on-scroll cut-corners bg-gold/35 p-px [--cut:22px]">
           <div className="cut-corners bg-board p-6 sm:p-7 low:px-6 low:py-5 [--cut:22px]">
             {person && <Person block={person} photos={page.photos} />}
             <ContactLinks contact={page.contact} className="mt-4 low:mt-3" />
