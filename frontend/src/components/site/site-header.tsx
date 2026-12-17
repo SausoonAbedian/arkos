@@ -11,13 +11,19 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const { nav } = en;
 
+  const goHome = () => {
+    setOpen(false);
+    // Already there: the address doesn't change, so nothing else would bring the page back to the top.
+    if (pathname === "/") scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  };
+
   return (
     <header
       className="after-impact sticky top-0 z-20 border-b border-gold/15 bg-ink/80 backdrop-blur-md"
       onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <Link href="/" aria-label={nav.home} onClick={() => setOpen(false)} className="py-3">
+        <Link href="/" aria-label={nav.home} onClick={goHome} className="py-3">
           <Image src="/arkos-wordmark.svg" alt="" width={127} height={22} unoptimized priority />
         </Link>
 

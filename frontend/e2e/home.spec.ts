@@ -151,6 +151,30 @@ test.describe("the homepage card by card", () => {
     expect(new URL(page.url()).hash).toBe("");
   });
 
+  test("the logo leads back to the top, and links in the header and the footer don't move the page", async ({ page, isMobile }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.keyboard.press("Escape");
+    const logo = page.getByRole("link", { name: "Arkos, home" });
+    if (isMobile) {
+      await page.evaluate(() => scrollTo({ top: 900, behavior: "instant" }));
+      await logo.click();
+      return expect.poll(() => scrolled(page)).toBe(0);
+    }
+    for (const card of [2, 1]) {
+      await page.getByRole("navigation", { name: "On this page" }).getByRole("link").nth(card).click();
+      await expect.poll(() => cardInView(page)).toBe(card);
+      for (const bar of ["banner", "contentinfo"] as const) {
+        await page.getByRole(bar).getByRole("link", { name: "Projects" }).focus();
+        await page.waitForTimeout(600);
+        expect(await cardInView(page)).toBe(card);
+      }
+      await logo.click();
+      await expect.poll(() => cardInView(page)).toBe(0);
+      await page.waitForTimeout(600);
+      expect(await cardInView(page)).toBe(0);
+    }
+  });
+
   test("a card with a long text scrolls to its end before the next one comes", async ({ page, isMobile }) => {
     test.skip(isMobile, "phones scroll normally");
     await page.setViewportSize({ width: 1440, height: 780 });

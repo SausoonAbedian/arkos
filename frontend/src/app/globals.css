@@ -40,6 +40,15 @@ html {
   scroll-padding: 5rem 0 9rem;
 }
 
+/* They are always in view. Without this, a click or the Tab key on them would scroll the page, as if that room hid them. */
+body > header :is(a, button) {
+  scroll-margin: -5rem 0 5rem;
+}
+
+body > footer a {
+  scroll-margin: 9rem 0 -9rem;
+}
+
 body {
   overflow-x: clip;
 }
