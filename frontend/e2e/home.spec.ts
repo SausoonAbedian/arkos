@@ -33,6 +33,28 @@ test.describe("addresses that don't exist", () => {
   });
 });
 
+test("the header and the footer stay in view while scrolling", async ({ page }) => {
+  for (const path of ["/", "/projects"]) {
+    await page.goto(path);
+    await page.keyboard.press("Escape");
+    for (const top of [0, 500, 100_000]) {
+      await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
+      await expect(page.getByRole("banner")).toBeInViewport({ ratio: 0.95 });
+      await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.95 });
+    }
+    await expect(page.getByText("GeoLite Data created by MaxMind")).toBeInViewport({ ratio: 0.95 });
+  }
+  // It must not cover the last line under the crest.
+  await page.goto("/");
+  await page.keyboard.press("Escape");
+  const room = async () => {
+    const [line, footer] = [await page.locator("main section > .after-impact").last().boundingBox(), await page.getByRole("contentinfo").boundingBox()];
+    return footer!.y - (line!.y + line!.height);
+  };
+  // It slides into place when the opening ends.
+  await expect.poll(room).toBeGreaterThanOrEqual(10);
+});
+
 test("the page never scrolls sideways", async ({ page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

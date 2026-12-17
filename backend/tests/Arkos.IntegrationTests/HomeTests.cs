@@ -27,9 +27,9 @@ public sealed class HomeTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_homepage_shows_everything_until_it_is_changed()
+    public async Task The_homepage_has_no_buttons_until_it_is_changed()
     {
-        Assert.Equal(new HomeResponse(true, new(true, "projects"), new(true, "about")), await SeenAsync());
+        Assert.Equal(new HomeResponse(true, new(false, "projects"), new(false, "about")), await SeenAsync());
         // Saved twice: the first creates the settings and the second changes them.
         foreach (var wanted in new HomeResponse[] { new(false, new(true, "explore"), new(false, "resume")), new(true, new(false, "what"), new(true, "leetcode")) })
         {

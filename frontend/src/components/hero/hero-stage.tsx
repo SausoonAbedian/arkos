@@ -91,7 +91,8 @@ export function HeroStage({ children, skipLabel }: { children: ReactNode; skipLa
   return (
     <>
       <canvas ref={canvasRef} aria-hidden className="live-canvas pointer-events-none absolute inset-0 h-full w-full" />
-      <div ref={placeRef} className="relative size-[min(44svh,26rem)] max-w-full">
+      {/* On lower windows a little smaller, so what is under it stays above the footer. --buttons is the room they need, from hero.tsx. */}
+      <div ref={placeRef} className="relative size-[min(44svh,26rem)] max-w-full md:[@media(min-height:46rem)]:size-[min(44svh,26rem,100svh-26rem-var(--buttons))] md:[@media(34rem<=height<46rem)]:size-[min(44svh,100svh-22rem-var(--buttons))]">
         {children}
       </div>
       <button

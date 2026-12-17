@@ -28,8 +28,10 @@ const board = crest
   .replace(/<filter [\s\S]*?<\/filter>/g, "");
 writeFileSync(new URL("crest-board.svg", publicFolder), board);
 
-const width = BOARD.right - BOARD.left;
-const height = BOARD.bottom - BOARD.top;
+// The still version fades out sooner, and other pages use this picture too, so it doesn't show the whole board.
+const picture = { ...BOARD, top: -560, bottom: 1000 };
+const width = picture.right - picture.left;
+const height = picture.bottom - picture.top;
 const traces = growTraces();
 const lines = traces.map(({ points }) => `M${points.map(([x, y]) => `${x} ${y}`).join("L")}`).join("");
 const pads = traces
@@ -41,9 +43,9 @@ const pads = traces
   .join("");
 writeFileSync(
   new URL("traces.svg", publicFolder),
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${BOARD.left} ${BOARD.top} ${width} ${height}" width="${width}" height="${height}" fill="none" stroke="#C9943F" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"><path d="${lines}"/>${pads}</svg>\n`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${picture.left} ${picture.top} ${width} ${height}" width="${width}" height="${height}" fill="none" stroke="#C9943F" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"><path d="${lines}"/>${pads}</svg>\n`,
 );
 
 copyFileSync(new URL("arkos-crest-1024.png", brand), new URL("../src/components/hero/crest.png", import.meta.url));
-for (const file of ["arkos-logo.svg", "arkos-mark.svg"]) copyFileSync(new URL(file, brand), new URL(file, publicFolder));
+for (const file of ["arkos-wordmark.svg", "arkos-mark.svg"]) copyFileSync(new URL(file, brand), new URL(file, publicFolder));
 console.log(`${traces.length} traces, ${plates.length} crest plates`);

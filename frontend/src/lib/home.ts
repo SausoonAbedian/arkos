@@ -4,10 +4,11 @@ import { en } from "@/content/en";
 export type HomeButton = { show: boolean; target: string };
 export type HomeSettings = { showText: boolean; primary: HomeButton; secondary: HomeButton };
 
+/** The same as HomeSettings.cs in the backend. The menu and the list further down already lead to every page. */
 export const DEFAULT_HOME: HomeSettings = {
   showText: true,
-  primary: { show: true, target: "projects" },
-  secondary: { show: true, target: "about" },
+  primary: { show: false, target: "projects" },
+  secondary: { show: false, target: "about" },
 };
 
 /** The homepage's sections that a button can lead to. Each one has its name as its id. */

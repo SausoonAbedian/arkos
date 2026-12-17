@@ -2,10 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { en } from "@/content/en";
 
+/** Stays at the bottom of the window, like the header at the top. Slimmer on low windows, and only a phone on its side has no room for it. */
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-gold/15">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 text-sm text-ash sm:px-8 md:flex-row md:items-center md:justify-between">
+    <footer className="after-impact mt-auto border-t border-gold/15 bottom-0 z-10 bg-ink/80 backdrop-blur-md [@media(min-height:40rem)]:sticky md:[@media(min-height:34rem)]:sticky">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-3 text-sm text-ash sm:px-8 md:[@media(min-height:46rem)]:py-10 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-4">
           <Image src="/arkos-mark.svg" alt="" width={28} height={28} unoptimized />
           <div className="space-y-1">
@@ -19,7 +20,8 @@ export function SiteFooter() {
             </p>
           </div>
         </div>
-        <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        {/* On phones the menu at the top has them, and the page needs the room. */}
+        <ul className="hidden flex-wrap gap-x-6 gap-y-2 md:flex">
           {en.nav.pages.map(({ href, label }) => (
             <li key={href}>
               <Link href={href} className="transition-colors hover:text-amber">{label}</Link>

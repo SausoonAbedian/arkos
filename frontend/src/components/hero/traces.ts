@@ -13,8 +13,8 @@ export type Trace = {
   seed: number;
 };
 
-/** The board, in CSS pixels, centred on the crest. */
-export const BOARD = { left: -1440, right: 1440, top: -560, bottom: 1000 };
+/** The board, in CSS pixels, centred on the crest. Deep enough that the circuits have faded before it ends, also in tall windows. They fade around a point below the crest. */
+export const BOARD = { left: -1440, right: 1440, top: -900, bottom: 1100 };
 
 const SEED = 7;
 const CELL = 12;
@@ -33,7 +33,7 @@ export function randomFrom(seed: number): () => number {
 }
 
 type Options = { board: typeof BOARD; roots: number; rootRadius: number; maxTraces: number };
-const AROUND_CREST: Options = { board: BOARD, roots: 52, rootRadius: 92, maxTraces: 1100 };
+const AROUND_CREST: Options = { board: BOARD, roots: 52, rootRadius: 92, maxTraces: 1300 };
 
 export function growTraces(seed = SEED, { board, roots, rootRadius, maxTraces } = AROUND_CREST): Trace[] {
   const random = randomFrom(seed);

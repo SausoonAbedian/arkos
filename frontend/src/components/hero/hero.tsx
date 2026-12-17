@@ -12,8 +12,12 @@ import { introScript } from "./intro";
 export async function Hero() {
   const texts = await getHomeTexts();
   const { showText, primary, secondary } = await getRemembered("home", DEFAULT_HOME);
+  const hasButtons = primary.show || secondary.show;
   return (
-    <section className="relative -mt-16 flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-16 text-center">
+    <section
+      className="relative -mt-16 flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-24 text-center md:pb-32"
+      style={{ "--buttons": hasButtons ? "5rem" : "0rem" }}
+    >
       {/* Fixed code from intro.ts, with nothing from outside in it. */}
       {/* nosemgrep: scripts.raw-html */}
       <script dangerouslySetInnerHTML={{ __html: introScript }} />
@@ -41,7 +45,7 @@ export async function Hero() {
           {texts["hero.text"]}
         </p>
       )}
-      {(primary.show || secondary.show) && (
+      {hasButtons && (
         <div className="after-impact relative mt-9 flex flex-wrap justify-center gap-4" style={{ "--delay": "0.24s" }}>
           {primary.show && (
             <ButtonLink

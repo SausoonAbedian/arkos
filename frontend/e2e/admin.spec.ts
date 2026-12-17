@@ -332,9 +332,9 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await page.getByLabel("Headline", { exact: true }).fill("Test headline");
   await expect(page.getByText("show “Arkos: Test headline”")).toBeVisible();
   await page.getByRole("checkbox", { name: "Show the subheadline" }).uncheck();
-  await page.getByLabel("Words on the button").first().fill("Further down");
-  await page.getByLabel("Leads to").first().selectOption({ label: "See for yourself" });
-  await page.getByRole("checkbox", { name: "Show the second button" }).uncheck();
+  await page.getByRole("checkbox", { name: "Show the main button" }).check();
+  await page.getByLabel("Words on the button").fill("Further down");
+  await page.getByLabel("Leads to").selectOption({ label: "See for yourself" });
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
@@ -348,6 +348,12 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await expect(main.getByText("Arkos is where Sausoon Abedian")).toHaveCount(0);
   await expect(main.getByRole("link", { name: "About Arkos" })).toHaveCount(0);
   await visitor.keyboard.press("Escape");
+  // Clear of the footer, which stays in view.
+  const room = async () => {
+    const [button, footer] = [await main.getByRole("link", { name: "Further down" }).boundingBox(), await visitor.getByRole("contentinfo").boundingBox()];
+    return footer!.y - (button!.y + button!.height);
+  };
+  await expect.poll(room).toBeGreaterThanOrEqual(10);
   await main.getByRole("link", { name: "Further down" }).click();
   await expect(visitor).toHaveURL(/\/#explore$/);
   await expect(main.getByRole("heading", { name: "See for yourself" })).toBeInViewport();
@@ -360,7 +366,7 @@ test("the top of the homepage is changed in Admin", async ({ page, browser }) =>
   await page.getByLabel("Words on the button").fill("");
   await page.getByLabel("Leads to").selectOption({ label: "Projects" });
   await page.getByRole("checkbox", { name: "Show the subheadline" }).check();
-  await page.getByRole("checkbox", { name: "Show the second button" }).check();
+  await page.getByRole("checkbox", { name: "Show the main button" }).uncheck();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
   await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Built to lead");

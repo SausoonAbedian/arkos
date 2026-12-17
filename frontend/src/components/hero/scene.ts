@@ -110,6 +110,9 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
     );
     middle.set(-stage.position.x, (frame.height - windowHeight) / 2 - stage.position.y);
     circuits.uniforms.uTextTop.value = -spot.height * 0.46;
+    // The header and the footer cover the ends of the window.
+    const [header, footer] = ["header", "footer"].map((bar) => document.querySelector<HTMLElement>(bar)?.offsetHeight ?? 0);
+    circuits.uniforms.uMiddle.value = middle.y + (footer - header) / 2;
     impact.uniforms.uAspect.value = camera.aspect;
     impact.uniforms.uCentre.value.set(0.5, 1 - windowHeight / 2 / frame.height);
     sparks.lines.position.set(middle.x, middle.y, 0);

@@ -17,7 +17,8 @@
 html {
   background: var(--color-ink);
   color: var(--color-ivory);
-  scroll-padding-top: 5rem;
+  /* Room for the header and the footer, which stay in view. */
+  scroll-padding: 5rem 0 9rem;
 }
 
 body {
@@ -126,19 +127,19 @@ p {
   opacity: 0;
 }
 
-/* Strongest around the crest, gone before the hero ends, and quiet behind the text. */
+/* Strongest around the middle of the screen, a little below the crest, and quiet behind the text. */
 .traces-around-crest {
   background: url(/traces.svg);
   opacity: 0.5;
   mask-image:
-    radial-gradient(1150px 520px at 50% 35.9%, black 20%, transparent),
+    radial-gradient(1150px 520px at 50% 42%, black 20%, transparent),
     radial-gradient(420px 260px at 50% 53%, rgb(0 0 0 / 0.25) 60%, black);
   mask-composite: intersect;
 }
 
 .live-canvas {
   opacity: 0;
-  mask-image: linear-gradient(black 78%, transparent);
+  mask-image: linear-gradient(black 88%, transparent);
 }
 
 [data-live] .live-canvas {

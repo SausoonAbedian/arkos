@@ -89,12 +89,14 @@ export function buildCircuits() {
       uEnergy: { value: 0 },
       /** Where the hero's text starts, so the circuits can stay quiet behind it. */
       uTextTop: { value: -200 },
+      /** Where the middle of what visitors see is, from the crest. Negative: it is lower, because the text is under the crest. */
+      uMiddle: { value: -100 },
       uGold: { value: new Color("#C9943F") },
       uHot: { value: new Color("#FFE9B8") },
     },
     vertexShader,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uFront, uEnergy, uTextTop;
+      uniform float uTime, uFront, uEnergy, uTextTop, uMiddle;
       uniform vec3 uGold, uHot;
       varying vec3 vLocal, vTravel;
       varying vec2 vPlace;
@@ -114,7 +116,8 @@ export function buildCircuits() {
         float away = toPiece();
         float core = 1.0 - smoothstep(0.15, 1.05, away);
         float halo = exp(-max(away, 0.0) * 0.62) * min(bright, 1.6) * 0.34;
-        float edge = 1.0 - smoothstep(520.0, 1350.0, length(vPlace * vec2(0.92, 1.35)));
+        // The circuits start at the crest, but they fade around the middle of the screen: as far up as down.
+        float edge = 1.0 - smoothstep(520.0, 1350.0, length((vPlace - vec2(0.0, uMiddle)) * vec2(0.92, 1.45)));
         float quiet = 1.0 - 0.75 * exp(-pow(abs(vPlace.x) / 330.0, 4.0)) * smoothstep(uTextTop + 30.0, uTextTop - 30.0, vPlace.y);
         vec3 color = mix(uGold, uHot, clamp(bright, 0.0, 1.0)) * (core * (0.15 + bright) + halo);
         gl_FragColor = vec4(color * edge * mix(quiet, 1.0, clamp(heat, 0.0, 1.0)), 1.0);
