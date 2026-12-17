@@ -7,11 +7,13 @@ import type { HeroScene } from "./scene";
 /**
  * Without a working graphics card the browser would draw the scene with the processor, and freeze the page for
  * many seconds. Asking for a context that refuses to do that tells the two apart, before any 3D code is downloaded.
+ * Some old phones have one that can't draw the scene's light, and would show nothing.
  */
 function hasGraphicsCard(): boolean {
   const context = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  const drawsLight = context?.getExtension("EXT_color_buffer_float") ?? context?.getExtension("EXT_color_buffer_half_float");
   context?.getExtension("WEBGL_lose_context")?.loseContext();
-  return context !== null;
+  return !!drawsLight;
 }
 
 /**
@@ -42,7 +44,8 @@ export function HeroStage({ children, skipLabel }: { children: ReactNode; skipLa
     };
 
     const start = async () => {
-      if (!hasGraphicsCard()) return stop();
+      // "still" is set before the first paint, on phones that are saving data: intro.ts
+      if ("still" in root.dataset || !hasGraphicsCard()) return stop();
       const own = ++attempt;
       try {
         const { createHeroScene } = await import("./scene");
@@ -53,7 +56,7 @@ export function HeroStage({ children, skipLabel }: { children: ReactNode; skipLa
           playIntro: introIsPlaying(),
           onFirstFrame: () => (root.dataset.live = ""),
           onText: endIntro,
-          onTooSlow: stop,
+          onFail: stop,
         });
         if (own !== attempt) return created.dispose();
         scene = created;
@@ -76,12 +79,14 @@ export function HeroStage({ children, skipLabel }: { children: ReactNode; skipLa
     const onKey = (event: KeyboardEvent) => skipsIntro(event) && skip();
     addEventListener("keydown", onKey);
     addEventListener("wheel", skip, { passive: true });
+    addEventListener("touchmove", skip, { passive: true });
     if (query.matches) void start();
 
     return () => {
       query.removeEventListener("change", onChange);
       removeEventListener("keydown", onKey);
       removeEventListener("wheel", skip);
+      removeEventListener("touchmove", skip);
       release();
       // Leaving the page ends the intro. In development React also unmounts once and comes straight back.
       setTimeout(() => place?.isConnected || endIntro());

@@ -259,6 +259,8 @@ test.describe("the homepage card by card", () => {
   test("phones scroll normally", async ({ page, isMobile }) => {
     test.skip(!isMobile, "for phones");
     await page.goto("/");
+    // The opening keeps the page at the top while it loads, until a finger touches it.
+    await page.touchscreen.tap(200, 300);
     await page.evaluate(() => scrollTo({ top: 300, behavior: "instant" }));
     await page.waitForTimeout(500);
     expect(await scrolled(page)).toBe(300);
@@ -298,8 +300,7 @@ async function pretendGraphicsCard(page: Page, { hold }: { hold: boolean }) {
 }
 
 test.describe("opening animation", () => {
-  test("can be skipped, which shows the page at once", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
+  test("can be skipped, which shows the page at once", async ({ page }) => {
     await pretendGraphicsCard(page, { hold: true });
     await page.goto("/", { waitUntil: "commit" });
     await expect.poll(() => intro(page)).toBe("play");
@@ -311,7 +312,7 @@ test.describe("opening animation", () => {
   });
 
   test("ends at the first turn of the wheel, without leaving the crest", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
+    test.skip(isMobile, "phones have no wheel");
     await pretendGraphicsCard(page, { hold: true });
     await page.goto("/");
     expect(await intro(page)).toBe("play");
@@ -321,8 +322,7 @@ test.describe("opening animation", () => {
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
-  test("never hides the page for long, even if it can't load", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
+  test("never hides the page for long, even if it can't load", async ({ page }) => {
     await pretendGraphicsCard(page, { hold: true });
     await page.goto("/", { waitUntil: "commit" });
     await expect.poll(() => intro(page)).toBe("play");
@@ -330,8 +330,7 @@ test.describe("opening animation", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
   });
 
-  test("the 3D scene loads and draws, or gives way on a slow machine, without errors", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
+  test("the 3D scene loads and draws, or gives way on a slow machine, without errors", async ({ page }) => {
     // Drawing 3D without a graphics card takes a while to get going.
     test.setTimeout(120_000);
     await pretendGraphicsCard(page, { hold: false });
@@ -342,8 +341,7 @@ test.describe("opening animation", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1", { timeout: 20_000 });
   });
 
-  test("a computer without a graphics card gets the still crest at once", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version anyway");
+  test("a device without a graphics card gets the still crest at once", async ({ page }) => {
     const requests: string[] = [];
     page.on("request", (request) => requests.push(request.url()));
     await page.goto("/");
@@ -353,8 +351,7 @@ test.describe("opening animation", () => {
     expect(requests.some((url) => url.includes("crest-board"))).toBe(false);
   });
 
-  test("plays again on every refresh, from the top of the page", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
+  test("plays again on every refresh, from the top of the page", async ({ page }) => {
     await pretendGraphicsCard(page, { hold: true });
     await page.goto("/", { waitUntil: "commit" });
     await page.waitForLoadState("domcontentloaded");
@@ -376,8 +373,7 @@ test.describe("opening animation", () => {
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
-  test("plays on a refresh after arriving at a card", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
+  test("plays on a refresh after arriving at a card", async ({ page }) => {
     await pretendGraphicsCard(page, { hold: true });
     await page.goto("/about");
     await expect(page.locator("#about").getByRole("heading", { level: 2 })).toBeInViewport();
@@ -386,8 +382,7 @@ test.describe("opening animation", () => {
     expect(await intro(page)).toBe("play");
   });
 
-  test("doesn't play when moving between pages, or on back and forward", async ({ page, isMobile }) => {
-    test.skip(isMobile, "phones get the still version");
+  test("doesn't play when moving between pages, or on back and forward", async ({ page }) => {
     await page.goto("/projects");
     await page.getByRole("link", { name: "Arkos, home" }).click();
     const title = page.getByRole("heading", { level: 1 }).and(page.locator("h1.after-impact"));
@@ -400,10 +395,28 @@ test.describe("opening animation", () => {
     expect(await intro(page)).toBeUndefined();
   });
 
-  test("phones get the still crest and never download the 3D code", async ({ page, isMobile }) => {
+  test("ends at the first swipe, which also scrolls", async ({ page, isMobile }) => {
     test.skip(!isMobile, "for phones");
-    await expectStill(page);
+    await pretendGraphicsCard(page, { hold: true });
+    await page.goto("/");
+    expect(await intro(page)).toBe("play");
+    const finger = await page.context().newCDPSession(page);
+    const touch = (type: string, y?: number) => finger.send("Input.dispatchTouchEvent", { type: type as "touchMove", touchPoints: y === undefined ? [] : [{ x: 200, y }] });
+    await touch("touchStart", 600);
+    for (let y = 580; y >= 300; y -= 20) await touch("touchMove", y);
+    await touch("touchEnd");
+    await expect.poll(() => intro(page)).toBe("done");
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
   });
+
+  for (const connection of [{ saveData: true, effectiveType: "4g" }, { saveData: false, effectiveType: "3g" }]) {
+    test(`phones on ${connection.saveData ? "data saver" : "a slow connection"} get the still crest and never download the 3D code`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, "for phones");
+      await page.addInitScript((value) => Object.defineProperty(navigator, "connection", { value }), connection);
+      await pretendGraphicsCard(page, { hold: false });
+      await expectStill(page);
+    });
+  }
 
   test("visitors who turn animations off get the still crest", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

@@ -18,7 +18,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { buildCrest, CREST_UNITS } from "./crest-model";
 import { buildReflections, buildSparks, disposeTree, impactShader } from "./effects";
 import { buildCircuits, buildLightning } from "./electricity";
-import { INTRO } from "./intro";
+import { INTRO, TOUCH_QUERY } from "./intro";
 
 const INK = "#0b0b0d";
 const FIELD_OF_VIEW = 34;
@@ -34,6 +34,9 @@ const SLOW_FRAME = 1 / 18;
 const SLOW_SECONDS = 0.7;
 /** One long pause, such as another program starting, counts for no more than this. */
 const LONGEST_FRAME = 0.25;
+/** On phones and tablets, from this many seconds after the impact, half as many frames spare the battery. */
+const CALM_AFTER = 4;
+const CALM_MS = 30;
 
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
@@ -48,7 +51,8 @@ type Options = {
   onFirstFrame: () => void;
   /** The impact is over enough for the text to appear. */
   onText: () => void;
-  onTooSlow: () => void;
+  /** Too slow, or the device took the graphics card away. */
+  onFail: () => void;
 };
 
 export async function createHeroScene(options: Options): Promise<HeroScene> {
@@ -121,6 +125,8 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
   const pointer = new Vector2();
   const tilt = new Vector2();
   const onPointer = (event: PointerEvent) => {
+    // A finger is scrolling, and would leave the crest tilted.
+    if (event.pointerType === "touch") return;
     const spot = place.getBoundingClientRect();
     pointer.set(
       clamp((event.clientX - spot.left - spot.width / 2) / (innerWidth / 2), -1, 1),
@@ -211,12 +217,14 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
   let slow = 0;
   let onScreen = true;
   let disposed = false;
+  const onTouch = matchMedia(TOUCH_QUERY).matches;
   function loop(now: number) {
     request = requestAnimationFrame(loop);
+    if (onTouch && since > CALM_AFTER && now - last < CALM_MS) return;
     const delta = (now - last) / 1000;
     last = now;
     slow = delta > SLOW_FRAME ? slow + Math.min(delta, LONGEST_FRAME) : 0;
-    if (slow >= SLOW_SECONDS) return options.onTooSlow();
+    if (slow >= SLOW_SECONDS) return options.onFail();
     draw(clamp(delta, 0, 0.05));
   }
   function run() {
@@ -243,6 +251,7 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
     visibility.disconnect();
     document.removeEventListener("visibilitychange", run);
     removeEventListener("pointermove", onPointer);
+    canvas.removeEventListener("webglcontextlost", options.onFail);
     disposeTree(scene);
     boardTexture.dispose();
     reflections.dispose();
@@ -262,6 +271,7 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
   visibility.observe(canvas);
   document.addEventListener("visibilitychange", run);
   addEventListener("pointermove", onPointer, { passive: true });
+  canvas.addEventListener("webglcontextlost", options.onFail);
   run();
 
   return {
