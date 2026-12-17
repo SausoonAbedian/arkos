@@ -119,6 +119,180 @@ p {
   );
 }
 
+/* Letters lit like the plates of the A. */
+@utility metal-text {
+  background: linear-gradient(178deg, #fffdf6 8%, var(--color-hot) 45%, var(--color-amber) 78%, #d28a2a);
+  background-clip: text;
+  color: transparent;
+}
+
+/* --- About: the crest in the middle of four plates ---
+   --crest is the size of the crest's square picture. Its shield is 71% as wide and 88% as high. */
+.about-plates {
+  --crest: 15rem;
+  position: relative;
+  display: grid;
+  gap: 1rem;
+
+  @variant sm {
+    /* What the plates leave of a tablet's height. */
+    --crest: clamp(10rem, 100svh - 53rem, 24rem);
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @variant lg {
+    --crest: min(70svh, 34vw, 42rem);
+    /* The plates are nearly as high as the crest, even with short texts. */
+    grid-template-rows: auto 1fr;
+    min-height: calc(var(--crest) * 0.84);
+  }
+
+  @variant low {
+    --crest: min(52svh, 27vw);
+    gap: 0.625rem;
+  }
+}
+
+/* Its tip reaches into the plates below it. Between them, it stands in front of all four. */
+.about-crest {
+  position: relative;
+  z-index: 1;
+  width: var(--crest);
+  height: var(--crest);
+  margin: calc(var(--crest) * -0.06) auto calc(var(--crest) * -0.12);
+
+  @variant sm {
+    grid-column: 1 / -1;
+  }
+
+  @variant lg {
+    position: absolute;
+    top: calc(50% - var(--crest) / 2);
+    left: calc(50% - var(--crest) / 2);
+    margin: 0;
+  }
+}
+
+.about-crest-glow {
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(closest-side, rgb(255 201 104 / 0.34) 50%, rgb(255 201 104 / 0.14) 68%, rgb(255 201 104 / 0.04) 84%, transparent);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: breathe 7s ease-in-out infinite alternate;
+  }
+}
+
+.about-plate {
+  --edge: rgb(212 162 76 / 0.55);
+  --width: 1px;
+  --warm: #2a1d0b;
+  display: flex;
+
+  &[data-main] {
+    --edge: linear-gradient(100deg, #6b4a1a, #e8c27a 25%, #8c6a2f 50%, #f5d896 74%, #7a5520);
+    --width: 2px;
+    --warm: #3d2a0e;
+    filter: drop-shadow(0 0 9px rgb(255 201 104 / 0.3));
+  }
+
+  & > *,
+  & > * > * {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    /* Cut at 45° like the A's plates, at the corners away from the crest. */
+    clip-path: polygon(
+      var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)),
+      calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)
+    );
+    --tl: 20px;
+    --tr: 0px;
+    --br: 20px;
+    --bl: 0px;
+  }
+
+  & > .plate-edge {
+    padding: var(--width);
+    background: var(--edge);
+  }
+
+  & .plate-face {
+    padding: 1.5rem;
+    background: linear-gradient(to right, var(--color-board) 20%, var(--warm));
+  }
+
+  @variant sm {
+    &[data-side="left"] {
+      grid-column: 1;
+    }
+
+    &[data-side="right"] {
+      grid-column: 2;
+    }
+
+    &[data-side="right"] .plate-face {
+      background: linear-gradient(to left, var(--color-board) 20%, var(--warm));
+    }
+
+    & > *,
+    & > * > * {
+      --tl: 0px;
+      --br: 0px;
+    }
+
+    &[data-side="left"][data-main] :is(.plate-edge, .plate-face) {
+      --tl: 22px;
+    }
+
+    &[data-side="right"][data-main] :is(.plate-edge, .plate-face) {
+      --tr: 22px;
+    }
+
+    &[data-side="left"]:not([data-main]) :is(.plate-edge, .plate-face) {
+      --bl: 22px;
+    }
+
+    &[data-side="right"]:not([data-main]) :is(.plate-edge, .plate-face) {
+      --br: 22px;
+    }
+  }
+
+  /* The texts end before the crest. */
+  @variant lg {
+    --beside-crest: calc(var(--crest) * 0.4 + 1.25rem);
+
+    &[data-main] {
+      grid-row: 1;
+    }
+
+    &:not([data-main]) {
+      grid-row: 2;
+    }
+
+    & .plate-face {
+      padding: 1.75rem 2rem;
+    }
+
+    &[data-side="left"] .plate-face {
+      padding-right: var(--beside-crest);
+    }
+
+    &[data-side="right"] .plate-face {
+      padding-left: var(--beside-crest);
+    }
+  }
+
+  @variant low {
+    --beside-crest: calc(var(--crest) * 0.39 + 0.875rem);
+
+    & .plate-face {
+      padding: 0.75rem 1.5rem;
+    }
+  }
+}
+
 /* The resume's timeline: a wire with a pad at each stop, which lights up as it is read. */
 .circuit-rail::before,
 .circuit-rail::after {
@@ -296,6 +470,10 @@ p {
         transition-delay: var(--wait, 0s);
       }
 
+      /* First the crest, then the plates around it. */
+      & .about-plate { --wait: 0.2s; }
+      & .about-plate:not([data-main]) { --wait: 0.32s; }
+
       /* A list's parts follow each other. --first is when its first one starts. */
       & li.rise-on-scroll {
         --wait: calc(var(--first, 0.08s) + 0.09s * var(--nth, 0));
@@ -354,6 +532,11 @@ p {
 
 @keyframes show {
   from { opacity: 0; translate: -0.75rem 0; }
+}
+
+@keyframes breathe {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
 }
 
 @keyframes light-up {

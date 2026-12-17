@@ -41,7 +41,7 @@ function pinsAround(x: number, y: number, radius: number): Root[] {
 type Plan = { seed: number; roots: Root[]; isBlocked: (x: number, y: number) => boolean };
 
 const PLANS: Record<CircuitName, (boxes: Box[]) => Plan> = {
-  /** From the person's box. */
+  /** From the crest with its plates. */
   about: (boxes) => ({ seed: 19, roots: boxes.flatMap(pins), isBlocked: (x, y) => isInside(boxes, x, y) }),
   /** From the board in the middle to both sides. Where the boards are stacked, from all of them. */
   projects: (boxes) => {

@@ -195,7 +195,32 @@ test("a removed block can be brought back, and blocks can be dragged", async ({ 
   await saved(page);
 });
 
-test("About shows a photo and contact links, and says what to fix before publishing", async ({ page, browser }) => {
+test("a photo in the resume needs a description before visitors see it", async ({ page, browser }) => {
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Blocks" }).getByRole("button", { name: "Example Works" }).click();
+  const chooser = page.getByLabel("Add a photo");
+  await chooser.setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
+  await expect(page.getByText("That file can't be used.")).toBeVisible();
+  await chooser.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(await picture(page, 900, 600)) });
+  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+  await saved(page);
+
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Describe the photo, for people who can't see it.").first()).toBeVisible();
+  await page.getByLabel("What the photo shows").fill("A golden rectangle");
+  await saved(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/resume");
+  const photo = visitor.getByRole("main").getByRole("img", { name: "A golden rectangle" });
+  await photo.scrollIntoViewIfNeeded();
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await visitor.context().close();
+});
+
+test("About is a short form beside the card, which follows along and shows the contact links", async ({ page, browser }) => {
   test.setTimeout(60_000);
   await openAdmin(page, "contact");
   await page.getByLabel("Email address").fill("ani@example.test");
@@ -207,36 +232,29 @@ test("About shows a photo and contact links, and says what to fix before publish
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "About" }).click();
-  await page.getByLabel("Headline", { exact: true }).fill("Software that leads");
-  for (const title of ["Precision", "Speed"]) {
-    await page.getByRole("button", { name: "Add a section" }).click();
-    await page.getByLabel("Title").fill(title);
-    await page.getByLabel("Text", { exact: true }).fill("A few words about how the work is done.");
-  }
-  // The last section is the one beside the headline.
-  await page.getByRole("button", { name: "Add a section" }).click();
-  await page.getByLabel("Title").fill("Who is behind it");
-  const chooser = page.getByLabel("Add a photo");
-  await chooser.setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
-  await expect(page.getByText("That file can't be used.")).toBeVisible();
-  await chooser.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from(await picture(page, 900, 600)) });
-  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(page.getByText("Describe the photo, for people who can't see it.").first()).toBeVisible();
-  await page.getByLabel("What the photo shows").fill("A golden rectangle");
+  const part = (name: string) => page.getByRole("group", { name });
+  // What is suggested at first, and the names the card has around the crest.
+  await expect(part("Arkos box").getByLabel("Name")).toHaveValue("Arkos");
+  await part("Your box").getByLabel("Name").fill("Ani Petrosyan");
+  await part("Your box").getByLabel("Role").fill("Founder");
+  await part("Your box").getByLabel("Text").fill("Builds software that people rely on.");
+  // The card beside the form follows at once. Nothing in it can be clicked or read aloud.
+  await expect(page.locator("[inert] h2")).toHaveText(["Arkos", "Ani Petrosyan", "Quality", "Speed"]);
+  await expect(page.locator("[inert]").getByText("Builds software that people rely on.")).toBeVisible();
+  // A part without words isn't shown.
+  await part("Right section").getByLabel("Title").fill("");
+  await expect(page.locator("[inert] h2")).toHaveText(["Arkos", "Ani Petrosyan", "Quality"]);
   await saved(page);
+  await page.reload();
+  await expect(part("Your box").getByLabel("Role")).toHaveValue("Founder");
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/");
   const about = visitor.locator("#about");
-  await expect(about.getByRole("heading", { level: 2, name: "Software that leads" })).toBeAttached();
-  await expect(about.getByRole("heading", { level: 3 })).toHaveText(["Who is behind it", "Precision", "Speed"]);
-  const photo = about.getByRole("img", { name: "A golden rectangle" });
-  await photo.scrollIntoViewIfNeeded();
-  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(about.getByRole("heading", { level: 2 })).toHaveText(["Arkos", "Ani Petrosyan", "Quality"]);
+  await expect(about.getByText("Founder", { exact: true })).toBeAttached();
   const email = (address: string) => expect(about.getByRole("link", { name: address })).toHaveAttribute("href", `mailto:${address}`);
   await email("ani@example.test");
 

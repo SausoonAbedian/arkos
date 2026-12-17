@@ -55,11 +55,18 @@ public static partial class ContentRules
     }
 
     /// <summary>What must also hold before visitors see it.</summary>
-    public static IReadOnlyList<ContentProblem> CheckForPublishing(ContentBody body)
+    public static IReadOnlyList<ContentProblem> CheckForPublishing(string key, ContentBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
         var problems = CheckDraft(body).ToList();
-        if (string.IsNullOrWhiteSpace(body.HeaderWords().Title))
+        // About has fixed parts and no title of its own. A part without words isn't shown.
+        var isAbout = key == ContentPage.About;
+        if (isAbout && body.AllBlocks().All(HasNoWords))
+        {
+            problems.Add(new(null, "blocks", "Write something in at least one part first."));
+        }
+
+        if (!isAbout && string.IsNullOrWhiteSpace(body.HeaderWords().Title))
         {
             problems.Add(new(null, "title", "The page needs a title."));
         }
@@ -67,7 +74,7 @@ public static partial class ContentRules
         foreach (var block in body.AllBlocks())
         {
             var text = block.Words();
-            if (string.IsNullOrWhiteSpace(text.Title) && string.IsNullOrWhiteSpace(text.Body))
+            if (!isAbout && HasNoWords(block))
             {
                 problems.Add(new(block.Id, "title", "Give this block a title or some text, or remove it."));
             }
@@ -94,6 +101,9 @@ public static partial class ContentRules
         CheckSite("gitHub", contact.GitHub, "github.com", problems);
         return problems;
     }
+
+    private static bool HasNoWords(Block block) =>
+        string.IsNullOrWhiteSpace(block.Words().Title) && string.IsNullOrWhiteSpace(block.Words().Body);
 
     private static void CheckBlock(Block block, List<ContentProblem> problems)
     {

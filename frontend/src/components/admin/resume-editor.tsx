@@ -1,32 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { AboutView } from "@/components/content/about-view";
 import { ResumeView } from "@/components/content/resume-view";
 import { adminFetch, AdminError, downloadFile, showChanges } from "@/lib/admin-api";
-import type { Block, Contact, ContentBody, PageKey } from "@/lib/content";
+import type { Block, Contact, ContentBody } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
 import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, stepBlock, updateBlock, type Step } from "./block-tree";
 import { nameOf, Outline } from "./outline";
 import { ResumeUpload } from "./resume-upload";
-import { PrimaryButton, QuietButton } from "./ui";
-import { useDraft, type SaveState } from "./use-draft";
+import { LoadingDraft, SaveBar } from "./save-bar";
+import { QuietButton } from "./ui";
+import { useDraft } from "./use-draft";
 
-const STARTERS: Record<PageKey, string[]> = {
-  resume: ["Experience", "Education", "Projects", "Skills", "Languages"],
-  about: ["What Arkos is for", "Who is behind it", "How we work"],
-};
-
-const STATE_TEXT: Record<SaveState, string> = {
-  loading: "Loading…",
-  saved: "Draft saved",
-  unsaved: "Saving soon…",
-  saving: "Saving…",
-  refused: "Not saved: something needs fixing",
-  outdated: "Not saved: this page was changed in another window",
-  offline: "Not saved: the server isn't answering. Trying again…",
-  "signed-out": "Not saved: you've been signed out",
-};
+const STARTERS = ["Experience", "Education", "Projects", "Skills", "Languages"];
 
 const STEPS: { step: Step; label: string }[] = [
   { step: "up", label: "Move up" },
@@ -35,8 +21,9 @@ const STEPS: { step: Step; label: string }[] = [
   { step: "out", label: "Take out one level" },
 ];
 
-export function PageEditor({ page }: { page: PageKey }) {
-  const { draft, state, problems, change, save, publish, load, addPhoto } = useDraft(page);
+/** The resume, built from blocks. */
+export function ResumeEditor() {
+  const { draft, state, problems, change, save, publish, load, addPhoto } = useDraft("resume");
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<Contact>();
   /** What was just taken out, and the page as it was before. */
@@ -45,14 +32,7 @@ export function PageEditor({ page }: { page: PageKey }) {
   const [notice, setNotice] = useState<string>();
   const [publishing, setPublishing] = useState(false);
 
-  if (!draft) {
-    return (
-      <div className="flex items-center gap-4 py-10" role="status">
-        {state === "loading" ? "Loading…" : "This page can't be loaded."}
-        {state !== "loading" && <QuietButton onClick={load}>Try again</QuietButton>}
-      </div>
-    );
-  }
+  if (!draft) return <LoadingDraft state={state} onLoad={load} />;
 
   const { blocks } = draft.body;
   const current = selected ? findBlock(blocks, selected) : undefined;
@@ -83,7 +63,6 @@ export function PageEditor({ page }: { page: PageKey }) {
     setNotice(undefined);
     setUploadNotes([]);
     const done = await publish();
-    // About is part of the homepage.
     if (done) setNotice(`Published. ${await showChanges()}`);
     setPublishing(false);
   }
@@ -98,22 +77,11 @@ export function PageEditor({ page }: { page: PageKey }) {
     }
   }
 
-  const upToDate = state === "saved" && draft.version === draft.publishedVersion;
-  const publicState = draft.publishedVersion === 0 ? "Not published yet" : upToDate ? "Visitors see this version" : "Visitors see an older version";
-
   return (
     <div>
-      <div className="sticky top-0 z-20 -mx-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gold/15 bg-ink/95 px-5 py-3 sm:-mx-8 sm:px-8">
-        <p role="status" className="min-w-56 flex-1 text-sm">
-          <span className={["refused", "outdated", "offline", "signed-out"].includes(state) ? "text-red-300" : ""}>{STATE_TEXT[state]}</span>
-          <span className="text-ash"> · {publicState}</span>
-        </p>
-        {state === "outdated" && <QuietButton onClick={load}>Load the newer version</QuietButton>}
+      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={load} onPublish={makePublic}>
         {preview ? <QuietButton onClick={() => setPreview(undefined)}>Back to editing</QuietButton> : <QuietButton onClick={openPreview}>Preview page</QuietButton>}
-        <PrimaryButton onClick={makePublic} disabled={publishing || upToDate || state === "outdated" || state === "signed-out"}>
-          {publishing ? "Publishing…" : "Publish"}
-        </PrimaryButton>
-      </div>
+      </SaveBar>
 
       <div aria-live="polite" className="text-sm">
         {notice && <p className="pt-4 text-amber">{notice}</p>}
@@ -167,22 +135,14 @@ export function PageEditor({ page }: { page: PageKey }) {
 
       {preview ? (
         <div>
-          {page === "resume" && (
-            <div className="flex flex-wrap items-center gap-3 pt-5 text-sm">
-              <span className="text-ash">Check the files:</span>
-              <QuietButton onClick={() => previewFile("pdf")}>PDF</QuietButton>
-              <QuietButton onClick={() => previewFile("docx")}>Word</QuietButton>
-              <QuietButton onClick={() => previewFile("md")}>Markdown</QuietButton>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-3 pt-5 text-sm">
+            <span className="text-ash">Check the files:</span>
+            <QuietButton onClick={() => previewFile("pdf")}>PDF</QuietButton>
+            <QuietButton onClick={() => previewFile("docx")}>Word</QuietButton>
+            <QuietButton onClick={() => previewFile("md")}>Markdown</QuietButton>
+          </div>
           <div className="mt-5 border border-gold/20">
-            {page === "resume" ? (
-              <ResumeView preview page={{ body: draft.body, photos: draft.photos, contact: preview }} />
-            ) : (
-              <div className="px-5 py-12 sm:px-8">
-                <AboutView page={{ body: draft.body, photos: draft.photos, contact: preview }} />
-              </div>
-            )}
+            <ResumeView preview page={{ body: draft.body, photos: draft.photos, contact: preview }} />
           </div>
         </div>
       ) : (
@@ -201,25 +161,23 @@ export function PageEditor({ page }: { page: PageKey }) {
             />
             <div className="mt-4 space-y-2 px-2">
               <QuietButton onClick={() => add("end")}>Add a section</QuietButton>
-              {page === "resume" && (
-                <ResumeUpload
-                  replaces={blocks.length > 0 || Object.values(draft.body.header.en ?? {}).some(Boolean)}
-                  onRead={({ body, notes, file }) => {
-                    const before = draft.body;
-                    setRemoved({ text: `The draft now has what's in “${file}”. Check it, then publish.`, body: before });
-                    setUploadNotes(notes);
-                    setSelected(null);
-                    setNotice(undefined);
-                    // Without a name in the file, the one that was there stays.
-                    change(() => ({ ...body, header: { en: { ...(!body.header.en.title && { title: before.header.en?.title }), ...body.header.en } } }));
-                    void openPreview();
-                  }}
-                />
-              )}
+              <ResumeUpload
+                replaces={blocks.length > 0 || Object.values(draft.body.header.en ?? {}).some(Boolean)}
+                onRead={({ body, notes, file }) => {
+                  const before = draft.body;
+                  setRemoved({ text: `The draft now has what's in “${file}”. Check it, then publish.`, body: before });
+                  setUploadNotes(notes);
+                  setSelected(null);
+                  setNotice(undefined);
+                  // Without a name in the file, the one that was there stays.
+                  change(() => ({ ...body, header: { en: { ...(!body.header.en.title && { title: before.header.en?.title }), ...body.header.en } } }));
+                  void openPreview();
+                }}
+              />
               {blocks.length === 0 && (
                 <div className="pt-2">
-                  <QuietButton onClick={() => setBlocks(STARTERS[page].map((title) => newBlock(title)))}>
-                    {page === "resume" ? "Start with the usual resume sections" : "Start with suggested sections"}
+                  <QuietButton onClick={() => setBlocks(STARTERS.map((title) => newBlock(title)))}>
+                    Start with the usual resume sections
                   </QuietButton>
                 </div>
               )}
@@ -259,7 +217,6 @@ export function PageEditor({ page }: { page: PageKey }) {
               <>
                 <h2 className="mb-8 text-2xl font-medium">Top of the page</h2>
                 <HeaderForm
-                  page={page}
                   body={draft.body}
                   problems={problems}
                   onChange={(update) => change((body) => ({ ...body, header: { ...body.header, en: { ...body.header.en, ...update } } }))}

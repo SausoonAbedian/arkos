@@ -3,7 +3,7 @@ import { adminFetch, AdminError } from "@/lib/admin-api";
 import type { ContentBody, PageKey, PhotoSizes } from "@/lib/content";
 
 export type Problem = { blockId: string | null; field: string; message: string };
-type Draft = { body: ContentBody; photos: PhotoSizes; version: number; publishedVersion: number; publishedAt: string | null };
+export type Draft = { body: ContentBody; photos: PhotoSizes; version: number; publishedVersion: number; publishedAt: string | null };
 
 export type SaveState =
   | "loading"

@@ -3,7 +3,7 @@
 import { useId, useState, type ChangeEvent } from "react";
 import { Photo } from "@/components/content/photo";
 import { adminFetch, AdminError } from "@/lib/admin-api";
-import { textOf, type Block, type BlockText, type ContentBody, type HeaderText, type PageKey, type PhotoSizes } from "@/lib/content";
+import { textOf, type Block, type BlockText, type ContentBody, type HeaderText, type PhotoSizes } from "@/lib/content";
 import { withText } from "./block-tree";
 import { Field, fieldStyle, QuietButton, TextArea } from "./ui";
 import type { Problem } from "./use-draft";
@@ -18,28 +18,27 @@ const errorsFor = (problems: Problem[], blockId: string | null): Errors => {
 
 const value = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => event.target.value;
 
-export function HeaderForm({ page, body, problems, onChange }: { page: PageKey; body: ContentBody; problems: Problem[]; onChange: (change: HeaderText) => void }) {
+export function HeaderForm({ body, problems, onChange }: { body: ContentBody; problems: Problem[]; onChange: (change: HeaderText) => void }) {
   const header = body.header.en ?? {};
   const error = errorsFor(problems, null);
-  const resume = page === "resume";
   return (
     <div className="space-y-6">
       <Field
-        label={resume ? "Your name" : "Headline"}
-        hint={resume ? "Also used for the names of the downloaded files." : undefined}
+        label="Your name"
+        hint="Also used for the names of the downloaded files."
         value={header.title ?? ""}
         error={error("title")}
         onChange={(event) => onChange({ title: value(event) })}
       />
       <Field
-        label={resume ? "What you do" : "Line under the headline"}
-        placeholder={resume ? "Backend engineer" : undefined}
+        label="What you do"
+        placeholder="Backend engineer"
         value={header.subtitle ?? ""}
         error={error("subtitle")}
         onChange={(event) => onChange({ subtitle: value(event) })}
       />
       <TextArea
-        label={resume ? "Short summary" : "Opening text"}
+        label="Short summary"
         hint={TEXT_HINT}
         value={header.summary ?? ""}
         error={error("summary")}

@@ -3,14 +3,16 @@ import { MoreLink } from "@/components/site/more-link";
 import { CardCircuits } from "./card-circuits";
 import type { CircuitName } from "./circuits";
 
-type CardProps = { id: CircuitName; label?: string; children: ReactNode };
+type CardProps = { id: CircuitName; label?: string; width?: string; children: ReactNode };
+
+const WIDTH = "max-w-6xl xl:cards:pr-(--beside-dots)";
 
 /** One part of the homepage. On windows with room for it, it fills the space between the header and the footer. */
-export function Card({ id, label, children }: CardProps) {
+export function Card({ id, label, width = WIDTH, children }: CardProps) {
   return (
     <section id={id} aria-label={label} className="relative scroll-mt-16 overflow-clip pt-10 pb-24 sm:pb-32 cards:flex cards:flex-col cards:justify-center cards:py-4 low:py-2">
       <CardCircuits name={id} />
-      <div className="relative mx-auto mt-10 w-full max-w-6xl px-5 sm:px-8 cards:mt-0 xl:cards:pr-(--beside-dots)">{children}</div>
+      <div className={`relative mx-auto mt-10 w-full px-5 sm:px-8 cards:mt-0 ${width}`}>{children}</div>
     </section>
   );
 }

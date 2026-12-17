@@ -49,13 +49,22 @@ public class ContentRulesTests
     {
         var page = Page(new Block { Id = Guid.NewGuid() });
         Assert.Empty(ContentRules.CheckDraft(page));
-        Assert.Equal(page.Blocks[0].Id, Assert.Single(ContentRules.CheckForPublishing(page)).BlockId);
+        Assert.Equal(page.Blocks[0].Id, Assert.Single(ContentRules.CheckForPublishing(ContentPage.Resume, page)).BlockId);
+    }
+
+    [Fact]
+    public void About_needs_no_title_and_may_have_empty_parts_but_not_only_those()
+    {
+        var empty = new Block { Id = Guid.NewGuid() };
+        Assert.Empty(ContentRules.CheckForPublishing(ContentPage.About, new ContentBody { Blocks = [Titled(), empty] }));
+        Assert.Equal("blocks", Assert.Single(ContentRules.CheckForPublishing(ContentPage.About, new ContentBody { Blocks = [empty] })).Field);
+        Assert.Equal("title", Assert.Single(ContentRules.CheckForPublishing(ContentPage.Resume, new ContentBody { Blocks = [Titled()] })).Field);
     }
 
     [Fact]
     public void A_photo_needs_a_description_before_publishing()
     {
-        var problem = Assert.Single(ContentRules.CheckForPublishing(Page(Titled() with { PhotoId = Guid.NewGuid() })));
+        var problem = Assert.Single(ContentRules.CheckForPublishing(ContentPage.Resume, Page(Titled() with { PhotoId = Guid.NewGuid() })));
         Assert.Equal("photoDescription", problem.Field);
     }
 
@@ -73,5 +82,5 @@ public class ContentRulesTests
     private static ContentBody Page(params Block[] blocks) =>
         new() { Header = new Dictionary<string, HeaderText> { ["en"] = new() { Title = "A page" } }, Blocks = blocks };
 
-    private static IReadOnlyList<ContentProblem> Check(Block block) => ContentRules.CheckForPublishing(Page(block));
+    private static IReadOnlyList<ContentProblem> Check(Block block) => ContentRules.CheckForPublishing(ContentPage.Resume, Page(block));
 }

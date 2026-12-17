@@ -41,7 +41,7 @@ test("every page in the menu opens", async ({ page, isMobile }) => {
 
 test("the old address of About leads to its card", async ({ page }) => {
   await page.goto("/about");
-  await expect(page.locator("#about").getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(page.locator("#about").getByRole("heading", { level: 2 }).first()).toBeInViewport();
   // With the card in it, a refresh would go there instead of playing the opening.
   await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
 });
@@ -175,7 +175,7 @@ test.describe("the homepage card by card", () => {
     }
     for (const size of [1280, 1366, 1440, 1920]) {
       await page.setViewportSize({ width: size, height: 720 });
-      for (const [card, content] of [[1, "#about header + div"], [2, "#projects ul"], [3, "#leetcode ul"]] as const) {
+      for (const [card, content] of [[1, "#about .about-plates"], [2, "#projects ul"], [3, "#leetcode ul"]] as const) {
         await dots.getByRole("link").nth(card).click();
         await expect.poll(() => cardInView(page)).toBe(card);
         await expect.poll(() => width(card)).toBeGreaterThan(70);
@@ -217,7 +217,7 @@ test.describe("the homepage card by card", () => {
     await page.setViewportSize({ width: 1440, height: 780 });
     await page.goto("/", { waitUntil: "networkidle" });
     await page.keyboard.press("Escape");
-    await page.locator("#about h2").evaluate((text) => (text.style.paddingBottom = "800px"));
+    await page.locator("#about h2").first().evaluate((text) => (text.style.paddingBottom = "800px"));
     const stops: number[] = [];
     for (let turn = 0; turn < 15; turn++) {
       await page.mouse.wheel(0, 100);
@@ -376,7 +376,7 @@ test.describe("opening animation", () => {
   test("plays on a refresh after arriving at a card", async ({ page }) => {
     await pretendGraphicsCard(page, { hold: true });
     await page.goto("/about");
-    await expect(page.locator("#about").getByRole("heading", { level: 2 })).toBeInViewport();
+    await expect(page.locator("#about").getByRole("heading", { level: 2 }).first()).toBeInViewport();
     await expect.poll(() => new URL(page.url()).hash).toBe("");
     await page.reload({ waitUntil: "domcontentloaded" });
     expect(await intro(page)).toBe("play");

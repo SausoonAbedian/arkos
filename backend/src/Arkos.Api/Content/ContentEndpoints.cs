@@ -67,7 +67,7 @@ public static class ContentEndpoints
             string key, PublishRequest request, ContentService content, PhotoService photos, CancellationToken ct) =>
         {
             var page = await content.GetAsync(key, ct);
-            if (ContentRules.CheckForPublishing(page.Draft) is { Count: > 0 } problems)
+            if (ContentRules.CheckForPublishing(key, page.Draft) is { Count: > 0 } problems)
             {
                 return Results.UnprocessableEntity(new ProblemsResponse(problems));
             }

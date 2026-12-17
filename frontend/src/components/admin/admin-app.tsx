@@ -4,10 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { adminFetch, AdminError } from "@/lib/admin-api";
+import { AboutEditor } from "./about-editor";
 import { ContactForm } from "./contact-form";
 import { HomeForm } from "./home-form";
-import { PageEditor } from "./page-editor";
 import { ProjectsPicker } from "./projects-picker";
+import { ResumeEditor } from "./resume-editor";
 import { SignIn } from "./sign-in";
 import { TrackersPanel } from "./trackers-panel";
 import { QuietButton } from "./ui";
@@ -17,8 +18,8 @@ type Session = { email: string };
 
 const AREAS = [
   { id: "home", label: "Homepage", view: <HomeForm /> },
-  { id: "resume", label: "Resume", view: <PageEditor key="resume" page="resume" /> },
-  { id: "about", label: "About", view: <PageEditor key="about" page="about" /> },
+  { id: "resume", label: "Resume", view: <ResumeEditor /> },
+  { id: "about", label: "About", view: <AboutEditor /> },
   { id: "projects", label: "Projects", view: <ProjectsPicker /> },
   { id: "trackers", label: "Trackers", view: <TrackersPanel /> },
   { id: "visits", label: "Visits", view: <VisitsPanel /> },
