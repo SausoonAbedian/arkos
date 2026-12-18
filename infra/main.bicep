@@ -190,6 +190,14 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
     name: 'azure-services'
     properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
   }
+
+  // Makes an address that keeps sending wrong passwords wait longer each time.
+  resource throttle 'configurations' = {
+    name: 'connection_throttle.enable'
+    properties: { value: 'on', source: 'user-override' }
+    // The server takes one change at a time.
+    dependsOn: [arkos, azure]
+  }
 }
 
 // ---- The two apps
