@@ -12,8 +12,6 @@ public static class ResumeEndpoints
     private static readonly Dictionary<string, Format> Formats = new()
     {
         ["pdf"] = new("application/pdf", PdfResume.Write),
-        ["docx"] = new("application/vnd.openxmlformats-officedocument.wordprocessingml.document", WordResume.Write),
-        ["md"] = new("text/markdown; charset=utf-8", MarkdownResume.Write),
     };
 
     public static void MapResume(this IEndpointRouteBuilder app) =>

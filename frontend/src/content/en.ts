@@ -25,7 +25,7 @@ export const en = {
     untitled: "Resume",
     present: "Present",
     download: "Download",
-    formats: { pdf: "PDF", docx: "Word", md: "Markdown" },
+    downloadPdf: "Download the resume as a PDF",
     filter: "Show work that used",
     work: (count: number) => (count === 1 ? "One piece of work" : `${count} pieces of work`),
   },

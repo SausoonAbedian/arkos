@@ -22,7 +22,7 @@ public sealed record ResumeNode(
 }
 
 /// <summary>
-/// The resume, worked out once for all three files. Photos are left out on purpose: they get in
+/// The resume as the PDF has it. Photos are left out on purpose: they get in
 /// the way of the software many employers use to read resumes.
 /// </summary>
 public sealed record ResumeDocument(

@@ -7,7 +7,18 @@ import { BlockDetails, BlockLink, Prose, Tags } from "./parts";
 import { Photo } from "./photo";
 
 const { resume } = en;
-const FORMATS = ["pdf", "docx", "md"] as const;
+
+/** A page with "PDF" written on it. Lucide has no icon that names a kind of file. */
+function PdfIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5" />
+      <text x="12" y="17.4" textAnchor="middle" className="font-display" fontSize="6.4" fontWeight="700" letterSpacing="0.2" fill="currentColor" stroke="none">
+        PDF
+      </text>
+    </svg>
+  );
+}
 
 export function ResumeView({ page, preview = false }: { page: PublicPage; preview?: boolean }) {
   const [tag, setTag] = useState<string>();
@@ -21,7 +32,7 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
         aria-hidden
         className="absolute inset-x-0 top-0 h-[36rem] bg-[url(/traces.svg)] bg-[position:78%_30%] bg-no-repeat opacity-35 mask-[radial-gradient(60%_75%_at_80%_25%,black,transparent)]"
       />
-      <header className="relative mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 pt-20 pb-16 sm:px-8 sm:pt-28 lg:grid-cols-[1fr_15rem] lg:items-end">
+      <header className="relative mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 pt-20 pb-16 sm:px-8 sm:pt-28 lg:grid-cols-[1fr_auto] lg:items-end">
         <div>
           <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
           {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
@@ -31,19 +42,15 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
         {!preview && (
           <div>
             <p className="text-sm text-ash">{resume.download}</p>
-            <ul className="mt-3 flex flex-wrap gap-3 lg:flex-col">
-              {FORMATS.map((format, i) => (
-                <li key={format} className="lg:w-full">
-                  <a
-                    href={`/api/resume/download/${format}`}
-                    download
-                    className={`cut-corners block px-5 py-2.5 font-medium transition-[filter,background-color] [--cut:9px] ${i === 0 ? "bg-linear-to-b from-hot to-amber text-ink hover:brightness-110" : "bg-gold/15 hover:bg-gold/30"}`}
-                  >
-                    {resume.formats[format]}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <a
+              href="/api/resume/download/pdf"
+              download
+              aria-label={resume.downloadPdf}
+              title={resume.downloadPdf}
+              className="cut-corners mt-3 inline-grid size-16 place-items-center bg-linear-to-b from-hot to-amber text-ink transition-[filter] [--cut:11px] hover:brightness-110"
+            >
+              <PdfIcon />
+            </a>
           </div>
         )}
       </header>

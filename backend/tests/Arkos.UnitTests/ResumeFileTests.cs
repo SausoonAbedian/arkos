@@ -1,9 +1,6 @@
 using System.Text;
 using Arkos.Api.Content;
 using Arkos.Api.Resume;
-using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Validation;
-using DocumentFormat.OpenXml.Wordprocessing;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
@@ -11,54 +8,6 @@ namespace Arkos.UnitTests;
 
 public class ResumeFileTests
 {
-    [Fact]
-    public void Markdown_has_the_whole_resume_in_order()
-    {
-        var text = Encoding.UTF8.GetString(MarkdownResume.Write(Resume()));
-        Assert.Equal(
-            """
-            # Ani Petrosyan
-
-            **Backend engineer**
-
-            Yerevan, Armenia | ani@example.test | github.com/ani-example
-
-            Builds systems that stay up.
-
-            ## Experience
-
-            ### Example Works, Senior engineer
-
-            *Mar 2021 – Present · Yerevan*
-
-            Led the payments team.
-
-            - Cut costs by 40%
-            - Wrote \*the\* guide
-
-            <https://example.com/work>
-
-            Skills: C#, PostgreSQL
-
-            #### Պահեստի համակարգ
-
-            Система склада
-
-            """.ReplaceLineEndings("\n"),
-            text);
-    }
-
-    [Theory]
-    [InlineData("2021. A good year", @"2021\. A good year")]
-    [InlineData("1) First", @"1\) First")]
-    [InlineData("# Not a heading", @"\# Not a heading")]
-    [InlineData("Version 2. Better", "Version 2. Better")]
-    public void Markdown_does_not_take_text_for_formatting(string summary, string expected)
-    {
-        var body = new ContentBody { Header = new Dictionary<string, HeaderText> { ["en"] = new() { Title = "Ani", Summary = summary } } };
-        Assert.Equal($"# Ani\n\n{expected}\n", Encoding.UTF8.GetString(MarkdownResume.Write(ResumeDocument.From(body))));
-    }
-
     [Fact]
     public void Pdf_keeps_every_language_as_text_that_can_be_read_and_searched()
     {
@@ -119,28 +68,10 @@ public class ResumeFileTests
     }
 
     [Fact]
-    public void Word_file_is_valid_and_uses_real_headings_and_lists()
-    {
-        using var stream = new MemoryStream(WordResume.Write(Resume()));
-        using var file = WordprocessingDocument.Open(stream, isEditable: false);
-        Assert.Empty(new OpenXmlValidator().Validate(file, TestContext.Current.CancellationToken).Select(error => $"{error.Path?.XPath}: {error.Description}"));
-
-        var paragraphs = file.MainDocumentPart!.Document!.Body!.Elements<Paragraph>()
-            .Select(paragraph => (Style: paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value, Text: paragraph.InnerText)).ToList();
-        Assert.Contains(("Title", "Ani Petrosyan"), paragraphs);
-        Assert.Contains(("Heading1", "Experience"), paragraphs);
-        Assert.Contains(("Heading2", "Example Works"), paragraphs);
-        Assert.Contains(("ListBullet", "Cut costs by 40%"), paragraphs);
-        Assert.Contains(("Heading3", "Պահեստի համակարգ"), paragraphs);
-    }
-
-    [Fact]
-    public void An_empty_resume_still_makes_all_three_files()
+    public void An_empty_resume_still_makes_a_file()
     {
         var resume = ResumeDocument.From(new ContentBody());
         Assert.NotEmpty(PdfResume.Write(resume));
-        Assert.NotEmpty(WordResume.Write(resume));
-        Assert.Equal("# Resume\n", Encoding.UTF8.GetString(MarkdownResume.Write(resume)));
         Assert.Equal("Resume", resume.FileName);
     }
 

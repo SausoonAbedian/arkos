@@ -123,20 +123,20 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   await expect(visitor.getByRole("main").getByText("Yerevan, Armenia | ani@example.test", { exact: true })).toBeVisible();
   await expect(visitor.getByRole("heading", { name: "Warehouse system" })).toBeVisible();
   await expect(visitor.getByRole("listitem").filter({ hasText: /^Cut costs by 40%$/ })).toBeVisible();
-  for (const [name, extension, start] of [["PDF", "pdf", "%PDF"], ["Word", "docx", "PK"], ["Markdown", "md", "# Ani Petrosyan"]]) {
-    const download = visitor.waitForEvent("download");
-    await visitor.getByRole("link", { name }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toBe(`Ani-Petrosyan-Resume.${extension}`);
-    const chunks: Buffer[] = [];
-    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-    expect(Buffer.concat(chunks).toString("utf8").startsWith(start)).toBe(true);
-  }
+  // The resume comes as a PDF, behind a button with a picture of one.
+  const download = visitor.waitForEvent("download");
+  await visitor.getByRole("link", { name: "Download the resume as a PDF" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Ani-Petrosyan-Resume.pdf");
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  expect(Buffer.concat(chunks).toString("utf8").startsWith("%PDF")).toBe(true);
+  await expect(visitor.getByRole("link", { name: /Word|Markdown/ })).toHaveCount(0);
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
 });
 
-test("an uploaded Markdown resume becomes a draft to check, and a downloaded one comes back the same", async ({ page }) => {
+test("an uploaded Markdown resume becomes a draft to check", async ({ page }) => {
   await openAdmin(page);
   const blocks = page.getByRole("navigation", { name: "Blocks" });
   const before = await blocks.getByRole("button").allTextContents();
@@ -153,32 +153,15 @@ test("an uploaded Markdown resume becomes a draft to check, and a downloaded one
 
   await choose("narek.md", resume);
   await page.getByRole("button", { name: "Replace the draft" }).click();
-  // Straight to how it will look, with what was left out.
+  // Straight to how it will look, with the line of contact details kept under the headline.
   await expect(page.getByRole("heading", { name: "Narek Sargsyan" })).toBeVisible();
   await expect(page.getByText("2020 – Present")).toBeVisible();
-  await expect(page.getByText("Not copied: “narek@example.com”")).toBeVisible();
+  await expect(page.getByText("narek@example.com", { exact: true })).toBeVisible();
   await saved(page);
   await expect(page.getByText("Visitors see an older version")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Back to editing" }).click();
   await expect(blocks.getByRole("button")).toHaveText(before);
-  await saved(page);
-
-  // The site's own download has everything the blocks had.
-  await page.getByRole("button", { name: "Preview page" }).click();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Markdown" }).click();
-  const chunks: Buffer[] = [];
-  for await (const chunk of await (await download).createReadStream()) chunks.push(chunk as Buffer);
-  await page.getByRole("button", { name: "Back to editing" }).click();
-  await choose("own.md", Buffer.concat(chunks));
-  await page.getByRole("button", { name: "Replace the draft" }).click();
-  await expect(page.getByText("Mar 2021 – Present")).toBeVisible();
-  await page.getByRole("button", { name: "Back to editing" }).click();
-  await expect(blocks.getByRole("button")).toHaveText(before);
-  await blocks.getByRole("button", { name: "Example Works" }).click();
-  await expect(page.getByLabel("Skills or tags")).toHaveValue("C#, PostgreSQL");
-  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Led payments.\n\n- Cut costs by 40%");
   await saved(page);
 });
 
@@ -377,9 +360,9 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   await visitor.goto("/projects");
   await visitor.getByRole("button", { name: "Menu" }).click();
   await visitor.getByRole("navigation").getByRole("link", { name: "Resume" }).click();
-  await expect(visitor.getByRole("link", { name: "Markdown" })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Download the resume as a PDF" })).toBeVisible();
   const download = visitor.waitForEvent("download");
-  await visitor.getByRole("link", { name: "Markdown" }).click();
+  await visitor.getByRole("link", { name: "Download the resume as a PDF" }).click();
   await download;
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
@@ -390,7 +373,7 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   await expect(row("Pages", "Projects")).toBeVisible();
   await expect(row("Countries", "Armenia")).toBeVisible();
   await expect(row("Devices", "Phone")).toBeVisible();
-  await expect(row("Resume downloads", "Markdown")).toBeVisible();
+  await expect(row("Resume downloads", "PDF")).toBeVisible();
 
   const csv = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download as CSV" }).click();

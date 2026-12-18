@@ -41,9 +41,8 @@ test("choosing a skill fades the work that didn't use it", () => {
   expect(faded("First job")).toBe(false);
 });
 
-test("offers all three downloads", () => {
+test("offers the resume as a PDF, and in no other format", () => {
   render(<ResumeView page={page} />);
-  for (const [name, format] of [["PDF", "pdf"], ["Word", "docx"], ["Markdown", "md"]]) {
-    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/api/resume/download/${format}`);
-  }
+  expect(screen.getByRole("link", { name: "Download the resume as a PDF" }).getAttribute("href")).toBe("/api/resume/download/pdf");
+  expect(screen.queryByRole("link", { name: /Word|Markdown/ })).toBeNull();
 });

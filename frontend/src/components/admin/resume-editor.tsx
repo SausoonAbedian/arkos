@@ -136,10 +136,7 @@ export function ResumeEditor() {
       {preview ? (
         <div>
           <div className="flex flex-wrap items-center gap-3 pt-5 text-sm">
-            <span className="text-ash">Check the files:</span>
-            <QuietButton onClick={() => previewFile("pdf")}>PDF</QuietButton>
-            <QuietButton onClick={() => previewFile("docx")}>Word</QuietButton>
-            <QuietButton onClick={() => previewFile("md")}>Markdown</QuietButton>
+            <QuietButton onClick={() => previewFile("pdf")}>Check the PDF</QuietButton>
           </div>
           <div className="mt-5 border border-gold/20">
             <ResumeView preview page={{ body: draft.body, photos: draft.photos }} />

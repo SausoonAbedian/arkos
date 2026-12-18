@@ -100,8 +100,6 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
 
     [Theory]
     [InlineData("pdf", "application/pdf")]
-    [InlineData("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
-    [InlineData("md", "text/markdown")]
     public async Task Downloads_follow_the_published_resume(string format, string contentType)
     {
         var address = $"/api/resume/download/{format}";
@@ -118,6 +116,13 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
         await _admin.PostAsJsonAsync(Publish, new PublishRequest(2), Ct);
         var second = await _visitor.GetAsync(new Uri(address, UriKind.Relative), Ct);
         Assert.Equal($"Ani-Sargsyan-Resume.{format}", second.Content.Headers.ContentDisposition?.FileNameStar);
+
+        // The resume comes as a PDF and nothing else.
+        foreach (var other in new[] { "docx", "md" })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_visitor, $"/api/resume/download/{other}"));
+            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_admin, $"/api/admin/resume/preview/{other}"));
+        }
     }
 
     [Fact]
