@@ -305,8 +305,11 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();
-  await visitor.goto("/");
-  await expect(visitor.locator("#projects").getByRole("heading", { level: 3 })).toHaveText(["route-planner", "ledger"]);
+  // The three changes are saved one after another, and "Saved" already shows after the first.
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor.locator("#projects").getByRole("heading", { level: 3 })).toHaveText(["route-planner", "ledger"], { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   // Languages arrive a moment after a project is added.
   await expect(async () => {
     await visitor.goto("/projects");
