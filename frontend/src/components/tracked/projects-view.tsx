@@ -27,7 +27,7 @@ export function ProjectsView({ page }: { page: ProjectsPage }) {
         {page.projects.map((project) => (
           <li key={project.id} id={project.name} className="group scroll-mt-16 rise-on-scroll grid items-center gap-x-14 gap-y-6 border-t border-gold/25 py-12 lg:grid-cols-[26rem_1fr]">
             <div className="cut-corners bg-board [--cut:22px]">
-              <ProjectCircuit name={project.name} />
+              <ProjectCircuit project={project} />
             </div>
             <ProjectDetails project={project} />
           </li>
