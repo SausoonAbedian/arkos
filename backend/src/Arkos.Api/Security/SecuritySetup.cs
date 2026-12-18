@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
 using Arkos.Api.Data;
+using Azure.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
@@ -29,7 +30,14 @@ public static class SecuritySetup
 
     public static void AddArkosSecurity(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDataProtection().SetApplicationName("arkos").PersistKeysToDbContext<ArkosDbContext>();
+        var keys = services.AddDataProtection().SetApplicationName("arkos").PersistKeysToDbContext<ArkosDbContext>();
+        // In production the keys kept in the database are locked with a key that never leaves Azure Key Vault, so a
+        // copy of the database alone can't forge a sign-in or read the LeetCode session. The site's own identity in
+        // Azure opens it. Without this setting, as on a development machine, the keys are stored as they are.
+        if (config["DataProtection:KeyVaultKey"] is { Length: > 0 } key)
+        {
+            keys.ProtectKeysWithAzureKeyVault(new Uri(key), new DefaultAzureCredential());
+        }
 
         services.AddIdentityCore<AdminUser>(options =>
             {
