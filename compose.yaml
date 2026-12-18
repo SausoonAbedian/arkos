@@ -1,0 +1,53 @@
+# Builds and runs the whole site from this folder: docker compose up --build --wait
+# Site: http://localhost:3100   Database: localhost:5433
+name: arkos-local
+
+services:
+  web:
+    build:
+      context: frontend
+    environment:
+      BACKEND_URL: http://api:8080
+    ports: ["127.0.0.1:3100:3000"]
+    depends_on: [api]
+
+  api:
+    build:
+      context: backend
+      args:
+        ARKOS_VERSION: ${ARKOS_VERSION:-local}
+    environment:
+      # Throwaway database on this machine only; real environments set their own password.
+      ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=local-only;GSS Encryption Mode=Disable
+      ConnectionStrings__Blobs: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://blobs
+      # Optional: without them, visitors' countries are unknown.
+      Countries__MaxMindAccount: ${MAXMIND_ACCOUNT:-}
+      Countries__MaxMindKey: ${MAXMIND_KEY:-}
+      # On this machine every visitor has a private address. This two-letter code makes them come from somewhere.
+      Countries__PretendCountry: ${PRETEND_COUNTRY:-}
+    depends_on:
+      db: { condition: service_healthy }
+      blobs: { condition: service_started }
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: arkos
+      POSTGRES_USER: arkos
+      POSTGRES_PASSWORD: local-only
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U arkos -d arkos]
+      interval: 3s
+      retries: 20
+
+  # Azure Blob Storage's emulator, for photos.
+  blobs:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck --silent
+    volumes: [blobs:/data]
+
+volumes:
+  db:
+  blobs:

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 782 168" role="img"><title>Arkos</title>
+<defs><linearGradient id="hot" gradientUnits="userSpaceOnUse" x1="0" y1="76" x2="0" y2="288">
+      <stop offset="0" stop-color="#FFFDF6"/>
+      <stop offset=".45" stop-color="#FFEFC8"/>
+      <stop offset="1" stop-color="#FFCF78"/>
+    </linearGradient><linearGradient id="amber" gradientUnits="userSpaceOnUse" x1="0" y1="168" x2="0" y2="274">
+      <stop offset="0" stop-color="#FFC968"/>
+      <stop offset="1" stop-color="#D28A2A"/>
+    </linearGradient>
+    <linearGradient id="wordHot" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0" stop-color="#FFFDF6"/><stop offset=".45" stop-color="#FFEFC8"/><stop offset="1" stop-color="#FFCF78"/>
+    </linearGradient>
+    <mask id="cuts" maskUnits="userSpaceOnUse" x="-5" y="-5" width="590" height="110">
+      <rect x="-5" y="-5" width="590" height="110" fill="#fff"/>
+      <g stroke="#000" stroke-width="5">
+        <line x1="428" y1="43" x2="472" y2="9"/>
+        <line x1="392" y1="57" x2="348" y2="91"/>
+      </g>
+    </mask>
+    <g id="arkosWord" fill="url(#wordHot)" mask="url(#cuts)">
+      <!-- A -->
+      <polygon points="43.5,0 60.9,0 70.4,21.9 52.2,7.8 34,21.9"/>
+      <polygon points="52.2,13 73.9,29.7 104.3,100 79.3,100 52.2,37.5 25,100 0,100 30.5,29.7"/>
+      <polygon points="39.5,65 64.9,65 70.8,79 33.6,79"/>
+      <!-- R -->
+      <g transform="translate(130,0)">
+        <path fill-rule="evenodd" d="M0,0 L70,0 L88,18 L88,46 L70,64 L22,64 L22,100 L0,100 Z M22,21 L61,21 L66,26 L66,38 L61,43 L22,43 Z"/>
+        <polygon points="43,69 70,69 91,100 64,100"/>
+      </g>
+      <!-- K -->
+      <g transform="translate(250,0)">
+        <polygon points="0,0 22,0 22,100 0,100"/>
+        <polygon points="27,43 61,0 89,0 50,50 89,100 61,100 27,57"/>
+      </g>
+      <!-- O -->
+      <path transform="translate(360,0)" fill-rule="evenodd" d="M20,0 L80,0 L100,20 L100,80 L80,100 L20,100 L0,80 L0,20 Z M30,22 L70,22 L78,30 L78,70 L70,78 L30,78 L22,70 L22,30 Z"/>
+      <!-- S -->
+      <polygon transform="translate(488,0)" points="18,0 88,0 80,21 27,21 22,26 22,35 27,40 70,40 88,58 88,82 70,100 0,100 8,79 61,79 66,74 66,65 61,60 18,60 0,42 0,18"/>
+    </g>
+  </defs>
+<svg x="0" y="0" width="168" height="168" viewBox="100 72 200 200">
+<polygon points="200,92.76 234.4,119.25 216.4,78 183.6,78 165.6,119.25" fill="url(#hot)"/>
+<polygon points="200,102.6 240.88,134.05 255.76,168.2 240.59,182.55 277.9,266.6 251.25,266.6 200,148.72 148.75,266.6 122.1,266.6 159.41,182.55 144.24,168.2 159.12,134.05" fill="url(#hot)"/>
+<polygon points="176.63,201 223.37,201 234.44,225.6 165.56,225.6" fill="url(#hot)"/>
+<polygon points="258.63,175.58 245.92,187.47 274.21,250.2 291.43,250.2" fill="url(#amber)"/>
+<polygon points="141.37,175.58 154.08,187.47 125.79,250.2 108.57,250.2" fill="url(#amber)"/>
+</svg>
+<use href="#arkosWord" transform="translate(200,34)"/>
+</svg>

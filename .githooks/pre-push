@@ -1,0 +1,4 @@
+#!/bin/sh
+# The repository is public, so passwords and keys have to be found before anything leaves this machine.
+# Switch it on once with: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" && exec node scripts/check.mjs secrets

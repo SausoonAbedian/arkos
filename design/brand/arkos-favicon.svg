@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="69 41 262 262" role="img"><title>Arkos</title>
+<defs><linearGradient id="hot" gradientUnits="userSpaceOnUse" x1="0" y1="76" x2="0" y2="288">
+      <stop offset="0" stop-color="#FFFDF6"/>
+      <stop offset=".45" stop-color="#FFEFC8"/>
+      <stop offset="1" stop-color="#FFCF78"/>
+    </linearGradient><linearGradient id="amber" gradientUnits="userSpaceOnUse" x1="0" y1="168" x2="0" y2="274">
+      <stop offset="0" stop-color="#FFC968"/>
+      <stop offset="1" stop-color="#D28A2A"/>
+    </linearGradient></defs>
+<rect x="69" y="41" width="262" height="262" rx="49" fill="#0A1216"/>
+<polygon points="200,92.76 234.4,119.25 216.4,78 183.6,78 165.6,119.25" fill="url(#hot)"/>
+<polygon points="200,102.6 240.88,134.05 255.76,168.2 240.59,182.55 277.9,266.6 251.25,266.6 200,148.72 148.75,266.6 122.1,266.6 159.41,182.55 144.24,168.2 159.12,134.05" fill="url(#hot)"/>
+<polygon points="176.63,201 223.37,201 234.44,225.6 165.56,225.6" fill="url(#hot)"/>
+<polygon points="258.63,175.58 245.92,187.47 274.21,250.2 291.43,250.2" fill="url(#amber)"/>
+<polygon points="141.37,175.58 154.08,187.47 125.79,250.2 108.57,250.2" fill="url(#amber)"/>
+</svg>

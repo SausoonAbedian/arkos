@@ -1,0 +1,653 @@
+@import "tailwindcss";
+
+/* Dark only. Every color comes from the approved crest. */
+@theme {
+  --color-ink: #0b0b0d;
+  --color-board: #111112;
+  --color-ivory: #f2ede4;
+  --color-ash: #a8a49c;
+  --color-gold: #d4a24c;
+  --color-amber: #ffc968;
+  --color-hot: #ffefc8;
+  --font-sans: var(--font-oxanium), var(--font-armenian), system-ui, sans-serif;
+  --font-display: var(--font-tektur), var(--font-armenian), system-ui, sans-serif;
+  --breakpoint-live: 64rem;
+}
+
+/* Windows with room to show each part of the homepage as one whole card. Narrow ones need more height. */
+@custom-variant cards {
+  @media ((min-width: 64rem) and (min-height: 37rem)) or ((min-width: 48rem) and (min-height: 64rem)) {
+    @slot;
+  }
+}
+
+/* Whole cards on a laptop's low window, where the fullest ones need smaller steps. Comes after "cards", so it wins. */
+@custom-variant low {
+  @media (min-width: 64rem) and (min-height: 37rem) and (max-height: 52rem) {
+    @slot;
+  }
+}
+
+:root {
+  /* The bars that stay in view, with their lines. */
+  --header: calc(4rem + 1px);
+  --footer: 4rem;
+  /* Keeps the cards clear of the open dot at the right edge, where the window has no margin for it. */
+  --beside-dots: max(2rem, 14rem - (100vw - 72rem) / 2);
+
+  @media (min-height: 46rem) {
+    --footer: 5.625rem;
+  }
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  /* Room for the header and the footer, which stay in view. */
+  scroll-padding: 5rem 0 9rem;
+  /* Every page keeps room for a scrollbar, whether it needs one or not, so nothing moves sideways between pages. */
+  scrollbar-gutter: stable;
+}
+
+/* They are always in view. Without this, a click or the Tab key on them would scroll the page, as if that room hid them. */
+body > header :is(a, button) {
+  scroll-margin: -5rem 0 5rem;
+}
+
+body > footer a {
+  scroll-margin: 9rem 0 -9rem;
+}
+
+body {
+  overflow-x: clip;
+}
+
+/* --- The homepage, card by card: scrolling always ends with one whole card between the header and the footer ---
+   A card that still doesn't fit, because of a long text or a zoomed page, scrolls normally until its end. */
+@variant cards {
+  .cards > section {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    scroll-margin: 0;
+  }
+
+  /* The first one also runs behind both bars. Only what is between them counts. */
+  .cards > section:first-child {
+    scroll-margin: calc(-1 * var(--header)) 0 calc(-1 * var(--footer));
+  }
+
+  .cards > section + section {
+    min-height: calc(100svh - var(--header) - var(--footer));
+  }
+
+  /* On other pages the homepage may still be there, hidden by React. */
+  html:has(> body > .cards:not([style*="display: none"])) {
+    scroll-padding: var(--header) 0 var(--footer);
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-snap-type: y mandatory;
+      /* The dots at the right edge show where the page is, and move it: card-dots.tsx. The scrollbar is invisible
+         and not gone: its width stays, or everything in the header and the footer would sit half a scrollbar
+         further right here than on the other pages. */
+      scrollbar-color: transparent transparent;
+    }
+  }
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 4px;
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+/* Corners cut at 45°, like the plates of the A. */
+@utility cut-corners {
+  --cut: 14px;
+  clip-path: polygon(
+    var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)
+  );
+}
+
+/* Letters lit like the plates of the A. */
+@utility metal-text {
+  background: linear-gradient(178deg, #fffdf6 8%, var(--color-hot) 45%, var(--color-amber) 78%, #d28a2a);
+  background-clip: text;
+  color: transparent;
+}
+
+/* --- A project's picture ---
+   The circuit fills the picture, cut off where it has to be. The processor is drawn at the circuit's size, which is the
+   first two widths below, but never taller than the picture, which is the third. */
+.project-picture {
+  container-type: size;
+}
+
+.project-chip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(max(100cqw, 160cqh), 250cqh);
+  aspect-ratio: 8 / 5;
+  translate: -50% -50%;
+}
+
+/* --- About: the crest in the middle of four plates ---
+   --crest is the size of the crest's square picture. Its shield is 71% as wide and 88% as high. */
+.about-plates {
+  --crest: 15rem;
+  position: relative;
+  display: grid;
+  gap: 1rem;
+
+  @variant sm {
+    /* What the plates leave of a tablet's height. */
+    --crest: clamp(10rem, 100svh - 53rem, 24rem);
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @variant lg {
+    --crest: min(70svh, 34vw, 42rem);
+    /* The plates are nearly as high as the crest, even with short texts. */
+    grid-template-rows: auto 1fr;
+    min-height: calc(var(--crest) * 0.84);
+  }
+
+  @variant low {
+    --crest: min(52svh, 27vw);
+    gap: 0.625rem;
+  }
+}
+
+/* Its tip reaches into the plates below it. Between them, it stands in front of all four. */
+.about-crest {
+  position: relative;
+  z-index: 1;
+  width: var(--crest);
+  height: var(--crest);
+  margin: calc(var(--crest) * -0.06) auto calc(var(--crest) * -0.12);
+
+  @variant sm {
+    grid-column: 1 / -1;
+  }
+
+  @variant lg {
+    position: absolute;
+    top: calc(50% - var(--crest) / 2);
+    left: calc(50% - var(--crest) / 2);
+    margin: 0;
+  }
+}
+
+.about-crest-glow {
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(closest-side, rgb(255 201 104 / 0.34) 50%, rgb(255 201 104 / 0.14) 68%, rgb(255 201 104 / 0.04) 84%, transparent);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: breathe 7s ease-in-out infinite alternate;
+  }
+}
+
+.about-plate {
+  --edge: rgb(212 162 76 / 0.55);
+  --width: 1px;
+  --warm: #2a1d0b;
+  display: flex;
+
+  &[data-main] {
+    --edge: linear-gradient(100deg, #6b4a1a, #e8c27a 25%, #8c6a2f 50%, #f5d896 74%, #7a5520);
+    --width: 2px;
+    --warm: #3d2a0e;
+    filter: drop-shadow(0 0 9px rgb(255 201 104 / 0.3));
+  }
+
+  & > *,
+  & > * > * {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    /* Cut at 45° like the A's plates, at the corners away from the crest. */
+    clip-path: polygon(
+      var(--tl) 0, calc(100% - var(--tr)) 0, 100% var(--tr), 100% calc(100% - var(--br)),
+      calc(100% - var(--br)) 100%, var(--bl) 100%, 0 calc(100% - var(--bl)), 0 var(--tl)
+    );
+    --tl: 20px;
+    --tr: 0px;
+    --br: 20px;
+    --bl: 0px;
+  }
+
+  & > .plate-edge {
+    padding: var(--width);
+    background: var(--edge);
+  }
+
+  & .plate-face {
+    padding: 1.5rem;
+    background: linear-gradient(to right, var(--color-board) 20%, var(--warm));
+  }
+
+  @variant sm {
+    &[data-side="left"] {
+      grid-column: 1;
+    }
+
+    &[data-side="right"] {
+      grid-column: 2;
+    }
+
+    &[data-side="right"] .plate-face {
+      background: linear-gradient(to left, var(--color-board) 20%, var(--warm));
+    }
+
+    & > *,
+    & > * > * {
+      --tl: 0px;
+      --br: 0px;
+    }
+
+    &[data-side="left"][data-main] :is(.plate-edge, .plate-face) {
+      --tl: 22px;
+    }
+
+    &[data-side="right"][data-main] :is(.plate-edge, .plate-face) {
+      --tr: 22px;
+    }
+
+    &[data-side="left"]:not([data-main]) :is(.plate-edge, .plate-face) {
+      --bl: 22px;
+    }
+
+    &[data-side="right"]:not([data-main]) :is(.plate-edge, .plate-face) {
+      --br: 22px;
+    }
+  }
+
+  /* The texts end before the crest. */
+  @variant lg {
+    --beside-crest: calc(var(--crest) * 0.4 + 1.25rem);
+
+    &[data-main] {
+      grid-row: 1;
+    }
+
+    &:not([data-main]) {
+      grid-row: 2;
+    }
+
+    & .plate-face {
+      padding: 1.75rem 2rem;
+    }
+
+    &[data-side="left"] .plate-face {
+      padding-right: var(--beside-crest);
+    }
+
+    &[data-side="right"] .plate-face {
+      padding-left: var(--beside-crest);
+    }
+  }
+
+  @variant low {
+    --beside-crest: calc(var(--crest) * 0.39 + 0.875rem);
+
+    & .plate-face {
+      padding: 0.75rem 1.5rem;
+    }
+  }
+}
+
+/* On phones the crest joins the two main plates, and the short sections share a row where they have room. With only one
+   main plate, the crest stays above it. */
+@variant max-sm {
+  .about-plates {
+    --gap: 0.625rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+  }
+
+  .about-plate {
+    flex: 1 1 9.5rem;
+
+    &[data-main] {
+      flex-basis: 100%;
+    }
+
+    &:not([data-main]) .plate-face {
+      padding: 1rem 0.875rem 1.25rem;
+      background: linear-gradient(var(--warm), var(--color-board) 70%);
+    }
+  }
+
+  .about-plates:has([data-main] ~ [data-main]) {
+    --crest: 10.5rem;
+
+    & > .about-crest {
+      order: 1;
+      margin: calc(var(--crest) / -2) auto;
+    }
+
+    & > .about-plate {
+      order: 2;
+    }
+
+    & > [data-main][data-side="left"] {
+      order: 0;
+
+      & .plate-face {
+        padding-bottom: calc(var(--crest) / 2);
+        background: linear-gradient(var(--color-board) 35%, var(--warm));
+      }
+    }
+
+    & > [data-main][data-side="right"] {
+      /* The crest has a row of its own without any height, which only leaves a second gap. */
+      margin-top: calc(var(--gap) * -1);
+
+      & .plate-face {
+        padding-top: calc(var(--crest) / 2 + 0.5rem);
+        background: linear-gradient(var(--warm), var(--color-board) 65%);
+      }
+    }
+
+    /* Only the four outer corners are cut. */
+    & :is(.plate-edge, .plate-face) {
+      --tl: 0px;
+      --br: 0px;
+    }
+
+    & > [data-main][data-side="left"] :is(.plate-edge, .plate-face) {
+      --tl: 22px;
+      --tr: 22px;
+    }
+
+    & > :not([data-main])[data-side="left"] :is(.plate-edge, .plate-face) {
+      --bl: 22px;
+    }
+
+    & > :not([data-main])[data-side="right"] :is(.plate-edge, .plate-face) {
+      --br: 22px;
+    }
+  }
+}
+
+/* The resume's timeline: a wire with a pad at each stop, which lights up as it is read. */
+.circuit-rail::before,
+.circuit-rail::after {
+  content: "";
+  position: absolute;
+  top: 0.9rem;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: rgb(212 162 76 / 0.25);
+}
+
+.circuit-rail::after {
+  background: linear-gradient(var(--color-hot), var(--color-amber));
+  box-shadow: 0 0 12px rgb(255 201 104 / 0.6);
+  transform-origin: top;
+  scale: 1 0;
+}
+
+.circuit-stop::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0.15rem;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-gold);
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+
+.circuit-stop::after {
+  content: "";
+  position: absolute;
+  top: calc(0.15rem + 7px);
+  left: 16px;
+  width: 1rem;
+  height: 2px;
+  background: rgb(212 162 76 / 0.5);
+}
+
+/* --- Opening animation ---
+   html[data-intro] is "play" while it runs. Without JavaScript it is never set, so nothing is ever hidden. */
+[data-intro] .after-impact {
+  transition: opacity 0.9s ease-out, translate 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--delay, 0s);
+}
+
+[data-intro="play"] .after-impact {
+  opacity: 0;
+  translate: 0 24px;
+  transition: none;
+}
+
+.skip-intro {
+  display: none;
+}
+
+[data-intro="play"] .skip-intro {
+  display: block;
+}
+
+/* The still crest gives way once the live one has drawn its first frame. */
+.still {
+  transition: opacity 0.3s;
+}
+
+[data-intro="play"] .still,
+[data-live] .still {
+  opacity: 0;
+}
+
+/* Strongest around the middle of the screen, a little below the crest, and quiet behind the text. */
+.traces-around-crest {
+  background: url(/traces.svg);
+  opacity: 0.5;
+  mask-image:
+    radial-gradient(1150px 520px at 50% 42%, black 20%, transparent),
+    radial-gradient(420px 260px at 50% 53%, rgb(0 0 0 / 0.25) 60%, black);
+  mask-composite: intersect;
+}
+
+.live-canvas {
+  opacity: 0;
+  mask-image: linear-gradient(black 88%, transparent);
+}
+
+[data-live] .live-canvas {
+  opacity: 1;
+}
+
+/* The flash fills the window; the fade into the page only matters afterwards. */
+[data-intro="play"] .live-canvas {
+  mask-image: none;
+}
+
+/* The cards' circuits are strongest beside the texts and quiet behind them. Narrow windows have no room beside them. */
+.card-circuits {
+  --quiet: rgb(0 0 0 / 0.26);
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.36) 9rem, rgb(0 0 0 / 0.36) calc(100% - 9rem), transparent);
+
+  @variant cards {
+    /* How far the empty margin goes. Nothing on a tablet, where the texts reach both edges. */
+    --margin: min(15%, max(0px, (100vw - 72rem) / 2 + 1rem));
+    mask-image: linear-gradient(to right, black calc(var(--margin) / 3), var(--quiet) var(--margin), var(--quiet) calc(100% - var(--margin)), black calc(100% - var(--margin) / 3));
+
+    /* Strong above and below the texts too, where there is room for it. */
+    @media (min-width: 80rem) and (min-height: 46rem) {
+      mask-image:
+        linear-gradient(to right, black calc(var(--margin) / 3), var(--quiet) var(--margin), var(--quiet) calc(100% - var(--margin)), black calc(100% - var(--margin) / 3)),
+        linear-gradient(black 4%, transparent 17%, transparent 84%, black 96%);
+    }
+  }
+}
+
+/* --- Section transitions: tied to scrolling, and skipped where unsupported or unwanted --- */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .circuit-rail::after {
+      animation: light-up linear both;
+      animation-timeline: view();
+      animation-range: cover 25% cover 75%;
+    }
+
+    .rise-on-scroll {
+      animation: rise ease-out both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 70%;
+    }
+
+    .cards svg:has(.build-ring) {
+      view-timeline: --chart;
+    }
+
+    .cards .build-ring {
+      animation: draw linear both;
+      animation-timeline: --chart;
+      animation-range: entry 60% cover 40%;
+    }
+  }
+}
+
+/* --- From card to card: the one being left sinks back and fades, then the next one's parts come in one after another,
+   from the side it came from. card-dots.tsx sets data-card, and card-circuits.tsx draws the backgrounds. --- */
+@variant cards {
+  @media (prefers-reduced-motion: no-preference) {
+    .cards > section[data-card] {
+      & .rise-on-scroll {
+        animation: none;
+        transition: opacity 0.2s, translate 0.2s;
+      }
+
+      & .build-ring {
+        animation: none;
+      }
+    }
+
+    .cards > section:is([data-card="before"], [data-card="after"]) {
+      --from: 3rem;
+
+      & .rise-on-scroll {
+        opacity: 0;
+        translate: 0 var(--from);
+      }
+    }
+
+    .cards > section[data-card="before"] {
+      --from: -3rem;
+    }
+
+    .cards > section[data-card="current"] {
+      & .rise-on-scroll {
+        transition: opacity 0.45s ease-out, translate 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+        transition-delay: var(--wait, 0s);
+      }
+
+      /* First the crest, then the plates around it. */
+      & .about-plate { --wait: 0.2s; }
+      & .about-plate:not([data-main]) { --wait: 0.32s; }
+
+      /* A list's parts follow each other. --first is when its first one starts. */
+      & li.rise-on-scroll {
+        --wait: calc(var(--first, 0.08s) + 0.09s * var(--nth, 0));
+      }
+
+      & li:nth-child(2) { --nth: 1; }
+      & li:nth-child(3) { --nth: 2; }
+      & li:nth-child(4) { --nth: 3; }
+      & li:nth-child(5) { --nth: 4; }
+
+      /* The chart is drawn once around, and each difficulty shows up when the ring gets to its part. */
+      & .build-ring {
+        animation: draw 1.1s 0.3s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+      }
+
+      & .build-row {
+        animation: show 0.4s calc(0.35s + 0.5s * var(--start)) ease-out backwards;
+      }
+    }
+
+    @supports (animation-timeline: view()) {
+      .cards > section {
+        view-timeline: --card;
+      }
+
+      /* Not while the opening plays, which has its own way of showing the first card. */
+      html:not([data-intro="play"]) .cards > section {
+        animation: fade-away linear forwards;
+        animation-timeline: view();
+        animation-range: exit 15% exit 100%;
+      }
+
+      html:not([data-intro="play"]) .cards > section > :not(script, .card-circuits) {
+        animation: sink-back linear forwards;
+        animation-timeline: --card;
+        animation-range: exit 0% exit 100%;
+      }
+    }
+  }
+}
+
+@keyframes fade-away {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes sink-back {
+  from { scale: 1; }
+  to { scale: 0.8; }
+}
+
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes show {
+  from { opacity: 0; translate: -0.75rem 0; }
+}
+
+@keyframes breathe {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+@keyframes light-up {
+  from { scale: 1 0; }
+  to { scale: 1 1; }
+}
+
+@keyframes rise {
+  from { opacity: 0; translate: 0 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

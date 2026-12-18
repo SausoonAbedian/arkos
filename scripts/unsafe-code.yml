@@ -1,0 +1,19 @@
+# Two dangers that the public rules miss. Used by check.mjs.
+rules:
+  - id: raw-html
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: This puts text into the page as HTML, so a visitor's browser would run whatever is in it. Show it as plain text.
+    pattern-either:
+      - pattern: <$TAG ... dangerouslySetInnerHTML={...} ... />
+      - pattern: $ELEMENT.innerHTML = $TEXT
+      - pattern: $ELEMENT.outerHTML = $TEXT
+      - pattern: $ELEMENT.insertAdjacentHTML(...)
+  - id: starts-a-program
+    languages: [csharp]
+    severity: ERROR
+    message: This starts another program on the server. The API has no need to.
+    pattern-either:
+      - pattern: new Process()
+      - pattern: new ProcessStartInfo(...)
+      - pattern: Process.Start(...)

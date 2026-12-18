@@ -1,0 +1,128 @@
+// node scripts/check.mjs            Runs every check on this machine, for what is committed right now.
+// node scripts/check.mjs secrets    Only looks for passwords and keys. The pre-push hook does this.
+//
+// The result is kept in .checks, under the commit it belongs to. Needs Docker, .NET and Node.
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+const only = process.argv[2];
+
+/** Runs one command and returns everything it wrote. Commands are fixed text, so nothing from outside gets into a shell. */
+function run(command, folder = ".") {
+  // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
+  const { status, stdout, stderr, error } = spawnSync(command, { cwd: join(root, folder), shell: true, encoding: "utf8", maxBuffer: 1 << 28, env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" } });
+  const output = `${stdout ?? ""}${stderr ?? ""}${error ?? ""}`.replace(/\u001b\[[0-9;]*m/g, "");
+  return { ok: status === 0, output };
+}
+
+/** Runs commands until one fails. `detail` finds the number worth showing in the output of the last. */
+function all(commands, detail) {
+  let output = "";
+  for (const [command, folder] of commands) {
+    const result = run(command, folder);
+    output = result.output;
+    if (!result.ok) return { ok: false, detail: `Failed: ${command}`, output };
+  }
+  return { ok: true, detail: detail(output), output };
+}
+
+const RULES = ["default", "security-audit", "csharp", "typescript", "react", "github-actions", "dockerfile", "docker-compose"];
+const site = "docker compose -f compose.yaml -f compose.test.yaml";
+
+const checks = {
+  secrets: {
+    name: "Leaked secrets",
+    covers: "Passwords and keys anywhere in the repository's history",
+    run: () =>
+      all(
+        [
+          [
+            `docker run --rm -v "${root}:/repo:ro" zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner`,
+          ],
+        ],
+        () => "Nothing found",
+      ),
+  },
+  unsafe: {
+    name: "Unsafe code",
+    covers: "Known dangerous patterns in the C#, TypeScript, Docker and GitHub files",
+    // Nothing is sent anywhere. Only the rules are downloaded, so that new dangers are known about.
+    run: () =>
+      all(
+        [
+          [
+            `docker run --rm -v "${root}:/src:ro" semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 semgrep scan --error --quiet --metrics=off --disable-version-check ${RULES.map((rules) => `--config p/${rules}`).join(" ")} --config /src/scripts/unsafe-code.yml --exclude private --exclude design /src`,
+          ],
+        ],
+        () => "Nothing found",
+      ),
+  },
+  packages: {
+    name: "Vulnerable packages",
+    covers: "Known security holes in every package in use",
+    run: () => {
+      const result = all([["npm audit --audit-level=moderate", "frontend"], ["dotnet restore --locked-mode", "backend"], ["dotnet list package --vulnerable --include-transitive --format json", "backend"]], () => "Nothing found");
+      // This command succeeds even when it finds something.
+      return result.ok && /"severity"/.test(result.output) ? { ...result, ok: false, detail: "A .NET package has a known security hole" } : result;
+    },
+  },
+  backend: {
+    name: "Backend tests",
+    covers: "The API's logic, and the API running against a real database",
+    run: () => all([["dotnet test -c Release", "backend"]], (output) => `${output.match(/succeeded: (\d+)/)?.[1]} tests passed`),
+  },
+  frontend: {
+    name: "Frontend tests",
+    covers: "Page components, code style and types",
+    run: () =>
+      all([["npm ci", "frontend"], ["npm run lint", "frontend"], ["npm run typecheck", "frontend"], ["npm test", "frontend"]], (output) => `${output.match(/Tests\s+(\d+) passed/)?.[1]} tests passed`),
+  },
+  site: {
+    name: "Whole-site tests",
+    covers: "The complete site in a real browser, at desktop and phone size",
+    // Starts from nothing: the test copy's own data is thrown away. It shares nothing with the dev site.
+    run: () =>
+      all(
+        [[`${site} down --volumes --remove-orphans`], [`${site} up --build --wait`], ["npx playwright install chromium", "frontend"], ["npm run e2e", "frontend"]],
+        (output) => `${output.match(/(\d+) passed/)?.[1]} tests passed${output.includes(" skipped") ? `, ${output.match(/(\d+) skipped/)[1]} skipped` : ""}`,
+      ),
+  },
+};
+
+if (only && !Object.hasOwn(checks, only)) {
+  console.error(`There is no check called "${only}". Choose one of: ${Object.keys(checks).join(", ")}`);
+  process.exit(2);
+}
+if (!only && git("status", "--porcelain")) {
+  console.error("Commit your changes first, so that what is checked is what gets merged.");
+  process.exit(2);
+}
+
+const commit = git("rev-parse", "HEAD");
+const results = [];
+for (const { name, covers, run: check } of only ? [checks[only]] : Object.values(checks)) {
+  process.stdout.write(`${name}… `);
+  const started = Date.now();
+  const { ok, detail, output } = check();
+  const seconds = Math.round((Date.now() - started) / 1000);
+  console.log(`${ok ? "passed" : "FAILED"}: ${detail} (${seconds} s)`);
+  if (!ok) console.log(`\n${output.trim().split("\n").slice(-60).join("\n")}\n`);
+  results.push({ name, covers, ok, detail, seconds });
+}
+
+const passed = results.every(({ ok }) => ok);
+if (!only) {
+  if (git("status", "--porcelain") || git("rev-parse", "HEAD") !== commit) {
+    console.error("The files changed while the checks ran, so the result doesn't count. Run them again.");
+    process.exit(2);
+  }
+  mkdirSync(join(root, ".checks"), { recursive: true });
+  // The tree is the content itself. A squashed merge is another commit with the same one.
+  writeFileSync(join(root, ".checks", `${commit}.json`), JSON.stringify({ commit, tree: git("rev-parse", "HEAD^{tree}"), at: new Date().toISOString(), passed, results }, null, 2));
+  console.log(passed ? `\nEvery check passed for ${commit.slice(0, 7)}.` : "\nAt least one check failed.");
+}
+process.exit(passed ? 0 : 1);

@@ -1,0 +1,213 @@
+using System.Net;
+using System.Net.Http.Json;
+using Arkos.Api.Admin;
+using Microsoft.EntityFrameworkCore;
+
+namespace Arkos.IntegrationTests;
+
+/// <summary>Each test gets its own API and database, because several of them lock or change the account.</summary>
+public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
+{
+    private static readonly Uri Session = new("/api/admin/session", UriKind.Relative);
+    private static readonly Uri Password = new("/api/admin/sign-in", UriKind.Relative);
+    private static readonly Uri Code = new("/api/admin/sign-in/code", UriKind.Relative);
+    private static readonly Uri SignOut = new("/api/admin/sign-out", UriKind.Relative);
+
+    private readonly ApiFixture _fixture = new(server);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync() => _fixture.InitializeAsync();
+
+    public ValueTask DisposeAsync() => _fixture.DisposeAsync();
+
+    [Fact]
+    public async Task Password_and_code_together_sign_in_and_signing_out_ends_it()
+    {
+        using var client = _fixture.CreateClient();
+
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(client));
+        Assert.Equal(HttpStatusCode.NoContent, await EnterCodeAsync(client));
+        Assert.Equal(new SessionResponse(ApiFixture.Email), await client.GetFromJsonAsync<SessionResponse>(Session, Ct));
+
+        await client.PostAsync(SignOut, null, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, Session));
+    }
+
+    [Fact]
+    public async Task Password_alone_does_not_sign_in()
+    {
+        using var client = _fixture.CreateClient();
+        await EnterPasswordAsync(client);
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, Session));
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterCodeAsync(client, "000000"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, Session));
+    }
+
+    [Fact]
+    public async Task Code_alone_does_not_sign_in()
+    {
+        using var client = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterCodeAsync(client));
+    }
+
+    [Fact]
+    public async Task Wrong_email_and_wrong_password_get_the_same_answer()
+    {
+        using var client = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterPasswordAsync(client, "wrong password here"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterPasswordAsync(client, email: "someone@example.test"));
+    }
+
+    [Fact]
+    public async Task Five_wrong_passwords_lock_the_account_even_for_the_right_one()
+    {
+        using var client = _fixture.CreateClient();
+        for (var i = 0; i < 5; i++)
+        {
+            await EnterPasswordAsync(client, "wrong password here");
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterPasswordAsync(client));
+    }
+
+    [Fact]
+    public async Task Five_wrong_codes_lock_the_account_too()
+    {
+        using var client = _fixture.CreateClient();
+        await EnterPasswordAsync(client);
+        for (var i = 0; i < 5; i++)
+        {
+            await EnterCodeAsync(client, "000000");
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterCodeAsync(client));
+    }
+
+    [Fact]
+    public async Task Too_many_attempts_from_one_address_are_turned_away()
+    {
+        using var client = _fixture.CreateClient();
+        HttpStatusCode last = default;
+        for (var i = 0; i < 11; i++)
+        {
+            last = await EnterPasswordAsync(client, email: "someone@example.test");
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, last);
+    }
+
+    [Fact]
+    public async Task Faking_addresses_does_not_get_around_the_limit()
+    {
+        HttpStatusCode last = default;
+        for (var i = 0; i < 41; i++)
+        {
+            using var client = _fixture.CreateClient();
+            client.DefaultRequestHeaders.Add("X-Forwarded-For", $"203.0.113.{i}");
+            last = await EnterPasswordAsync(client, email: "someone@example.test");
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, last);
+    }
+
+    [Fact]
+    public async Task Requests_without_the_websites_header_are_refused()
+    {
+        using var client = _fixture.CreateClient(asWebsite: false);
+        Assert.Equal(HttpStatusCode.Forbidden, await EnterPasswordAsync(client));
+    }
+
+    [Fact]
+    public async Task Sign_in_cookies_are_hidden_from_scripts_and_other_sites()
+    {
+        using var client = _fixture.CreateClient();
+        await EnterPasswordAsync(client);
+        var response = await client.PostAsJsonAsync(Code, new CodeRequest(Authenticator.CodeFor(_fixture.AuthenticatorKey)), Ct);
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), value => value.StartsWith("__Host-arkos-admin=", StringComparison.Ordinal));
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task An_account_without_an_authenticator_cannot_sign_in()
+    {
+        await _fixture.WithDatabaseAsync(db => db.Users.ExecuteUpdateAsync(set => set.SetProperty(user => user.TwoFactorEnabled, false), Ct));
+        using var client = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterPasswordAsync(client));
+    }
+
+    [Fact]
+    public async Task A_second_account_cannot_be_created()
+    {
+        var (exitCode, output) = await _fixture.RunCommandAsync(["create"], ["other@example.test"], ["another long password", "another long password"]);
+        Assert.Equal(1, exitCode);
+        Assert.Contains("already exists", output, StringComparison.Ordinal);
+        Assert.Equal(1, await _fixture.WithDatabaseAsync(db => db.Users.CountAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task Resetting_the_password_unlocks_the_account_and_retires_the_old_password()
+    {
+        using var client = _fixture.CreateClient();
+        for (var i = 0; i < 5; i++)
+        {
+            await EnterPasswordAsync(client, "wrong password here");
+        }
+
+        const string changed = "a different long password";
+        var (exitCode, output) = await _fixture.RunCommandAsync(["reset-password"], [], [changed, changed]);
+        Assert.True(exitCode == 0, output);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterPasswordAsync(client));
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(client, changed));
+    }
+
+    [Fact]
+    public async Task Resetting_the_authenticator_keeps_two_steps_and_retires_the_old_one()
+    {
+        var oldKey = _fixture.AuthenticatorKey;
+        var (exitCode, output) = await _fixture.RunCommandAsync(["reset-authenticator"], [], []);
+        Assert.True(exitCode == 0, output);
+
+        using var client = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(client));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, Session));
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterCodeAsync(client, Authenticator.CodeFor(oldKey)));
+        Assert.Equal(HttpStatusCode.NoContent, await EnterCodeAsync(client));
+    }
+
+    [Fact]
+    public async Task Short_or_mistyped_passwords_are_not_accepted()
+    {
+        var (tooShort, shortOutput) = await _fixture.RunCommandAsync(["reset-password"], [], ["short", "short"]);
+        var (mistyped, mistypedOutput) = await _fixture.RunCommandAsync(["reset-password"], [], ["a different long password", "a diferent long password"]);
+        Assert.Equal((1, 1), (tooShort, mistyped));
+        Assert.Contains("14", shortOutput, StringComparison.Ordinal);
+        Assert.Contains("don't match", mistypedOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Setup_that_never_gets_a_right_code_leaves_no_account()
+    {
+        await _fixture.WithDatabaseAsync(db => db.Users.ExecuteDeleteAsync(Ct));
+        var (exitCode, _) = await _fixture.RunCommandAsync(["create"], [ApiFixture.Email], [ApiFixture.Password, ApiFixture.Password], wrongCodes: true);
+        Assert.Equal(1, exitCode);
+        Assert.Equal(0, await _fixture.WithDatabaseAsync(db => db.Users.CountAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task The_database_model_has_no_change_without_a_migration() =>
+        Assert.False(await _fixture.WithDatabaseAsync(db => Task.FromResult(db.Database.HasPendingModelChanges())));
+
+    private static async Task<HttpStatusCode> EnterPasswordAsync(
+        HttpClient client, string password = ApiFixture.Password, string email = ApiFixture.Email) =>
+        (await client.PostAsJsonAsync(Password, new SignInRequest(email, password), Ct)).StatusCode;
+
+    private async Task<HttpStatusCode> EnterCodeAsync(HttpClient client, string? code = null) =>
+        (await client.PostAsJsonAsync(Code, new CodeRequest(code ?? Authenticator.CodeFor(_fixture.AuthenticatorKey)), Ct)).StatusCode;
+
+    private static async Task<HttpStatusCode> StatusAsync(HttpClient client, Uri address) =>
+        (await client.GetAsync(address, Ct)).StatusCode;
+}

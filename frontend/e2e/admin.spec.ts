@@ -1,0 +1,503 @@
+import { devices, type Cookie } from "@playwright/test";
+import { createAccount, signIn, type Account } from "./admin-account";
+import { expect, test, type Page } from "./browser";
+
+// These create an account and change content, so they only ever run against the local test copy of the site.
+test.skip(!!process.env.BASE_URL, "never runs against a real site");
+// Being turned away is expected here, and browsers log each refusal as an error.
+test.use({ allowedErrors: [/status of (401|404|409|413|415|422)/] });
+
+test.describe.configure({ mode: "serial" });
+
+let account: Account;
+let session: Cookie[];
+
+test.beforeAll(async ({ browser }) => {
+  account = await createAccount();
+  const context = await browser.newContext();
+  await signIn(await context.newPage(), account);
+  session = await context.cookies();
+  await context.close();
+});
+
+/** Signing in again for every test would run into the limit on sign-in attempts. */
+async function openAdmin(page: Page, area = "resume") {
+  await page.context().addCookies(session);
+  await page.goto(`/admin#${area}`);
+  await page.getByRole("button", { name: "Sign out" }).waitFor();
+}
+
+// Visitor pages arrive in a hidden container first, so their texts are looked for in "main", where people see them.
+const saved = (page: Page) => expect(page.getByRole("status").filter({ hasText: "Draft saved" })).toBeVisible({ timeout: 10_000 });
+
+/** A picture made in the browser, so no test files are needed. */
+const picture = (page: Page, width: number, height: number) =>
+  page.evaluate(
+    async ([w, h]) => {
+      const canvas = new OffscreenCanvas(w, h);
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#d4a24c";
+      context.fillRect(0, 0, w, h);
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    },
+    [width, height],
+  );
+
+test("a wrong password is turned away, without saying which part was wrong", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password").fill("not the right password");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "don't match" })).toBeVisible();
+});
+
+test("signing in takes the password and then a code, survives a reload, and signing out ends it", async ({ page, context }) => {
+  await signIn(page, account);
+  await page.reload();
+  await expect(page.getByText(account.email)).toBeVisible();
+
+  const cookie = (await context.cookies()).find(({ name }) => name === "__Host-arkos-admin");
+  expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Strict" });
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("a phone is turned away from Admin, by its page and by its API", async ({ browser }) => {
+  const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await phone.goto("/admin");
+  await expect(phone.getByRole("heading", { name: "Admin is for a computer" })).toBeVisible();
+  await expect(phone.getByLabel("Email")).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "Go to the homepage" })).toHaveAttribute("href", "/");
+  expect(await phone.evaluate(async () => (await fetch("/api/admin/session")).status)).toBe(403);
+  // Everything else answers a phone as before.
+  expect(await phone.evaluate(async () => (await fetch("/api/content/about")).status)).not.toBe(403);
+  await phone.context().close();
+});
+
+test("search engines are told to stay away from Admin", async ({ page, request }) => {
+  await page.goto("/admin");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /admin");
+});
+
+test("a resume is built from nested blocks, published, and downloaded", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/resume");
+  await expect(visitor.getByRole("main").getByText("This page is being built.")).toBeVisible();
+
+  await openAdmin(page);
+  await page.getByLabel("Your name").fill("Ani Petrosyan");
+  await page.getByLabel("What you do").fill("Backend engineer");
+  await page.getByLabel("Details line").fill("Yerevan, Armenia | ani@example.test");
+  await page.getByRole("button", { name: "Start with the usual resume sections" }).click();
+
+  const blocks = page.getByRole("navigation", { name: "Blocks" });
+  await blocks.getByRole("button", { name: "Experience" }).click();
+  await page.getByRole("button", { name: "Add a block inside" }).click();
+  await page.getByLabel("Title").fill("Example Works");
+  await page.getByLabel("From: year").fill("2021");
+  await page.getByLabel("From: month").selectOption("March");
+  await page.getByLabel("Still going on").check();
+  await page.getByLabel("Text", { exact: true }).fill("Led payments.\n\n- Cut costs by 40%");
+  await page.getByLabel("Skills or tags").fill("C#, PostgreSQL");
+  await page.getByRole("button", { name: "Add a block inside" }).click();
+  await page.getByLabel("Title").fill("Warehouse system");
+  // The last starter section is moved up one place.
+  await blocks.getByRole("button", { name: "Languages" }).click();
+  await page.getByRole("button", { name: "Move up" }).click();
+  await saved(page);
+
+  // Nothing is public before publishing, and a reload keeps the draft.
+  await visitor.reload();
+  await expect(visitor.getByRole("main").getByText("This page is being built.")).toBeVisible();
+  await page.reload();
+  await expect(blocks.getByRole("button")).toHaveText([
+    "Top of the page", "Experience", "Example Works", "Warehouse system", "Education", "Projects", "Languages", "Skills",
+  ]);
+
+  await page.getByRole("button", { name: "Preview page" }).click();
+  await expect(page.getByRole("heading", { name: "Ani Petrosyan" })).toBeVisible();
+  await expect(page.getByText("Mar 2021 – Present")).toBeVisible();
+  // Both files can be checked before anyone else sees them.
+  for (const [name, fileName] of [["Designed PDF", "Ani-Petrosyan-Resume-Designed.pdf"], ["Plain PDF", "Ani-Petrosyan-Resume.pdf"]]) {
+    const preview = page.waitForEvent("download");
+    await page.getByRole("button", { name }).click();
+    expect((await preview).suggestedFilename()).toBe(fileName);
+  }
+
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+
+  await visitor.reload();
+  await expect(visitor.getByRole("heading", { level: 1, name: "Ani Petrosyan" })).toBeVisible();
+  // The line under what they do, in their own words.
+  await expect(visitor.getByRole("main").getByText("Yerevan, Armenia | ani@example.test", { exact: true })).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Warehouse system" })).toBeVisible();
+  await expect(visitor.getByRole("listitem").filter({ hasText: /^Cut costs by 40%$/ })).toBeVisible();
+  // The resume comes as two PDFs: one designed to be looked at, one plain for the software that reads resumes.
+  for (const [name, fileName] of [["Designed PDF", "Ani-Petrosyan-Resume-Designed.pdf"], ["Plain PDF", "Ani-Petrosyan-Resume.pdf"]]) {
+    const download = visitor.waitForEvent("download");
+    await visitor.getByRole("link", { name }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(fileName);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString("utf8").startsWith("%PDF")).toBe(true);
+  }
+  await expect(visitor.getByRole("list", { name: "Download the resume" }).getByRole("link")).toHaveCount(2);
+  expect(await visitor.context().cookies()).toEqual([]);
+  await visitor.context().close();
+});
+
+test("an uploaded Markdown resume becomes a draft to check", async ({ page }) => {
+  await openAdmin(page);
+  const blocks = page.getByRole("navigation", { name: "Blocks" });
+  const before = await blocks.getByRole("button").allTextContents();
+  const choose = (name: string, content: string | Buffer) =>
+    page.getByLabel("Upload a Markdown file").setInputFiles({ name, mimeType: "text/markdown", buffer: Buffer.from(content) });
+
+  await choose("photo.md", Buffer.from([0x89, 0x50, 0x00, 0x01]));
+  await expect(page.getByRole("alert").filter({ hasText: "isn't a Markdown file" })).toBeVisible();
+
+  const resume = "# Narek Sargsyan\n**Tester**\n\nnarek@example.com\n\n## Work\n### Tester | Sample | 2020 - Present\n- Found bugs\n\nSkills: Patience, SQL\n";
+  await choose("narek.md", resume);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(await blocks.getByRole("button").allTextContents()).toEqual(before);
+
+  await choose("narek.md", resume);
+  await page.getByRole("button", { name: "Replace the draft" }).click();
+  // Straight to how it will look, with the line of contact details kept under the headline.
+  await expect(page.getByRole("heading", { name: "Narek Sargsyan" })).toBeVisible();
+  await expect(page.getByText("2020 – Present")).toBeVisible();
+  await expect(page.getByText("narek@example.com", { exact: true })).toBeVisible();
+  await saved(page);
+  await expect(page.getByText("Visitors see an older version")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Back to editing" }).click();
+  await expect(blocks.getByRole("button")).toHaveText(before);
+  await saved(page);
+});
+
+test("a removed block can be brought back, and blocks can be dragged", async ({ page }) => {
+  await openAdmin(page);
+  const blocks = page.getByRole("navigation", { name: "Blocks" });
+  await blocks.getByRole("button", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(blocks.getByRole("button", { name: "Projects" })).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(blocks.getByRole("button", { name: "Projects" })).toBeVisible();
+
+  await blocks.getByRole("button", { name: "Skills" }).dragTo(blocks.getByRole("button", { name: "Education" }), { targetPosition: { x: 60, y: 2 } });
+  await expect(blocks.getByRole("button")).toHaveText([
+    "Top of the page", "Experience", "Example Works", "Warehouse system", "Skills", "Education", "Projects", "Languages",
+  ]);
+  await saved(page);
+});
+
+test("a photo in the resume needs a description before visitors see it", async ({ page, browser }) => {
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Blocks" }).getByRole("button", { name: "Example Works" }).click();
+  const chooser = page.getByLabel("Add a photo");
+  await chooser.setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
+  await expect(page.getByText("That file can't be used.")).toBeVisible();
+  await chooser.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(await picture(page, 900, 600)) });
+  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+  await saved(page);
+
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Describe the photo, for people who can't see it.").first()).toBeVisible();
+  await page.getByLabel("What the photo shows").fill("A golden rectangle");
+  await saved(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/resume");
+  const photo = visitor.getByRole("main").getByRole("img", { name: "A golden rectangle" });
+  await photo.scrollIntoViewIfNeeded();
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await visitor.context().close();
+});
+
+test("About is a short form with a preview of the card, and the footer has an icon for each way to get in touch", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await openAdmin(page, "contact");
+  await page.getByLabel("Email address").fill("ani@example.test");
+  await page.getByLabel("GitHub").fill("github.com/ani");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Use the full address, starting with https://github.com/.")).toBeVisible();
+  await page.getByLabel("GitHub").fill("https://github.com/ani");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "About" }).click();
+  const part = (name: string) => page.getByRole("group", { name });
+  // What is suggested at first, and the names the card has around the crest.
+  await expect(part("Arkos box").getByLabel("Name")).toHaveValue("Arkos");
+  await part("Your box").getByLabel("Name").fill("Ani Petrosyan");
+  await part("Your box").getByLabel("Role").fill("Founder");
+  await part("Your box").getByLabel("Text").fill("Builds software that people rely on.");
+  // The preview has what was just typed. Nothing in it can be clicked or read aloud.
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.locator("[inert] h2")).toHaveText(["Arkos", "Ani Petrosyan", "Quality", "Speed"]);
+  await expect(page.locator("[inert]").getByText("Builds software that people rely on.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to editing" }).click();
+  // A part without words isn't shown.
+  await part("Right section").getByLabel("Title").fill("");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.locator("[inert] h2")).toHaveText(["Arkos", "Ani Petrosyan", "Quality"]);
+  await saved(page);
+  await page.reload();
+  await expect(part("Your box").getByLabel("Role")).toHaveValue("Founder");
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/");
+  const about = visitor.locator("#about");
+  await expect(about.getByRole("heading", { level: 2 })).toHaveText(["Arkos", "Ani Petrosyan", "Quality"]);
+  await expect(about.getByText("Founder", { exact: true })).toBeAttached();
+  // The card has no contact links of its own. They are icons in the footer, on every page, and only the ones filled in.
+  await expect(about.getByRole("link")).toHaveText(["More about me in my resume"]);
+  const touch = visitor.getByRole("contentinfo").getByRole("list", { name: "Get in touch" });
+  // A page keeps its footer for a few seconds, so the very first look at a page may still have the one from before.
+  const email = (address: string) =>
+    expect(async () => {
+      await visitor.reload();
+      await expect(touch.getByRole("link", { name: "Email" })).toHaveAttribute("href", `mailto:${address}`, { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+  await email("ani@example.test");
+  await expect(touch.getByRole("link")).toHaveCount(2);
+  const gitHub = touch.getByRole("link", { name: "GitHub" });
+  await expect(gitHub).toHaveAttribute("href", "https://github.com/ani");
+  await expect(gitHub).toHaveAttribute("target", "_blank");
+  await expect(touch.getByRole("link", { name: "Email" })).not.toHaveAttribute("target");
+
+  // The very next visit has a change, without waiting for the page that was kept.
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Contact" }).click();
+  await page.getByLabel("Email address").fill("hello@example.test");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  await email("hello@example.test");
+  await visitor.goto("/projects");
+  await email("hello@example.test");
+  await visitor.context().close();
+});
+
+test("projects are picked and ordered in Admin, and shown on the site", async ({ page, browser }) => {
+  await openAdmin(page);
+  const areas = page.getByRole("navigation", { name: "Admin" });
+  await areas.getByRole("link", { name: "Trackers" }).click();
+  await page.getByLabel("GitHub username").fill("https://github.com/ani-example");
+  await page.getByLabel("LeetCode username").fill("ani-example");
+  await page.getByLabel("How often to refresh").selectOption("Every 6 hours");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("region", { name: "GitHub" }).getByText(/^Updated/)).toBeVisible({ timeout: 15_000 });
+
+  await areas.getByRole("link", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "Add ledger to the site" }).click();
+  await page.getByRole("button", { name: "Add route-planner to the site" }).click();
+  await page.getByRole("button", { name: "Move route-planner up" }).click();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  // The three changes are saved one after another, and "Saved" already shows after the first.
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor.locator("#projects").getByRole("heading", { level: 3 })).toHaveText(["route-planner", "ledger"], { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  // Languages arrive a moment after a project is added.
+  await expect(async () => {
+    await visitor.goto("/projects");
+    await expect(visitor.getByRole("main").getByText("C# 90%")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["route-planner", "ledger"]);
+  await expect(visitor.getByText("Scribbles")).toBeHidden();
+  await expect(visitor.getByRole("main").getByText(/^Updated .* Checked every 6 hours\.$/)).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "View the code: ledger" })).toHaveAttribute("href", "https://github.com/ani-example/ledger");
+  await visitor.context().close();
+});
+
+test("LeetCode shows recent solves at first, and everything once there is a session", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const visitor = await (await browser.newContext()).newPage();
+  // The first collection started when the username was saved, in the test before, and may still be running.
+  await expect(async () => {
+    await visitor.goto("/leetcode");
+    await expect(visitor.getByRole("img", { name: "3 problems solved: 33% easy, 33% medium, 33% hard" })).toBeVisible({ timeout: 1000 });
+    await expect(visitor.getByRole("main").getByText("Showing 2 of 3 so far.")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Trackers" }).click();
+  await page.getByLabel("LEETCODE_SESSION").fill("too short");
+  await page.getByRole("button", { name: "Save session" }).click();
+  await expect(page.getByText("That doesn't look like a LeetCode session.")).toBeVisible();
+  await page.getByLabel("LEETCODE_SESSION").fill("made-up-session-for-browser-tests");
+  await page.getByRole("button", { name: "Save session" }).click();
+  await expect(page.getByText("A session is saved.")).toBeVisible();
+  await expect(page.getByLabel("LEETCODE_SESSION")).toHaveValue("");
+
+  // The list of problems is saved first, and then each problem's history, one by one. The failed tries come with
+  // the history, so the page is complete once every problem shows its own.
+  const problems = visitor.getByRole("table").last();
+  await expect(async () => {
+    await visitor.reload();
+    await expect(problems.locator("tbody tr > :last-child")).toHaveText(["1", "1", "1"], { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+  // Each column's heading sorts and filters it.
+  await visitor.getByRole("button", { name: "Sort and filter No." }).click();
+  await visitor.getByRole("button", { name: "Smallest first" }).click();
+  await expect(problems.locator("tbody tr").first()).toContainText("Two Sum");
+  await expect(problems.getByRole("columnheader", { name: "No." })).toHaveAttribute("aria-sort", "ascending");
+  await visitor.getByLabel("Exactly").fill("146");
+  await expect(visitor.getByRole("status").filter({ hasText: "1 of 3 problems" })).toBeVisible();
+  await visitor.keyboard.press("Escape");
+  await expect(visitor.getByLabel("Exactly")).toBeHidden();
+  // One accepted submission and one failed try, each in its own column.
+  await expect(problems.locator("tbody tr").first().getByRole("cell")).toHaveText(["146", /^LRU Cache/, "Medium", /\d{4}/, "1", "1"]);
+  await visitor.getByRole("button", { name: "LRU Cache" }).click();
+  const history = visitor.getByRole("list", { name: "Submissions to LRU Cache" });
+  await expect(history.getByRole("listitem")).toHaveCount(2);
+  await expect(history).toContainText("Wrong Answer");
+  await expect(history).toContainText("C# · 71 ms · 44 MB");
+  await visitor.getByRole("button", { name: "Clear all filters" }).click();
+  await expect(visitor.getByRole("status").filter({ hasText: "3 problems" })).toBeVisible();
+  await visitor.getByRole("button", { name: "Sort and filter Difficulty" }).click();
+  await visitor.getByRole("checkbox", { name: "Hard" }).check();
+  await expect(visitor.getByRole("button", { name: "Trapping Rain Water" })).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Two Sum" })).toBeHidden();
+  // A phone has no room for the last three columns. Their values are under each name, and "More filters" sorts and filters by them.
+  const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await phone.goto("/leetcode");
+  const list = phone.getByRole("table").last();
+  await expect(list.getByRole("columnheader", { name: "Failed" })).toBeHidden();
+  await phone.getByRole("button", { name: "More filters" }).click();
+  // Last solved is open at first.
+  await phone.getByRole("button", { name: "Oldest first" }).click();
+  await expect(list.locator("tbody tr").first()).toContainText("Trapping Rain Water");
+  await expect(list.locator("tbody tr").first()).toContainText("1 accepted");
+  await expect(list.locator("tbody tr").first()).toContainText("1 failed");
+  await phone.getByRole("button", { name: "Failed", exact: true }).click();
+  await expect(phone.getByRole("button", { name: "Oldest first" })).toBeHidden();
+  await phone.getByLabel("Exactly").fill("0");
+  await expect(phone.getByText("No problem fits these filters.")).toBeVisible();
+  await phone.getByLabel("Exactly").fill("1");
+  await expect(phone.getByRole("status").filter({ hasText: /^3 problems$/ })).toBeVisible();
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await phone.context().close();
+  // The homepage asks for news every half a minute.
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor.locator("#leetcode").getByRole("listitem").filter({ hasText: "Trapping Rain Water" })).toBeAttached({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  expect(await visitor.context().cookies()).toEqual([]);
+  await visitor.context().close();
+});
+
+test("visits and downloads are counted, and can be exported", async ({ page, browser }) => {
+  const visitor = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await visitor.goto("/projects");
+  await visitor.getByRole("button", { name: "Menu" }).click();
+  await visitor.getByRole("navigation").getByRole("link", { name: "Resume" }).click();
+  await expect(visitor.getByRole("link", { name: "Plain PDF" })).toBeVisible();
+  const download = visitor.waitForEvent("download");
+  await visitor.getByRole("link", { name: "Plain PDF" }).click();
+  await download;
+  expect(await visitor.context().cookies()).toEqual([]);
+  await visitor.context().close();
+
+  await openAdmin(page);
+  await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Visits" }).click();
+  const row = (table: string, name: string) => page.getByRole("table", { name: table }).getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
+  await expect(row("Pages", "Projects")).toBeVisible();
+  await expect(row("Countries", "Armenia")).toBeVisible();
+  await expect(row("Devices", "Phone")).toBeVisible();
+  await expect(row("Resume downloads", "Plain PDF")).toBeVisible();
+
+  const csv = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download as CSV" }).click();
+  expect((await csv).suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
+});
+
+test("the headline and the subheadline are changed in Admin, and can't be empty", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await openAdmin(page, "");
+  // It is the first area, and the one Admin opens with.
+  await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link").first()).toHaveText("Homepage");
+  const headline = page.getByLabel("Headline", { exact: true });
+  const subheadline = page.getByLabel("Subheadline", { exact: true });
+  await expect(headline).toHaveValue("Built to lead");
+  const original = await subheadline.inputValue();
+  const save = () => page.getByRole("button", { name: "Save" }).click();
+  const isSaved = () => expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+
+  const context = await browser.newContext();
+  const visitor = await context.newPage();
+  const visitorSees = async (title: string, text: string) => {
+    await visitor.goto("/");
+    await expect(visitor).toHaveTitle(`Arkos: ${title}`);
+    await expect(visitor.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(visitor.getByRole("main").getByText(text, { exact: true })).toBeAttached();
+  };
+
+  await headline.fill("Test headline");
+  await expect(page.getByText("shows “Arkos: Test headline”")).toBeVisible();
+  await subheadline.fill("Test subheadline");
+  await save();
+  await isSaved();
+  await visitorSees("Test headline", "Test subheadline");
+
+  for (const [field, name, text] of [[headline, "headline", "Test headline"], [subheadline, "subheadline", "Test subheadline"]] as const) {
+    await field.fill("   ");
+    await save();
+    await expect(page.getByText(`The ${name} can't be empty.`)).toBeVisible();
+    await expect(page.getByText("Not saved: something is still empty.")).toBeVisible();
+    await expect(field).toBeFocused();
+    await visitorSees("Test headline", "Test subheadline");
+    await field.fill(text);
+  }
+
+  await headline.fill("Built to lead");
+  await subheadline.fill(original);
+  await save();
+  await isSaved();
+  await visitorSees("Built to lead", original);
+  await page.reload();
+  await expect(headline).toHaveValue("Built to lead");
+  await context.close();
+});
+
+test("only the admin can make the site drop the pages it keeps", async ({ request }) => {
+  expect((await request.post("/admin/refresh", { headers: { "X-Arkos-Admin": "1" } })).status()).toBe(401);
+});
+
+test("large photos get through, and ones over 10 MB are refused", async ({ page }) => {
+  await openAdmin(page);
+  const send = (bytes: number) =>
+    page.evaluate(async (size) => {
+      // Random bytes don't compress, so this reaches the API at full size.
+      const body = new Uint8Array(size);
+      for (let at = 0; at < size; at += 65_536) crypto.getRandomValues(body.subarray(at, Math.min(at + 65_536, size)));
+      return (await fetch("/api/admin/photos", { method: "POST", headers: { "X-Arkos-Admin": "1" }, body })).status;
+    }, bytes);
+  // Not a photo, so 415 proves that all of it arrived and was looked at.
+  expect(await send(10 * 1024 * 1024 - 10)).toBe(415);
+  expect(await send(10 * 1024 * 1024 + 10)).toBe(413);
+});
+
+test("two windows can't overwrite each other", async ({ page, context }) => {
+  await openAdmin(page);
+  const other = await context.newPage();
+  await other.goto("/admin#resume");
+  await other.getByLabel("What you do").fill("Changed in the other window");
+  await saved(other);
+  await page.getByLabel("What you do").fill("Changed here");
+  await expect(page.getByText("this page was changed in another window")).toBeVisible();
+  await page.getByRole("button", { name: "Load the newer version" }).click();
+  await expect(page.getByLabel("What you do")).toHaveValue("Changed in the other window");
+});
