@@ -323,15 +323,27 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
     await visitor.reload();
     await expect(visitor.getByRole("main").getByText("Trapping Rain Water")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await visitor.getByLabel("Search by number or name").fill("146");
+  // Each column's heading sorts and filters it.
+  const problems = visitor.getByRole("table").last();
+  await visitor.getByRole("button", { name: "Sort and filter No." }).click();
+  await visitor.getByRole("button", { name: "Smallest first" }).click();
+  await expect(problems.locator("tbody tr").first()).toContainText("Two Sum");
+  await expect(problems.getByRole("columnheader", { name: "No." })).toHaveAttribute("aria-sort", "ascending");
+  await visitor.getByLabel("Exactly").fill("146");
   await expect(visitor.getByRole("status").filter({ hasText: "1 of 3 problems" })).toBeVisible();
+  await visitor.keyboard.press("Escape");
+  await expect(visitor.getByLabel("Exactly")).toBeHidden();
+  // One accepted submission and one other try, each in its own column.
+  await expect(problems.locator("tbody tr").first().getByRole("cell")).toHaveText(["146", "LRU Cache", "Medium", /\d{4}/, "1", "1"]);
   await visitor.getByRole("button", { name: "LRU Cache" }).click();
   const history = visitor.getByRole("list", { name: "Submissions to LRU Cache" });
   await expect(history.getByRole("listitem")).toHaveCount(2);
   await expect(history).toContainText("Wrong Answer");
   await expect(history).toContainText("C# · 71 ms · 44 MB");
-  await visitor.getByLabel("Search by number or name").fill("");
-  await visitor.getByRole("button", { name: "Hard", exact: true }).click();
+  await visitor.getByRole("button", { name: "Clear all filters" }).click();
+  await expect(visitor.getByRole("status").filter({ hasText: "3 problems" })).toBeVisible();
+  await visitor.getByRole("button", { name: "Sort and filter Difficulty" }).click();
+  await visitor.getByRole("checkbox", { name: "Hard" }).check();
   await expect(visitor.getByRole("button", { name: "Trapping Rain Water" })).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Two Sum" })).toBeHidden();
   // The homepage asks for news every half a minute.

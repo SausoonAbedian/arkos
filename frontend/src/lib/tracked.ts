@@ -20,7 +20,8 @@ export type ProjectsPage = Tracked & { projects: Project[] };
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 export type Counts = Record<Difficulty, number>;
-export type Problem = { number: number; slug: string; title: string; difficulty: Difficulty; lastSolvedAt: string; submissions: number };
+/** `accepted` and `others` count its submissions: the ones that solved it, and the tries that did not. */
+export type Problem = { number: number; slug: string; title: string; difficulty: Difficulty; lastSolvedAt: string; accepted: number; others: number };
 export type LeetCodePage = Tracked & { solved: Counts; available: Counts; problems: Problem[] };
 export type Submission = { at: string; result: string; language?: string | null; runtime?: string | null; memory?: string | null };
 
@@ -30,16 +31,6 @@ export function languageShares(languages: Project["languages"]): { name: string;
   if (total === 0) return [];
   const shares = languages.map(({ name, bytes }) => ({ name, percent: Math.round((bytes / total) * 100) }));
   return shares.filter(({ percent }, i) => percent >= 1 || i === 0);
-}
-
-/** Finds problems by number, or by any part of the name. */
-export function findProblems(problems: Problem[], search: string, difficulty?: Difficulty): Problem[] {
-  const wanted = search.trim().toLowerCase().replace(/^#/, "");
-  return problems.filter(
-    (problem) =>
-      (!difficulty || problem.difficulty === difficulty) &&
-      (wanted === "" || (/^\d+$/.test(wanted) ? String(problem.number).startsWith(wanted) : problem.title.toLowerCase().includes(wanted))),
-  );
 }
 
 /** Where each part of the ring starts and how long it is, as shares of the whole. */
