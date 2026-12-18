@@ -29,6 +29,8 @@ function seedFrom(name: string): number {
  *
  * The traces are a picture of their own under the processor's. They light up under the mouse, and if the processor were
  * in the same picture, browsers would redraw it for that, with its gold in another shade for as long as the fade lasts.
+ * The processor is a picture of its own too: it is as large as the circuit around it, but in a wide, low space it stays
+ * small enough to fit (.project-chip in globals.css).
  */
 export function ProjectCircuit({ project, fill = false }: { project: Pick<Project, "name" | "description" | "topics">; fill?: boolean }) {
   const { name } = project;
@@ -47,11 +49,17 @@ export function ProjectCircuit({ project, fill = false }: { project: Pick<Projec
     strokeLinejoin: "round",
   } as const;
   return (
-    <div aria-hidden className={`relative ${fill ? "size-full" : "aspect-[8/5] w-full"}`}>
+    <div aria-hidden className={`project-picture relative overflow-hidden ${fill ? "size-full" : "aspect-[8/5] w-full"}`}>
       <svg {...picture} className="absolute inset-0 size-full opacity-55 transition-opacity duration-700 ease-out will-change-[opacity] group-hover:opacity-100">
         <path d={path} />
       </svg>
       <svg {...picture} className="absolute inset-0 size-full">
+        {traces.map(({ points, pad }, i) => {
+          const [x, y] = points[points.length - 1];
+          return <circle key={i} cx={x} cy={y} r="2.6" fill={pad === "dot" ? "var(--color-gold)" : "var(--color-ink)"} />;
+        })}
+      </svg>
+      <svg {...picture} preserveAspectRatio={undefined} className="project-chip">
         <defs>
           <linearGradient id={metal} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#8a6426" />
@@ -66,10 +74,6 @@ export function ProjectCircuit({ project, fill = false }: { project: Pick<Projec
             <stop offset="1" stopColor="var(--color-amber)" />
           </linearGradient>
         </defs>
-        {traces.map(({ points, pad }, i) => {
-          const [x, y] = points[points.length - 1];
-          return <circle key={i} cx={x} cy={y} r="2.6" fill={pad === "dot" ? "var(--color-gold)" : "var(--color-ink)"} />;
-        })}
         <g className="drop-shadow-[0_0_22px_rgb(255_184_74/0.5)]" stroke={`url(#${metal})`}>
           <path d={legs} strokeWidth="5" />
           <rect x={-CHIP} y={-CHIP} width={2 * CHIP} height={2 * CHIP} rx="9" fill="var(--color-ink)" strokeWidth="3" />
