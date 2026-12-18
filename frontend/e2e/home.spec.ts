@@ -127,9 +127,11 @@ test.describe("the homepage card by card", () => {
       await page.goto("/");
       await page.keyboard.press("Escape");
       await page.mouse.move(width / 2, height / 2);
-      // The first turns may come before the page's code has loaded. Until then they change nothing.
+      // The first turns may come before the page's code has loaded. Until then they change nothing. Once the page has
+      // left the top, a turn has been taken: on a busy machine the glide can outlast the wait, and another turn then
+      // would move one card too far.
       await expect(async () => {
-        await page.mouse.wheel(0, 100);
+        if ((await page.evaluate(() => scrollY)) === 0) await page.mouse.wheel(0, 100);
         await expect.poll(() => cardInView(page), { timeout: 2000 }).toBe(1);
       }).toPass();
       for (const [turn, card] of [[100, 2], [100, 3], [100, 3], [-100, 2], [-100, 1], [-100, 0]]) {
@@ -137,7 +139,7 @@ test.describe("the homepage card by card", () => {
         await page.waitForTimeout(800);
         await page.mouse.wheel(0, turn);
         await page.waitForTimeout(800);
-        expect(await cardInView(page)).toBe(card);
+        await expect.poll(() => cardInView(page)).toBe(card);
         // Everything in the card has finished coming in, and the card itself isn't fading away.
         const section = page.locator("main > section").nth(card);
         await expect(section).toHaveCSS("opacity", "1");

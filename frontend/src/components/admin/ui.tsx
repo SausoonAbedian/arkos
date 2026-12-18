@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 const focus = "outline-offset-2";
@@ -19,6 +20,21 @@ export function QuietButton({ className = "", ...props }: ComponentProps<"button
       {...props}
       className={`${focus} border border-gold/35 px-3 py-2 text-sm transition-colors hover:border-gold hover:text-amber disabled:pointer-events-none disabled:opacity-35 ${className}`}
     />
+  );
+}
+
+/** A button that shows an icon. What it does is read out, and shown when the mouse rests on it. */
+export function IconButton({ icon: Icon, label, ...props }: { icon: LucideIcon; label: string } & Omit<ComponentProps<"button">, "children" | "aria-label" | "title">) {
+  return (
+    <button
+      type="button"
+      {...props}
+      aria-label={label}
+      title={label}
+      className={`${focus} grid size-11 place-items-center text-ivory/75 transition-colors hover:bg-gold/15 hover:text-amber disabled:pointer-events-none disabled:opacity-25`}
+    >
+      <Icon aria-hidden size={24} strokeWidth={1.75} />
+    </button>
   );
 }
 

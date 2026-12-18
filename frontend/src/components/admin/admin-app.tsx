@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -11,7 +12,7 @@ import { ProjectsPicker } from "./projects-picker";
 import { ResumeEditor } from "./resume-editor";
 import { SignIn } from "./sign-in";
 import { TrackersPanel } from "./trackers-panel";
-import { QuietButton } from "./ui";
+import { IconButton, QuietButton } from "./ui";
 import { VisitsPanel } from "./visits-panel";
 
 type Session = { email: string };
@@ -77,9 +78,9 @@ export function AdminApp() {
           <Link href="/" aria-label="Arkos, home" className="py-3">
             <Image src="/arkos-wordmark.svg" alt="" width={127} height={22} unoptimized priority />
           </Link>
-          <div className="flex items-center gap-5 text-sm">
+          <div className="flex items-center gap-3 text-sm">
             <span className="hidden text-ash sm:inline">{session.email}</span>
-            <QuietButton onClick={() => adminFetch("/sign-out", { method: "POST" }).finally(check)}>Sign out</QuietButton>
+            <IconButton icon={LogOut} label="Sign out" onClick={() => adminFetch("/sign-out", { method: "POST" }).finally(check)} />
           </div>
         </div>
       </header>

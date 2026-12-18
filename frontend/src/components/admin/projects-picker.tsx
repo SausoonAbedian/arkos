@@ -1,9 +1,10 @@
 "use client";
 
+import { ChevronDown, ChevronUp, EyeOff, Plus } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
 import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
-import { QuietButton } from "./ui";
+import { IconButton } from "./ui";
 import { useTrackers } from "./use-trackers";
 
 type Repository = { id: number; name: string; description: string | null; isFork: boolean; isArchived: boolean; pushedAt: string; position: number | null };
@@ -66,15 +67,9 @@ export function ProjectsPicker() {
         <ol aria-label="On the site" className="mt-4">
           {shown.map((repository, i) => (
             <Row key={repository.id} repository={repository}>
-              <QuietButton aria-label={`Move ${repository.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                Up
-              </QuietButton>
-              <QuietButton aria-label={`Move ${repository.name} down`} disabled={i === shown.length - 1} onClick={() => move(i, 1)}>
-                Down
-              </QuietButton>
-              <QuietButton aria-label={`Take ${repository.name} off the site`} onClick={() => save(shown.filter(({ id }) => id !== repository.id))}>
-                Take off
-              </QuietButton>
+              <IconButton icon={ChevronUp} label={`Move ${repository.name} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+              <IconButton icon={ChevronDown} label={`Move ${repository.name} down`} disabled={i === shown.length - 1} onClick={() => move(i, 1)} />
+              <IconButton icon={EyeOff} label={`Take ${repository.name} off the site`} onClick={() => save(shown.filter(({ id }) => id !== repository.id))} />
             </Row>
           ))}
         </ol>
@@ -85,9 +80,7 @@ export function ProjectsPicker() {
         <ul aria-label="Your other public repositories" className="mt-4">
           {hidden.map((repository) => (
             <Row key={repository.id} repository={repository}>
-              <QuietButton aria-label={`Add ${repository.name} to the site`} onClick={() => save([...shown, repository])}>
-                Add
-              </QuietButton>
+              <IconButton icon={Plus} label={`Add ${repository.name} to the site`} onClick={() => save([...shown, repository])} />
             </Row>
           ))}
         </ul>
@@ -108,7 +101,7 @@ function Row({ repository, children }: { repository: Repository; children: React
           Last change <LocalTime at={repository.pushedAt} />
         </p>
       </div>
-      <div className="flex gap-2">{children}</div>
+      <div className="flex gap-1">{children}</div>
     </li>
   );
 }
