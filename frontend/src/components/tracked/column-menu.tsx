@@ -8,7 +8,7 @@ import { DifficultyMark } from "./difficulty";
 const { leetcode } = en;
 const field = "w-full border border-ivory/20 bg-ink px-2.5 py-1.5 text-base text-ivory [color-scheme:dark] hover:border-gold/50 focus:border-gold focus-visible:outline-none";
 /** Menus of the columns on the right open towards the left, so they stay on the page. */
-const OPENS_LEFT: Column[] = ["accepted", "others"];
+const OPENS_LEFT: Column[] = ["accepted", "failed"];
 
 type Props = {
   column: Column;
@@ -31,14 +31,13 @@ export function ColumnMenu({ column, filters, sort, open, className = "", onTogg
   const sorted = sort.column === column;
   const filtered = isFiltered(filters, column);
   const right = OPENS_LEFT.includes(column);
-  const set = (value: Filters[Column]) => onFilter({ ...filters, [column]: value });
   return (
     <th scope="col" data-column-menu={column} aria-sort={sorted ? (sort.descending ? "descending" : "ascending") : undefined} className={`relative py-3 pr-3 font-normal last:pr-0 ${className}`}>
       <button
         type="button"
         aria-label={leetcode.menu(label)}
         aria-expanded={open}
-        title={column === "accepted" || column === "others" ? leetcode.counted[column] : undefined}
+        title={column === "accepted" || column === "failed" ? leetcode.counted[column] : undefined}
         onClick={onToggle}
         className={`group flex items-center gap-1.5 outline-offset-4 transition-colors hover:text-ivory ${right ? "ml-auto" : ""} ${open || sorted || filtered ? "text-ivory" : ""}`}
       >
@@ -48,56 +47,71 @@ export function ColumnMenu({ column, filters, sort, open, className = "", onTogg
       </button>
       {open && (
         <div role="group" aria-label={leetcode.menu(label)} className={`absolute top-full z-20 w-72 border border-gold/40 bg-board p-4 text-base text-ivory shadow-[0_18px_40px_rgb(0_0_0/0.6)] ${right || column === "difficulty" ? "right-0" : "left-0"} ${column === "difficulty" ? "sm:right-auto sm:left-0" : ""}`}>
-          <div className="grid grid-cols-2 gap-2">
-            {[false, true].map((descending) => {
-              const Icon = descending ? ArrowDownWideNarrow : ArrowUpNarrowWide;
-              const name = leetcode.sort[column][descending ? 1 : 0];
-              // The name is read out, and shown when the mouse rests on the button.
-              return (
-                <button
-                  key={String(descending)}
-                  type="button"
-                  aria-label={name}
-                  title={name}
-                  aria-pressed={sorted && sort.descending === descending}
-                  onClick={() => onSort({ column, descending })}
-                  className="grid place-items-center border border-gold/30 py-2 transition-colors hover:border-gold aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-ink"
-                >
-                  <Icon aria-hidden size={22} />
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-4 space-y-3 border-t border-gold/20 pt-4">
-            {(column === "number" || column === "accepted" || column === "others") && <Numbers value={filters[column]} onChange={set} />}
-            {column === "problem" && (
-              <Labelled text={leetcode.filter.contains}>
-                <input type="search" autoFocus value={filters.problem} onChange={(event) => set(event.target.value)} className={field} />
-              </Labelled>
-            )}
-            {column === "difficulty" &&
-              DIFFICULTIES.map((level) => (
-                <label key={level} className="flex cursor-pointer items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={filters.difficulty.includes(level)}
-                    onChange={(event) => set(DIFFICULTIES.filter((other) => (other === level ? event.target.checked : filters.difficulty.includes(other))))}
-                    className="size-4 accent-amber"
-                  />
-                  <DifficultyMark difficulty={level} />
-                  {leetcode.levels[level]}
-                </label>
-              ))}
-            {column === "lastSolved" && <Days value={filters.lastSolved} onChange={set} />}
-            {filtered && (
-              <button type="button" onClick={() => set(column === "problem" ? "" : column === "difficulty" ? [] : {})} className="text-sm text-amber underline decoration-gold/50 underline-offset-4 hover:decoration-amber">
-                {leetcode.filter.clear}
-              </button>
-            )}
-          </div>
+          <ColumnControls column={column} filters={filters} sort={sort} onSort={onSort} onFilter={onFilter} />
         </div>
       )}
     </th>
+  );
+}
+
+/**
+ * The two ways to sort a column and the filter that suits what it holds. Under a column's heading on wider screens, and
+ * under "More filters" on phones for the columns that have no room there.
+ */
+export function ColumnControls({ column, filters, sort, onSort, onFilter }: Pick<Props, "column" | "filters" | "sort" | "onSort" | "onFilter">) {
+  const sorted = sort.column === column;
+  const filtered = isFiltered(filters, column);
+  const set = (value: Filters[Column]) => onFilter({ ...filters, [column]: value });
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        {[false, true].map((descending) => {
+          const Icon = descending ? ArrowDownWideNarrow : ArrowUpNarrowWide;
+          const name = leetcode.sort[column][descending ? 1 : 0];
+          // The name is read out, and shown when the mouse rests on the button.
+          return (
+            <button
+              key={String(descending)}
+              type="button"
+              aria-label={name}
+              title={name}
+              aria-pressed={sorted && sort.descending === descending}
+              onClick={() => onSort({ column, descending })}
+              className="grid place-items-center border border-gold/30 py-2 transition-colors hover:border-gold aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-ink"
+            >
+              <Icon aria-hidden size={22} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 space-y-3 border-t border-gold/20 pt-4">
+        {(column === "number" || column === "accepted" || column === "failed") && <Numbers value={filters[column]} onChange={set} />}
+        {column === "problem" && (
+          <Labelled text={leetcode.filter.contains}>
+            <input type="search" autoFocus value={filters.problem} onChange={(event) => set(event.target.value)} className={field} />
+          </Labelled>
+        )}
+        {column === "difficulty" &&
+          DIFFICULTIES.map((level) => (
+            <label key={level} className="flex cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                checked={filters.difficulty.includes(level)}
+                onChange={(event) => set(DIFFICULTIES.filter((other) => (other === level ? event.target.checked : filters.difficulty.includes(other))))}
+                className="size-4 accent-amber"
+              />
+              <DifficultyMark difficulty={level} />
+              {leetcode.levels[level]}
+            </label>
+          ))}
+        {column === "lastSolved" && <Days value={filters.lastSolved} onChange={set} />}
+        {filtered && (
+          <button type="button" onClick={() => set(column === "problem" ? "" : column === "difficulty" ? [] : {})} className="text-sm text-amber underline decoration-gold/50 underline-offset-4 hover:decoration-amber">
+            {leetcode.filter.clear}
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 

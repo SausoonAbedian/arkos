@@ -338,8 +338,8 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await expect(visitor.getByRole("status").filter({ hasText: "1 of 3 problems" })).toBeVisible();
   await visitor.keyboard.press("Escape");
   await expect(visitor.getByLabel("Exactly")).toBeHidden();
-  // One accepted submission and one other try, each in its own column.
-  await expect(problems.locator("tbody tr").first().getByRole("cell")).toHaveText(["146", "LRU Cache", "Medium", /\d{4}/, "1", "1"]);
+  // One accepted submission and one failed try, each in its own column.
+  await expect(problems.locator("tbody tr").first().getByRole("cell")).toHaveText(["146", /^LRU Cache/, "Medium", /\d{4}/, "1", "1"]);
   await visitor.getByRole("button", { name: "LRU Cache" }).click();
   const history = visitor.getByRole("list", { name: "Submissions to LRU Cache" });
   await expect(history.getByRole("listitem")).toHaveCount(2);
@@ -351,6 +351,25 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await visitor.getByRole("checkbox", { name: "Hard" }).check();
   await expect(visitor.getByRole("button", { name: "Trapping Rain Water" })).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Two Sum" })).toBeHidden();
+  // A phone has no room for the last three columns. Their values are under each name, and "More filters" sorts and filters by them.
+  const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await phone.goto("/leetcode");
+  const list = phone.getByRole("table").last();
+  await expect(list.getByRole("columnheader", { name: "Failed" })).toBeHidden();
+  await phone.getByRole("button", { name: "More filters" }).click();
+  // Last solved is open at first.
+  await phone.getByRole("button", { name: "Oldest first" }).click();
+  await expect(list.locator("tbody tr").first()).toContainText("Trapping Rain Water");
+  await expect(list.locator("tbody tr").first()).toContainText("1 accepted");
+  await expect(list.locator("tbody tr").first()).toContainText("1 failed");
+  await phone.getByRole("button", { name: "Failed", exact: true }).click();
+  await expect(phone.getByRole("button", { name: "Oldest first" })).toBeHidden();
+  await phone.getByLabel("Exactly").fill("0");
+  await expect(phone.getByText("No problem fits these filters.")).toBeVisible();
+  await phone.getByLabel("Exactly").fill("1");
+  await expect(phone.getByRole("status").filter({ hasText: /^3 problems$/ })).toBeVisible();
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await phone.context().close();
   // The homepage asks for news every half a minute.
   await expect(async () => {
     await visitor.goto("/");

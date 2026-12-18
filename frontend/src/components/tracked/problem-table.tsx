@@ -1,10 +1,11 @@
 "use client";
 
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, ListFilter, X } from "lucide-react";
 import { Fragment, useDeferredValue, useEffect, useState } from "react";
 import { en } from "@/content/en";
 import { COLUMNS, isFiltered, NEWEST_FIRST, NO_FILTERS, showProblems, type Column, type Filters, type Sort } from "@/lib/problem-filter";
 import type { Problem, Submission } from "@/lib/tracked";
-import { ColumnMenu } from "./column-menu";
+import { ColumnControls, ColumnMenu } from "./column-menu";
 import { DifficultyMark } from "./difficulty";
 import { LocalTime } from "./local-time";
 
@@ -13,8 +14,10 @@ const AT_ONCE = 50;
 
 type History = Submission[] | "loading" | "failed";
 
-/** Columns that only fit on wider screens. */
-const HIDDEN: Partial<Record<Column, string>> = { lastSolved: "max-md:hidden", accepted: "max-md:hidden", others: "max-md:hidden" };
+/** Columns that only fit on wider screens. On phones their values are on a second line under the problem's name. */
+const HIDDEN: Partial<Record<Column, string>> = { lastSolved: "max-md:hidden", accepted: "max-md:hidden", failed: "max-md:hidden" };
+/** These are sorted and filtered under "More filters" on phones, where they have no heading to open. */
+const WITHOUT_HEADING = COLUMNS.filter((column) => HIDDEN[column]);
 
 /**
  * Every solved problem. Each column's heading sorts and filters it, the way a spreadsheet's does. Choosing a problem
@@ -24,6 +27,8 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [sort, setSort] = useState(NEWEST_FIRST);
   const [menu, setMenu] = useState<Column>();
+  const [more, setMore] = useState(false);
+  const [moreOpen, setMoreOpen] = useState<Column | undefined>(WITHOUT_HEADING[0]);
   const [limit, setLimit] = useState(AT_ONCE);
   const [open, setOpen] = useState<string>();
   const [histories, setHistories] = useState<Record<string, History>>({});
@@ -82,7 +87,43 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
             {leetcode.filter.clearAll}
           </button>
         )}
+        <button
+          type="button"
+          aria-expanded={more}
+          aria-controls="more-filters"
+          onClick={() => setMore(!more)}
+          className={`ml-auto flex items-center gap-2 border px-3 py-1.5 transition-colors md:hidden ${more || WITHOUT_HEADING.some((column) => isFiltered(filters, column)) ? "border-amber text-amber" : "border-gold/35 text-ivory"}`}
+        >
+          <ListFilter aria-hidden size={16} />
+          {leetcode.filter.more}
+        </button>
       </div>
+      {more && (
+        <div id="more-filters" className="mt-3 border border-gold/40 bg-board px-4 md:hidden">
+          {WITHOUT_HEADING.map((column) => {
+            const open = moreOpen === column;
+            return (
+              <section key={column} className="border-t border-gold/20 first:border-t-0">
+                <h3>
+                  <button type="button" aria-expanded={open} onClick={() => setMoreOpen(open ? undefined : column)} className="flex w-full items-center justify-between py-3 text-base">
+                    <span className="flex items-center gap-2">
+                      {leetcode.columns[column]}
+                      {sort.column === column && (sort.descending ? <ArrowDown aria-hidden size={15} /> : <ArrowUp aria-hidden size={15} />)}
+                      {isFiltered(filters, column) && <ListFilter aria-hidden size={15} className="text-amber" />}
+                    </span>
+                    {open ? <ChevronUp aria-hidden size={18} /> : <ChevronDown aria-hidden size={18} />}
+                  </button>
+                </h3>
+                {open && (
+                  <div className="pb-4">
+                    <ColumnControls column={column} filters={filters} sort={sort} onSort={(next) => show(filters, next)} onFilter={(next) => show(next, sort)} />
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       <table className="mt-4 w-full text-left tabular-nums">
         <thead className="border-b border-gold/25 text-sm text-ash">
@@ -122,6 +163,23 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
                     >
                       {problem.title}
                     </button>
+                    {/* What the columns to the right say, where there is no room for them. */}
+                    <span className="mt-1 flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-ash md:hidden">
+                      <LocalTime at={problem.lastSolvedAt} />
+                      <span aria-hidden className="opacity-50">
+                        ·
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-amber">
+                        <Check aria-hidden size={13} />
+                        {problem.accepted}
+                        <span className="sr-only"> {leetcode.columns.accepted.toLowerCase()}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <X aria-hidden size={13} />
+                        {problem.failed}
+                        <span className="sr-only"> {leetcode.columns.failed.toLowerCase()}</span>
+                      </span>
+                    </span>
                   </td>
                   <td className="py-3.5 pr-3 whitespace-nowrap">
                     <span className="mr-2.5">
@@ -133,7 +191,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
                     <LocalTime at={problem.lastSolvedAt} />
                   </td>
                   <td className="py-3.5 pr-3 text-right max-md:hidden">{problem.accepted}</td>
-                  <td className="py-3.5 text-right text-ash max-md:hidden">{problem.others}</td>
+                  <td className="py-3.5 text-right text-ash max-md:hidden">{problem.failed}</td>
                 </tr>
                 {expanded && (
                   <tr className="border-b border-gold/15 bg-gold/5">
