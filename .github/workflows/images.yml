@@ -1,6 +1,7 @@
-name: Images
+name: Release
 
-# Builds the images of a release. The dev site builds its own: see deploy/dev/install.ps1.
+# Builds the images of a release and, once the owner approves, runs them in Azure: see infra.
+# The dev site builds its own: see deploy/dev/install.ps1.
 on:
   push:
     branches: [main]
@@ -48,3 +49,33 @@ jobs:
           build-args: ARKOS_VERSION=${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }}
+
+  deploy:
+    name: Deploy to Azure
+    needs: build
+    # Skipped until Azure exists and the repository knows where it is: four variables of the repository itself
+    # (Settings, Secrets and variables, Actions, Variables), not of the environment, which this line can't see.
+    # AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and AZURE_GROUP. None of them is a secret.
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Waits here for the owner's approval.
+    environment: production
+    permissions:
+      # To prove to Azure that this is a release of this repository. No password is kept anywhere.
+      id-token: write
+    steps:
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Run this release
+        env:
+          GROUP: ${{ vars.AZURE_GROUP }}
+          SHA: ${{ github.sha }}
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          # The API first: it brings the database up to date as it starts.
+          az containerapp update --resource-group "$GROUP" --name arkos-api --image "ghcr.io/sausoonabedian/arkos-api:sha-$SHA" --output none
+          az containerapp update --resource-group "$GROUP" --name arkos-web --image "ghcr.io/sausoonabedian/arkos-web:sha-$SHA" --output none

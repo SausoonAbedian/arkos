@@ -7,6 +7,7 @@ Source code for [arkos.am](https://arkos.am), the Arkos website.
 | `frontend` | The website: Next.js, TypeScript, Tailwind |
 | `backend` | The API: ASP.NET Core on .NET 10, PostgreSQL |
 | `deploy` | The dev site, built and updated by `deploy/dev/install.ps1` |
+| `infra` | Production in Azure, described in `main.bicep` and created or updated by `infra/deploy.sh` |
 | `scripts` | `check.mjs`, which runs every check on your own machine |
 | `design` | The Arkos logo files |
 
