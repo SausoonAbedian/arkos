@@ -45,7 +45,20 @@ test("a project that fits no subject gets none, so its first letter is shown", (
   expect(projectSubject({ name: "nightjar" })).toBeUndefined();
 });
 
+test("everyday words in a description pick no drawing", () => {
+  const descriptions = [
+    "Best practices by the author of the guide",
+    "A high-performance parser with a benchmark",
+    "Common problems and their fixes",
+    "A clean architecture sample for consumers of the feed",
+    "Statistics homework, with a few tests",
+    "The identity and security pages of a brand",
+    "A teaching assistant's notes on real-time services",
+  ];
+  expect(descriptions.filter((description) => projectSubject({ name: "nightjar", description }))).toEqual([]);
+});
+
 test("every subject can be reached", () => {
-  const names = ["arkos", "ai-notes", "telemetry", "adr", "oauth-demo", "tests", "ci", "ticket-desk", "queue", "saga", "cloud", "docker-lab", "benchmark", "orm", "portfolio", "puzzle", "dashboard", "redis", "sdk"];
+  const names = ["arkos", "ai-notes", "telemetry", "adr", "oauth-demo", "testing", "ci", "ticket-desk", "queue", "saga", "cloud", "docker-lab", "tuning", "orm", "portfolio", "puzzle", "dashboard", "redis", "sdk"];
   expect(names.map((name) => projectSubject({ name }))).toEqual([...SUBJECTS]);
 });
