@@ -325,9 +325,12 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
 test("LeetCode shows recent solves at first, and everything once there is a session", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const visitor = await (await browser.newContext()).newPage();
-  await visitor.goto("/leetcode");
-  await expect(visitor.getByRole("img", { name: "3 problems solved: 33% easy, 33% medium, 33% hard" })).toBeVisible();
-  await expect(visitor.getByRole("main").getByText("Showing 2 of 3 so far.")).toBeVisible();
+  // The first collection started when the username was saved, in the test before, and may still be running.
+  await expect(async () => {
+    await visitor.goto("/leetcode");
+    await expect(visitor.getByRole("img", { name: "3 problems solved: 33% easy, 33% medium, 33% hard" })).toBeVisible({ timeout: 1000 });
+    await expect(visitor.getByRole("main").getByText("Showing 2 of 3 so far.")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
 
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Trackers" }).click();
@@ -339,12 +342,14 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await expect(page.getByText("A session is saved.")).toBeVisible();
   await expect(page.getByLabel("LEETCODE_SESSION")).toHaveValue("");
 
+  // The list of problems is saved first, and then each problem's history, one by one. The failed tries come with
+  // the history, so the page is complete once every problem shows its own.
+  const problems = visitor.getByRole("table").last();
   await expect(async () => {
     await visitor.reload();
-    await expect(visitor.getByRole("main").getByText("Trapping Rain Water")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 15_000 });
+    await expect(problems.locator("tbody tr > :last-child")).toHaveText(["1", "1", "1"], { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
   // Each column's heading sorts and filters it.
-  const problems = visitor.getByRole("table").last();
   await visitor.getByRole("button", { name: "Sort and filter No." }).click();
   await visitor.getByRole("button", { name: "Smallest first" }).click();
   await expect(problems.locator("tbody tr").first()).toContainText("Two Sum");
