@@ -11,6 +11,9 @@ public static partial class ContentRules
     public const int MaxDepth = 5;
     public const int MaxBlocks = 400;
     private const int MaxLine = 200;
+
+    /// <summary>A place, a phone number, an address and two profiles fit on it.</summary>
+    private const int MaxDetails = 300;
     private const int MaxText = 8000;
     private const int MaxTags = 40;
     private const int MaxTag = 60;
@@ -43,6 +46,7 @@ public static partial class ContentRules
         {
             CheckLength(null, "title", text.Title, MaxLine, problems);
             CheckLength(null, "subtitle", text.Subtitle, MaxLine, problems);
+            CheckLength(null, "details", text.Details, MaxDetails, problems);
             CheckLength(null, "summary", text.Summary, MaxText, problems);
         }
 

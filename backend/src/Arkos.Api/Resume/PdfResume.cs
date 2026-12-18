@@ -60,6 +60,7 @@ public sealed class PdfResume : IDisposable
 
     private static readonly Style NameStyle = new(SemiBold, 22, Ink, 1.2f);
     private static readonly Style HeadlineStyle = new(Regular, 11.5f, Gold);
+    private static readonly Style DetailsStyle = new(Regular, 9, Soft);
     private static readonly Style SectionStyle = new(SemiBold, 12.5f, Gold);
     private static readonly Style TitleStyle = new(SemiBold, 10.5f, Ink);
     private static readonly Style SubtitleStyle = new(Regular, 10, Ink);
@@ -104,7 +105,13 @@ public sealed class PdfResume : IDisposable
             Write(headline, HeadlineStyle, textLeft);
         }
 
-        _y = Math.Max(_y, Margin + MarkSize) + 18;
+        _y = Math.Max(_y, Margin + MarkSize) + 8;
+        if (resume.Details is { } details)
+        {
+            Write(details, DetailsStyle, Margin);
+        }
+
+        _y += 10;
     }
 
     private void WriteSection(ResumeNode section)

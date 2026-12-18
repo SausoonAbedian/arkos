@@ -15,6 +15,11 @@ public static partial class MarkdownResume
             Line(text, $"**{Plain(headline)}**");
         }
 
+        if (resume.Details is { } details)
+        {
+            Line(text, Plain(details));
+        }
+
         Parts(text, resume.Summary);
         foreach (var section in resume.Sections)
         {

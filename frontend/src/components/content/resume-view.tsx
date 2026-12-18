@@ -25,6 +25,7 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
         <div>
           <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
           {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
+          {header.details && <p className="mt-3 max-w-3xl text-ash">{header.details}</p>}
           <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
         </div>
         {!preview && (

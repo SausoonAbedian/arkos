@@ -26,13 +26,13 @@ public sealed record ResumeNode(
 /// the way of the software many employers use to read resumes.
 /// </summary>
 public sealed record ResumeDocument(
-    string Name, string? Headline, IReadOnlyList<TextPart> Summary, IReadOnlyList<ResumeNode> Sections)
+    string Name, string? Headline, string? Details, IReadOnlyList<TextPart> Summary, IReadOnlyList<ResumeNode> Sections)
 {
     public static ResumeDocument From(ContentBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
         var header = body.HeaderWords();
-        return new(Clean(header.Title) ?? "Resume", Clean(header.Subtitle), Split(header.Summary), [.. body.Blocks.Select(Node)]);
+        return new(Clean(header.Title) ?? "Resume", Clean(header.Subtitle), Clean(header.Details), Split(header.Summary), [.. body.Blocks.Select(Node)]);
     }
 
     /// <summary>The name in the file names, such as "Ani-Petrosyan-Resume".</summary>

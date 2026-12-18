@@ -21,6 +21,8 @@ public class ResumeFileTests
 
             **Backend engineer**
 
+            Yerevan, Armenia | ani@example.test | github.com/ani-example
+
             Builds systems that stay up.
 
             ## Experience
@@ -62,7 +64,7 @@ public class ResumeFileTests
     {
         using var pdf = PdfDocument.Open(PdfResume.Write(Resume()));
         var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
-        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "Mar 2021 – Present", "Cut costs by 40%", "Պահեստի համակարգ", "Система склада" })
+        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "Yerevan, Armenia | ani@example.test | github.com/ani-example", "Mar 2021 – Present", "Cut costs by 40%", "Պահեստի համակարգ", "Система склада" })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
@@ -174,7 +176,7 @@ public class ResumeFileTests
     {
         Header = new Dictionary<string, HeaderText>
         {
-            ["en"] = new() { Title = "Ani Petrosyan", Subtitle = "Backend engineer", Summary = "Builds systems that stay up." },
+            ["en"] = new() { Title = "Ani Petrosyan", Subtitle = "Backend engineer", Details = "Yerevan, Armenia | ani@example.test | github.com/ani-example", Summary = "Builds systems that stay up." },
         },
         Blocks =
         [

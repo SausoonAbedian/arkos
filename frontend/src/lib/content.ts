@@ -7,7 +7,8 @@ export type BlockText = {
   photoDescription?: string | null;
 };
 
-export type HeaderText = { title?: string | null; subtitle?: string | null; summary?: string | null };
+/** `details` is one line under the subtitle, in the owner's own words: where they are, how to reach them and the like. */
+export type HeaderText = { title?: string | null; subtitle?: string | null; details?: string | null; summary?: string | null };
 
 export type Block = {
   id: string;

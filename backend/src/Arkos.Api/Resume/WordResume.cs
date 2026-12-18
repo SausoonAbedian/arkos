@@ -36,6 +36,11 @@ public static class WordResume
                 body.Append(Paragraph("Subtitle", headline));
             }
 
+            if (resume.Details is { } details)
+            {
+                body.Append(Paragraph("Details", details));
+            }
+
             Parts(body, resume.Summary);
             foreach (var section in resume.Sections)
             {

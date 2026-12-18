@@ -80,6 +80,7 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   await openAdmin(page);
   await page.getByLabel("Your name").fill("Ani Petrosyan");
   await page.getByLabel("What you do").fill("Backend engineer");
+  await page.getByLabel("Details line").fill("Yerevan, Armenia | ani@example.test");
   await page.getByRole("button", { name: "Start with the usual resume sections" }).click();
 
   const blocks = page.getByRole("navigation", { name: "Blocks" });
@@ -118,6 +119,8 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
 
   await visitor.reload();
   await expect(visitor.getByRole("heading", { level: 1, name: "Ani Petrosyan" })).toBeVisible();
+  // The line under what they do, in their own words.
+  await expect(visitor.getByRole("main").getByText("Yerevan, Armenia | ani@example.test", { exact: true })).toBeVisible();
   await expect(visitor.getByRole("heading", { name: "Warehouse system" })).toBeVisible();
   await expect(visitor.getByRole("listitem").filter({ hasText: /^Cut costs by 40%$/ })).toBeVisible();
   for (const [name, extension, start] of [["PDF", "pdf", "%PDF"], ["Word", "docx", "PK"], ["Markdown", "md", "# Ani Petrosyan"]]) {
