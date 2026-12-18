@@ -357,12 +357,17 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   const list = phone.getByRole("table").last();
   await expect(list.getByRole("columnheader", { name: "Failed" })).toBeHidden();
   await phone.getByRole("button", { name: "More filters" }).click();
-  await phone.getByRole("button", { name: "Failed", exact: true }).click();
-  await phone.getByRole("button", { name: "Most first" }).click();
-  await expect(list.locator("tbody tr").first()).toContainText("LRU Cache");
+  // Last solved is open at first.
+  await phone.getByRole("button", { name: "Oldest first" }).click();
+  await expect(list.locator("tbody tr").first()).toContainText("Trapping Rain Water");
+  await expect(list.locator("tbody tr").first()).toContainText("1 accepted");
   await expect(list.locator("tbody tr").first()).toContainText("1 failed");
+  await phone.getByRole("button", { name: "Failed", exact: true }).click();
+  await expect(phone.getByRole("button", { name: "Oldest first" })).toBeHidden();
   await phone.getByLabel("Exactly").fill("0");
-  await expect(phone.getByRole("status").filter({ hasText: "2 of 3 problems" })).toBeVisible();
+  await expect(phone.getByText("No problem fits these filters.")).toBeVisible();
+  await phone.getByLabel("Exactly").fill("1");
+  await expect(phone.getByRole("status").filter({ hasText: /^3 problems$/ })).toBeVisible();
   expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   await phone.context().close();
   // The homepage asks for news every half a minute.
