@@ -1,6 +1,6 @@
 import { DIFFICULTIES, type Difficulty, type Problem } from "./tracked";
 
-export const COLUMNS = ["number", "problem", "difficulty", "lastSolved", "accepted", "others"] as const;
+export const COLUMNS = ["number", "problem", "difficulty", "lastSolved", "accepted", "failed"] as const;
 export type Column = (typeof COLUMNS)[number];
 
 /** For a column of numbers: one exact number, or everything from one number to another. Either end may be left open. */
@@ -15,12 +15,12 @@ export type Filters = {
   /** Days as the visitor's calendar has them, "2026-12-18", both included. The same day twice is that one day. */
   lastSolved: { from?: string; to?: string };
   accepted: NumberFilter;
-  others: NumberFilter;
+  failed: NumberFilter;
 };
 
 export type Sort = { column: Column; descending: boolean };
 
-export const NO_FILTERS: Filters = { number: {}, problem: "", difficulty: [], lastSolved: {}, accepted: {}, others: {} };
+export const NO_FILTERS: Filters = { number: {}, problem: "", difficulty: [], lastSolved: {}, accepted: {}, failed: {} };
 /** The order the list arrives in. */
 export const NEWEST_FIRST: Sort = { column: "lastSolved", descending: true };
 
@@ -47,7 +47,7 @@ const ORDER: Record<Column, (a: Problem, b: Problem) => number> = {
   difficulty: (a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty),
   lastSolved: (a, b) => Date.parse(a.lastSolvedAt) - Date.parse(b.lastSolvedAt),
   accepted: (a, b) => a.accepted - b.accepted,
-  others: (a, b) => a.others - b.others,
+  failed: (a, b) => a.failed - b.failed,
 };
 
 /** The problems that pass every filter, in the chosen order. Equal ones keep the order they arrived in. */
@@ -55,7 +55,7 @@ export function showProblems(problems: Problem[], filters: Filters, sort: Sort =
   const name = filters.problem.trim().toLowerCase();
   const { from, to } = filters.lastSolved;
   const found = problems.filter((problem) => {
-    if (!fits(problem.number, filters.number) || !fits(problem.accepted, filters.accepted) || !fits(problem.others, filters.others)) return false;
+    if (!fits(problem.number, filters.number) || !fits(problem.accepted, filters.accepted) || !fits(problem.failed, filters.failed)) return false;
     if (name && !problem.title.toLowerCase().includes(name)) return false;
     if (filters.difficulty.length > 0 && !filters.difficulty.includes(problem.difficulty)) return false;
     if (!from && !to) return true;

@@ -61,9 +61,9 @@ export const en = {
     list: "Solved problems",
     partial: (listed: number, total: number) => `Showing ${listed.toLocaleString("en")} of ${total.toLocaleString("en")} so far. The list grows with every newly solved problem.`,
     found: (count: number, all: number) => (count === all ? `${all} problems` : `${count} of ${all} problems`),
-    columns: { number: "No.", problem: "Problem", difficulty: "Difficulty", lastSolved: "Last solved", accepted: "Accepted", others: "Others" },
+    columns: { number: "No.", problem: "Problem", difficulty: "Difficulty", lastSolved: "Last solved", accepted: "Accepted", failed: "Failed" },
     /** What the two columns of submissions count. */
-    counted: { accepted: "Submissions that were accepted", others: "Submissions that were not accepted" },
+    counted: { accepted: "Submissions that were accepted", failed: "Submissions that were not accepted" },
     menu: (column: string) => `Sort and filter ${column}`,
     /** For each column: the order going up, then the order going down. */
     sort: {
@@ -72,9 +72,9 @@ export const en = {
       difficulty: ["Easy first", "Hard first"],
       lastSolved: ["Oldest first", "Newest first"],
       accepted: ["Fewest first", "Most first"],
-      others: ["Fewest first", "Most first"],
+      failed: ["Fewest first", "Most first"],
     },
-    filter: { exactly: "Exactly", from: "From", to: "To", contains: "Contains", oneDay: "Only this day", clear: "Clear this filter", clearAll: "Clear all filters" },
+    filter: { exactly: "Exactly", from: "From", to: "To", contains: "Contains", oneDay: "Only this day", clear: "Clear this filter", clearAll: "Clear all filters", more: "More filters" },
     none: "No problem fits these filters.",
     more: "Show more",
     loading: "Loading the submissions…",

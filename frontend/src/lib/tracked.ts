@@ -20,8 +20,8 @@ export type ProjectsPage = Tracked & { projects: Project[] };
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 export type Counts = Record<Difficulty, number>;
-/** `accepted` and `others` count its submissions: the ones that solved it, and the tries that did not. */
-export type Problem = { number: number; slug: string; title: string; difficulty: Difficulty; lastSolvedAt: string; accepted: number; others: number };
+/** `accepted` and `failed` count its submissions: the ones that solved it, and the tries that did not. */
+export type Problem = { number: number; slug: string; title: string; difficulty: Difficulty; lastSolvedAt: string; accepted: number; failed: number };
 export type LeetCodePage = Tracked & { solved: Counts; available: Counts; problems: Problem[] };
 export type Submission = { at: string; result: string; language?: string | null; runtime?: string | null; memory?: string | null };
 

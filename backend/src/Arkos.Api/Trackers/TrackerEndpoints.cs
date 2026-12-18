@@ -13,8 +13,8 @@ public sealed record ProjectsPage(string User, IReadOnlyList<PublicProject> Proj
 
 public sealed record CountByDifficulty(int Easy, int Medium, int Hard);
 
-/// <summary>A solved problem, with how many of its submissions were accepted and how many were not.</summary>
-public sealed record PublicProblem(int Number, string Slug, string Title, Difficulty Difficulty, DateTimeOffset LastSolvedAt, int Accepted, int Others);
+/// <summary>A solved problem, with how many of its submissions were accepted and how many failed.</summary>
+public sealed record PublicProblem(int Number, string Slug, string Title, Difficulty Difficulty, DateTimeOffset LastSolvedAt, int Accepted, int Failed);
 
 public sealed record LeetCodePage(
     string User, CountByDifficulty Solved, CountByDifficulty Available, IReadOnlyList<PublicProblem> Problems, DateTimeOffset UpdatedAt, int IntervalMinutes);

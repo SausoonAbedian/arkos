@@ -79,7 +79,7 @@ public sealed class TrackerTests : IAsyncLifetime
         var page = await LeetCodeAsync();
         Assert.Equal(new CountByDifficulty(1, 1, 0), page.Solved);
         Assert.Equal(new CountByDifficulty(900, 2000, 800), page.Available);
-        Assert.Equal([(146, "LRU Cache", Difficulty.Medium, 1, 0), (1, "Two Sum", Difficulty.Easy, 1, 0)], page.Problems.Select(p => (p.Number, p.Title, p.Difficulty, p.Accepted, p.Others)));
+        Assert.Equal([(146, "LRU Cache", Difficulty.Medium, 1, 0), (1, "Two Sum", Difficulty.Easy, 1, 0)], page.Problems.Select(p => (p.Number, p.Title, p.Difficulty, p.Accepted, p.Failed)));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class TrackerTests : IAsyncLifetime
         Assert.Equal(["lru-cache"], _internet.Asked);
         var problem = (await LeetCodeAsync()).Problems.Single(problem => problem.Slug == "lru-cache");
         // A failed try is part of the history, but doesn't count as solving it again.
-        Assert.Equal((1, 1, 1_700_001_000), (problem.Accepted, problem.Others, problem.LastSolvedAt.ToUnixTimeSeconds()));
+        Assert.Equal((1, 1, 1_700_001_000), (problem.Accepted, problem.Failed, problem.LastSolvedAt.ToUnixTimeSeconds()));
     }
 
     [Fact]
