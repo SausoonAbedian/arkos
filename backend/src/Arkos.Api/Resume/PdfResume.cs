@@ -69,8 +69,10 @@ public static class PdfResume
 
     private static void WriteSection(PdfPen pen, ResumeNode section)
     {
-        // Never leave a heading alone at the foot of a page: there must be room for the first entry under it.
-        pen.MakeRoom(SectionHeight + EntryHeight);
+        // Never leave a heading alone at the foot of a page: there must be room for the first entry under it, or for
+        // the first line when the section has only text. Asking for an entry's room there would send a short last
+        // section to a page of its own.
+        pen.MakeRoom(SectionHeight + (section.Children.Count > 0 ? EntryHeight : PdfPen.LineHeight(BodyStyle)));
         pen.Y += 10;
         if (section.Title is { } title)
         {
