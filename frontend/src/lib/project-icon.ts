@@ -5,26 +5,30 @@ export const SUBJECTS = [
 ] as const;
 export type Subject = (typeof SUBJECTS)[number];
 
-/** The first rule that fits wins, so the narrower subjects come before the broad ones at the end. */
+/**
+ * The first rule that fits wins, so the narrower subjects come before the broad ones at the end. Each rule only has
+ * words that name its subject: everyday ones such as "author", "practices", "performance" or "architecture" turn up in
+ * descriptions of anything, and a wrong drawing is worse than the project's first letter.
+ */
 const RULES: [Subject, RegExp][] = [
-  ["assistant", /\bai\b|\bllm\b|\bgpt\b|assistant|copilot/],
-  ["signal", /observab|telemetry|monitor|tracing|metrics/],
-  ["decisions", /decision|\badrs?\b|architecture/],
-  ["key", /\boidc\b|\boauth|\bauth|\bjwt\b|identity|security/],
-  ["tests", /\btest(s|ing)?\b|xunit|mutation/],
+  ["assistant", /\bai\b|\bllms?\b|\bgpt\b|copilot/],
+  ["signal", /observab|telemetry|monitoring|\btracing\b|\bmetrics\b/],
+  ["decisions", /\bdecisions?\b|\badrs?\b/],
+  ["key", /\boidc\b|\boauth2?\b|\bauth\b|authenticat|authoriz|\bjwt\b|\bsso\b/],
+  ["tests", /\btesting\b|test (pyramid|strategy|suite)|unit tests|xunit/],
   ["pipeline", /\bci\b|\bcd\b|pipeline|github actions/],
   ["tickets", /helpdesk|ticket/],
-  ["queue", /rabbitmq|kafka|queue|consumer|messaging/],
-  ["services", /services\b|saga|distributed/],
-  ["cloud", /azure|\baws\b|\bgcp\b|cloud|terraform/],
-  ["container", /container|docker|kubernetes|\bk8s\b/],
-  ["tuning", /tuning|slow.quer|performance|benchmark/],
+  ["queue", /rabbitmq|kafka|\bqueues?\b|message (broker|bus)|messaging/],
+  ["services", /two.services|microservices?|\bsaga\b|distributed/],
+  ["cloud", /azure|\baws\b|\bgcp\b|\bcloud\b|terraform/],
+  ["container", /containers?\b|docker|kubernetes|\bk8s\b/],
+  ["tuning", /tuning|slow.quer|query plan/],
   ["mapping", /\bef\b|entity framework|\borm\b|dapper/],
-  ["site", /web ?site|next\.js|frontend|portfolio/],
-  ["problems", /neetcode|practice|problems|exercises|puzzle/],
-  ["tracker", /tracker|dashboard|statistics/],
-  ["database", /sql|database|postgres|mongo|redis/],
-  ["code", /\bapi\b|library|\bsdk\b|\bcli\b/],
+  ["site", /web ?site|next\.js|\bfrontend\b|portfolio/],
+  ["problems", /neetcode|(practice|coding) problems|exercises|\bpuzzles?\b|\bkatas?\b/],
+  ["tracker", /tracker|dashboard/],
+  ["database", /sql|postgres|mongo|redis|\bdatabases?\b/],
+  ["code", /\bapi\b|\blibrary\b|\bsdk\b|\bcli\b/],
 ];
 
 /** This site's own repository. Its picture is the Arkos mark, the A of the site's icon. */
