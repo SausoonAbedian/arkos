@@ -155,10 +155,14 @@ test.describe("the homepage card by card", () => {
     test.skip(isMobile, "phones scroll normally");
     await page.goto("/", { waitUntil: "networkidle" });
     await page.keyboard.press("Escape");
-    for (let step = 0; step < 60; step++) {
-      await page.mouse.wheel(0, Math.max(1, Math.round(90 * Math.exp(-step / 12))));
-      await page.waitForTimeout(16);
-    }
+    // The swipe is sent from inside the page. Sent step by step from here, a busy machine stretches the pauses between
+    // its steps until they count as separate swipes.
+    await page.evaluate(async () => {
+      for (let step = 0; step < 60; step++) {
+        dispatchEvent(new WheelEvent("wheel", { deltaY: Math.max(1, Math.round(90 * Math.exp(-step / 12))), bubbles: true, cancelable: true }));
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+    });
     await page.waitForTimeout(800);
     expect(await cardInView(page)).toBe(1);
     await page.keyboard.press("ArrowDown");
