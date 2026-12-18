@@ -1,11 +1,10 @@
-// Posts one plain-language comment on the pull request: each check's result, why it failed,
-// or how many tests ran and what they covered. Updated in place on every run.
+// Writes one plain-language report to the run's summary page: each check's result, why it failed,
+// or how many tests ran and what they covered.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const { GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: runId, GITHUB_STEP_SUMMARY, PR_NUMBER, HEAD_SHA } = process.env;
-const MARKER = "<!-- arkos-report -->";
 const MAX_DETAIL = 600;
 
 const gh = (path, ...args) => JSON.parse(execFileSync("gh", ["api", path, ...args], { encoding: "utf8" }));
@@ -138,7 +137,6 @@ const failing = checks.filter((check) => !check.passed);
 const tested = checks.filter((check) => check.tests.length > 0);
 
 const report = [
-  MARKER,
   failing.length === 0 ? "## ✅ Every check passed" : `## ❌ Failed: ${failing.map((check) => check.job).join(", ")}`,
   "",
   "| | Check | Result | What it covers |",
@@ -158,7 +156,3 @@ const report = [
 ].join("\n").slice(0, 60_000);
 
 appendFileSync(GITHUB_STEP_SUMMARY, report);
-const previous = gh(`repos/${repo}/issues/${PR_NUMBER}/comments?per_page=100`)
-  .find((comment) => comment.user.login === "github-actions[bot]" && comment.body.startsWith(MARKER));
-if (previous) gh(`repos/${repo}/issues/comments/${previous.id}`, "-X", "PATCH", "-f", `body=${report}`);
-else gh(`repos/${repo}/issues/${PR_NUMBER}/comments`, "-f", `body=${report}`);
