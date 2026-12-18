@@ -336,7 +336,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
-      scale: { minReplicas: keepWebAwake ? 1 : 0, maxReplicas: 2 }
+      scale: { minReplicas: keepWebAwake ? 1 : 0, maxReplicas: 1 }
     }
   }
 }
