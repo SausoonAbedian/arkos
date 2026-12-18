@@ -65,6 +65,18 @@ test("signing in takes the password and then a code, survives a reload, and sign
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
+test("a phone is turned away from Admin, by its page and by its API", async ({ browser }) => {
+  const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await phone.goto("/admin");
+  await expect(phone.getByRole("heading", { name: "Admin is for a computer" })).toBeVisible();
+  await expect(phone.getByLabel("Email")).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "Go to the homepage" })).toHaveAttribute("href", "/");
+  expect(await phone.evaluate(async () => (await fetch("/api/admin/session")).status)).toBe(403);
+  // Everything else answers a phone as before.
+  expect(await phone.evaluate(async () => (await fetch("/api/content/about")).status)).not.toBe(403);
+  await phone.context().close();
+});
+
 test("search engines are told to stay away from Admin", async ({ page, request }) => {
   await page.goto("/admin");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
