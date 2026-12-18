@@ -92,6 +92,20 @@ public class ResumeFileTests
     }
 
     [Fact]
+    public void Pdf_keeps_a_heading_with_the_text_under_it()
+    {
+        // The same, for a section that has only a line of text and no entries.
+        for (var lines = 25; lines < 50; lines++)
+        {
+            var filler = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Filler", Body = string.Join('\n', Enumerable.Repeat("- a line", lines)) }) };
+            var last = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Lastsection", Body = "Firstline" }) };
+            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] })));
+            int PageOf(string word) => pdf.GetPages().Single(page => page.GetWords().Any(w => w.Text == word)).Number;
+            Assert.Equal(PageOf("Lastsection"), PageOf("Firstline"));
+        }
+    }
+
+    [Fact]
     public void Pdf_breaks_a_word_that_is_wider_than_the_page()
     {
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = new string('w', 500) }) }] };
