@@ -45,6 +45,8 @@ html {
   color: var(--color-ivory);
   /* Room for the header and the footer, which stay in view. */
   scroll-padding: 5rem 0 9rem;
+  /* Every page keeps room for a scrollbar, whether it needs one or not, so nothing moves sideways between pages. */
+  scrollbar-gutter: stable;
 }
 
 /* They are always in view. Without this, a click or the Tab key on them would scroll the page, as if that room hid them. */
@@ -84,8 +86,10 @@ body {
 
     @media (prefers-reduced-motion: no-preference) {
       scroll-snap-type: y mandatory;
-      /* The dots at the right edge show where the page is, and move it: card-dots.tsx */
-      scrollbar-width: none;
+      /* The dots at the right edge show where the page is, and move it: card-dots.tsx. The scrollbar is invisible
+         and not gone: its width stays, or everything in the header and the footer would sit half a scrollbar
+         further right here than on the other pages. */
+      scrollbar-color: transparent transparent;
     }
   }
 }
