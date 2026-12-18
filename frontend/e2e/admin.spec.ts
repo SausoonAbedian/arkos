@@ -123,15 +123,17 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   await expect(visitor.getByRole("main").getByText("Yerevan, Armenia | ani@example.test", { exact: true })).toBeVisible();
   await expect(visitor.getByRole("heading", { name: "Warehouse system" })).toBeVisible();
   await expect(visitor.getByRole("listitem").filter({ hasText: /^Cut costs by 40%$/ })).toBeVisible();
-  // The resume comes as a PDF, behind a button with a picture of one.
-  const download = visitor.waitForEvent("download");
-  await visitor.getByRole("link", { name: "Download the resume as a PDF" }).click();
-  const file = await download;
-  expect(file.suggestedFilename()).toBe("Ani-Petrosyan-Resume.pdf");
-  const chunks: Buffer[] = [];
-  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-  expect(Buffer.concat(chunks).toString("utf8").startsWith("%PDF")).toBe(true);
-  await expect(visitor.getByRole("link", { name: /Word|Markdown/ })).toHaveCount(0);
+  // The resume comes as two PDFs: one designed to be looked at, one plain for the software that reads resumes.
+  for (const [name, fileName] of [["Designed PDF", "Ani-Petrosyan-Resume-Designed.pdf"], ["Plain PDF", "Ani-Petrosyan-Resume.pdf"]]) {
+    const download = visitor.waitForEvent("download");
+    await visitor.getByRole("link", { name }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(fileName);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString("utf8").startsWith("%PDF")).toBe(true);
+  }
+  await expect(visitor.getByRole("list", { name: "Download the resume" }).getByRole("link")).toHaveCount(2);
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
 });
@@ -360,9 +362,9 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   await visitor.goto("/projects");
   await visitor.getByRole("button", { name: "Menu" }).click();
   await visitor.getByRole("navigation").getByRole("link", { name: "Resume" }).click();
-  await expect(visitor.getByRole("link", { name: "Download the resume as a PDF" })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Plain PDF" })).toBeVisible();
   const download = visitor.waitForEvent("download");
-  await visitor.getByRole("link", { name: "Download the resume as a PDF" }).click();
+  await visitor.getByRole("link", { name: "Plain PDF" }).click();
   await download;
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
@@ -373,7 +375,7 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   await expect(row("Pages", "Projects")).toBeVisible();
   await expect(row("Countries", "Armenia")).toBeVisible();
   await expect(row("Devices", "Phone")).toBeVisible();
-  await expect(row("Resume downloads", "PDF")).toBeVisible();
+  await expect(row("Resume downloads", "Plain PDF")).toBeVisible();
 
   const csv = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download as CSV" }).click();

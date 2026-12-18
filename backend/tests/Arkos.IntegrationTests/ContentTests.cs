@@ -99,8 +99,9 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("pdf", "application/pdf")]
-    public async Task Downloads_follow_the_published_resume(string format, string contentType)
+    [InlineData("pdf", "Resume.pdf")]
+    [InlineData("designed", "Resume-Designed.pdf")]
+    public async Task Downloads_follow_the_published_resume(string format, string nameEnd)
     {
         var address = $"/api/resume/download/{format}";
         await SaveAsync(Page("Ani Petrosyan"), 0);
@@ -109,15 +110,15 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
 
         await _admin.PostAsJsonAsync(Publish, new PublishRequest(1), Ct);
         var first = await _visitor.GetAsync(new Uri(address, UriKind.Relative), Ct);
-        Assert.Equal(contentType, first.Content.Headers.ContentType?.MediaType);
-        Assert.Equal($"Ani-Petrosyan-Resume.{format}", first.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.Equal("application/pdf", first.Content.Headers.ContentType?.MediaType);
+        Assert.Equal($"Ani-Petrosyan-{nameEnd}", first.Content.Headers.ContentDisposition?.FileNameStar);
 
         await SaveAsync(Page("Ani Sargsyan"), 1);
         await _admin.PostAsJsonAsync(Publish, new PublishRequest(2), Ct);
         var second = await _visitor.GetAsync(new Uri(address, UriKind.Relative), Ct);
-        Assert.Equal($"Ani-Sargsyan-Resume.{format}", second.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.Equal($"Ani-Sargsyan-{nameEnd}", second.Content.Headers.ContentDisposition?.FileNameStar);
 
-        // The resume comes as a PDF and nothing else.
+        // The resume comes as two PDFs and nothing else.
         foreach (var other in new[] { "docx", "md" })
         {
             Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_visitor, $"/api/resume/download/{other}"));

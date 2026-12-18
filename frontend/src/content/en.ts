@@ -24,8 +24,11 @@ export const en = {
   resume: {
     untitled: "Resume",
     present: "Present",
-    download: "Download",
-    downloadPdf: "Download the resume as a PDF",
+    download: "Download the resume",
+    files: {
+      designed: { name: "Designed PDF", note: "In the Arkos look" },
+      pdf: { name: "Plain PDF", note: "For hiring software (ATS)" },
+    },
     filter: "Show work that used",
     work: (count: number) => (count === 1 ? "One piece of work" : `${count} pieces of work`),
   },

@@ -36,7 +36,7 @@ export const headerOf = (body: ContentBody): HeaderText => body.header[WORDS] ??
 
 export type TextPart = { kind: "paragraph"; text: string } | { kind: "list"; items: string[] };
 
-/** An empty line starts a new paragraph, and lines starting with "- " make a list. The PDF follows the same rule. */
+/** An empty line starts a new paragraph, and lines starting with "- " make a list. The PDFs follow the same rule. */
 export function splitText(text: string | null | undefined): TextPart[] {
   const parts: TextPart[] = [];
   let paragraph: string[] = [];

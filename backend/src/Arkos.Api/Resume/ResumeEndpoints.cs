@@ -7,11 +7,15 @@ namespace Arkos.Api.Resume;
 
 public static class ResumeEndpoints
 {
-    private sealed record Format(string ContentType, Func<ResumeDocument, byte[]> Write);
+    /// <param name="Write">Makes the file.</param>
+    /// <param name="Suffix">What its name ends in, after the person's name and "Resume".</param>
+    private sealed record Format(Func<ResumeDocument, byte[]> Write, string Suffix);
 
+    /// <summary>Both are PDFs. "pdf" is the plain one, as it always was, so earlier download counts stay true.</summary>
     private static readonly Dictionary<string, Format> Formats = new()
     {
-        ["pdf"] = new("application/pdf", PdfResume.Write),
+        ["pdf"] = new(PdfResume.Write, ""),
+        ["designed"] = new(DesignedResume.Write, "-Designed"),
     };
 
     public static void MapResume(this IEndpointRouteBuilder app) =>
@@ -32,7 +36,7 @@ public static class ResumeEndpoints
                 return Make(page.Published, format, kind);
             })!;
             await visits.RecordAsync(VisitRecorder.DownloadPrefix + format, http, touchScreen: false, ct);
-            return Results.File(file.Content, kind.ContentType, file.Name);
+            return Results.File(file.Content, "application/pdf", file.Name);
         }).RequireRateLimiting(SecuritySetup.DownloadLimit);
 
     /// <summary>The same files from the draft, to check before publishing.</summary>
@@ -46,7 +50,7 @@ public static class ResumeEndpoints
 
             var page = await content.GetAsync(ContentPage.Resume, ct);
             var file = Make(page.Draft, format, kind);
-            return Results.File(file.Content, kind.ContentType, file.Name);
+            return Results.File(file.Content, "application/pdf", file.Name);
         });
 
     private sealed record ResumeFile(byte[] Content, string Name);
@@ -54,6 +58,6 @@ public static class ResumeEndpoints
     private static ResumeFile Make(ContentBody body, string format, Format kind)
     {
         var resume = ResumeDocument.From(body);
-        return new(kind.Write(resume), $"{resume.FileName}.{format}");
+        return new(kind.Write(resume), $"{resume.FileName}{kind.Suffix}.pdf");
     }
 }

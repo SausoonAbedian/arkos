@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import type { Block, PublicPage } from "@/lib/content";
 import { ResumeView } from "./resume-view";
@@ -41,8 +41,11 @@ test("choosing a skill fades the work that didn't use it", () => {
   expect(faded("First job")).toBe(false);
 });
 
-test("offers the resume as a PDF, and in no other format", () => {
+test("offers the resume as two PDFs: the designed one and the plain one", () => {
   render(<ResumeView page={page} />);
-  expect(screen.getByRole("link", { name: "Download the resume as a PDF" }).getAttribute("href")).toBe("/api/resume/download/pdf");
-  expect(screen.queryByRole("link", { name: /Word|Markdown/ })).toBeNull();
+  const downloads = within(screen.getByRole("list", { name: "Download the resume" })).getAllByRole("link");
+  expect(downloads.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Designed PDFIn the Arkos look", "/api/resume/download/designed"],
+    ["Plain PDFFor hiring software (ATS)", "/api/resume/download/pdf"],
+  ]);
 });

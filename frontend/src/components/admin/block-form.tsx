@@ -25,7 +25,7 @@ export function HeaderForm({ body, problems, onChange }: { body: ContentBody; pr
     <div className="space-y-6">
       <Field
         label="Your name"
-        hint="Also used for the name of the downloaded file."
+        hint="Also used for the names of the downloaded files."
         value={header.title ?? ""}
         error={error("title")}
         onChange={(event) => onChange({ title: value(event) })}
@@ -39,7 +39,7 @@ export function HeaderForm({ body, problems, onChange }: { body: ContentBody; pr
       />
       <Field
         label="Details line"
-        hint="One line under what you do, in your own words: where you are, how to reach you. Shown on the page and in the PDF."
+        hint="One line under what you do, in your own words: where you are, how to reach you. Shown on the page and in both PDFs."
         placeholder="Yerevan, Armenia | you@arkos.am | linkedin.com/in/you"
         value={header.details ?? ""}
         error={error("details")}
@@ -269,7 +269,7 @@ function PhotoField({ block, photos, error, onDescribe, onChange, onPhoto }: Pho
           />
         </div>
       ) : (
-        <p className="mt-2 text-sm text-ash">Optional. JPEG, PNG or WebP, up to 10 MB. Photos show on the site, not in the PDF.</p>
+        <p className="mt-2 text-sm text-ash">Optional. JPEG, PNG or WebP, up to 10 MB. Photos show on the site, not in the PDFs.</p>
       )}
     </div>
   );

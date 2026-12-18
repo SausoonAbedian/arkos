@@ -31,15 +31,49 @@ public class ResumeFileTests
         Assert.Equal(text.Split(' '), words[^text.Split(' ').Length..]);
     }
 
-    [Fact]
-    public void Pdf_runs_on_to_more_pages_without_losing_anything()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pdf_runs_on_to_more_pages_without_losing_anything(bool designed)
     {
         var entries = Enumerable.Range(1, 60).Select(i => new Block { Id = Guid.NewGuid(), Text = En(new() { Title = $"Entry number {i}", Body = "Some words about it." }) });
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Many" }), Blocks = [.. entries] }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
+        var resume = ResumeDocument.From(body);
+        using var pdf = PdfDocument.Open(designed ? DesignedResume.Write(resume) : PdfResume.Write(resume));
         var text = string.Join('\n', pdf.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
         Assert.True(pdf.NumberOfPages > 2);
         Assert.All(Enumerable.Range(1, 60), i => Assert.Contains($"Entry number {i}", text, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_plain_file_is_only_text_in_the_order_it_is_read()
+    {
+        // What software that reads resumes needs: the words come out in order, and there is no picture to trip over.
+        using var pdf = PdfDocument.Open(PdfResume.Write(Resume()));
+        var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
+        string[] inOrder =
+        [
+            "Ani Petrosyan", "Backend engineer", "Yerevan, Armenia | ani@example.test | github.com/ani-example", "Builds systems that stay up.",
+            "Experience", "Example Works", "Led the payments team.", "Cut costs by 40%",
+        ];
+        var found = inOrder.Select(part => text.IndexOf(part, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, found);
+        Assert.Equal(found.Order(), found);
+        Assert.Empty(pdf.GetPage(1).GetImages());
+    }
+
+    [Fact]
+    public void The_designed_file_keeps_every_language_as_text_too()
+    {
+        using var pdf = PdfDocument.Open(DesignedResume.Write(Resume()));
+        var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
+        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "ani@example.test", "Mar 2021 – Present", "Example Works", "Cut costs by 40%", "PostgreSQL", "Պահեստի համակարգ", "Система склада" })
+        {
+            Assert.Contains(expected, text, StringComparison.Ordinal);
+        }
+
+        // The crest is its one picture.
+        Assert.Single(pdf.GetPage(1).GetImages());
     }
 
     [Fact]
@@ -68,10 +102,11 @@ public class ResumeFileTests
     }
 
     [Fact]
-    public void An_empty_resume_still_makes_a_file()
+    public void An_empty_resume_still_makes_both_files()
     {
         var resume = ResumeDocument.From(new ContentBody());
         Assert.NotEmpty(PdfResume.Write(resume));
+        Assert.NotEmpty(DesignedResume.Write(resume));
         Assert.Equal("Resume", resume.FileName);
     }
 

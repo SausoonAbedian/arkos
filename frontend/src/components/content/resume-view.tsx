@@ -1,5 +1,6 @@
 "use client";
 
+import { FileText, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { en } from "@/content/en";
 import { headerOf, tagsIn, textOf, usesTag, type Block, type PhotoSizes, type PublicPage } from "@/lib/content";
@@ -8,17 +9,11 @@ import { Photo } from "./photo";
 
 const { resume } = en;
 
-/** A page with "PDF" written on it. Lucide has no icon that names a kind of file. */
-function PdfIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5" />
-      <text x="12" y="17.4" textAnchor="middle" className="font-display" fontSize="6.4" fontWeight="700" letterSpacing="0.2" fill="currentColor" stroke="none">
-        PDF
-      </text>
-    </svg>
-  );
-}
+/** The two files: one to look at, one for the software that reads resumes. */
+const DOWNLOADS = [
+  { format: "designed", Icon: Sparkles, main: true },
+  { format: "pdf", Icon: FileText, main: false },
+] as const;
 
 export function ResumeView({ page, preview = false }: { page: PublicPage; preview?: boolean }) {
   const [tag, setTag] = useState<string>();
@@ -32,26 +27,29 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
         aria-hidden
         className="absolute inset-x-0 top-0 h-[36rem] bg-[url(/traces.svg)] bg-[position:78%_30%] bg-no-repeat opacity-35 mask-[radial-gradient(60%_75%_at_80%_25%,black,transparent)]"
       />
-      <header className="relative mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 pt-20 pb-16 sm:px-8 sm:pt-28 lg:grid-cols-[1fr_auto] lg:items-end">
-        <div>
-          <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
-          {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
-          {header.details && <p className="mt-3 max-w-3xl text-ash">{header.details}</p>}
-          <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
-        </div>
+      <header className="relative mx-auto max-w-6xl px-5 pt-20 pb-16 sm:px-8 sm:pt-28">
+        <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
+        {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
+        {header.details && <p className="mt-3 max-w-3xl text-ash">{header.details}</p>}
+        <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
         {!preview && (
-          <div>
-            <p className="text-sm text-ash">{resume.download}</p>
-            <a
-              href="/api/resume/download/pdf"
-              download
-              aria-label={resume.downloadPdf}
-              title={resume.downloadPdf}
-              className="cut-corners mt-3 inline-grid size-16 place-items-center bg-linear-to-b from-hot to-amber text-ink transition-[filter] [--cut:11px] hover:brightness-110"
-            >
-              <PdfIcon />
-            </a>
-          </div>
+          <ul aria-label={resume.download} className="mt-8 flex flex-wrap gap-3">
+            {DOWNLOADS.map(({ format, Icon, main }) => (
+              <li key={format} className="max-sm:w-full">
+                <a
+                  href={`/api/resume/download/${format}`}
+                  download
+                  className={`cut-corners flex min-w-60 items-center gap-3 py-2.5 pr-5 pl-4 transition-[filter,background-color] [--cut:10px] ${main ? "bg-linear-to-b from-hot to-amber text-ink hover:brightness-110" : "bg-gold/15 text-ivory hover:bg-gold/25"}`}
+                >
+                  <Icon aria-hidden size={22} strokeWidth={1.75} className="shrink-0" />
+                  <span>
+                    <span className="block leading-tight font-semibold">{resume.files[format].name}</span>
+                    <span className="block text-[0.8rem] leading-snug opacity-75">{resume.files[format].note}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
         )}
       </header>
 
