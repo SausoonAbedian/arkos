@@ -53,7 +53,7 @@ Tracks stock. See [the case](https://example.com/case).
 - **Databases:** PostgreSQL
 `),
   ).toEqual({
-    header: { title: "Ani Petrosyan", subtitle: "Backend engineer", summary: "I build systems that stay up." },
+    header: { title: "Ani Petrosyan", subtitle: "Backend engineer", details: "Yerevan, Armenia | +374 55 123456 | ani@example.com | linkedin.com/in/ani", summary: "I build systems that stay up." },
     blocks: [
       [
         "Experience",
@@ -66,7 +66,7 @@ Tracks stock. See [the case](https://example.com/case).
       ["Education", ["Yerevan State University / BSc Computer Science / 2014>2018"]],
       ["Skills", ["Languages / #C##Go"], ["Databases / #PostgreSQL"]],
     ],
-    notes: ["Not copied: “Yerevan, Armenia | +374 55 123456 | ani@example.com | LinkedIn”. The page shows what is set under Contact instead."],
+    notes: [],
   });
 });
 
@@ -168,7 +168,7 @@ title: cv
 Double-entry books & more.
 `),
   ).toEqual({
-    header: { title: "Ani Petrosyan", subtitle: "Backend engineer" },
+    header: { title: "Ani Petrosyan", subtitle: "Backend engineer", details: "ani@example.com" },
     blocks: [
       ["Skills", ["Languages / #C##Go"], ["Cloud / #Azure"]],
       ["Projects", ['Ledger / 2024> / "Double-entry books & more." / <https://github.com/ani/ledger>']],
@@ -176,7 +176,6 @@ Double-entry books & more.
     notes: [
       "Pictures were left out. You can add a photo to any block.",
       "Emoji were left out.",
-      "Not copied: “Email”. The page shows what is set under Contact instead.",
     ],
   });
 });
@@ -222,13 +221,13 @@ happy teams.
 - **[Dashy](https://dashy.example)**
 `),
   ).toEqual({
-    header: { title: "John Smith", subtitle: "Full Stack Developer", summary: "I care about fast pages and happy teams." },
+    header: { title: "John Smith", subtitle: "Full Stack Developer", details: "john@example.com · (555) 123-4567 · Boston, MA", summary: "I care about fast pages and happy teams." },
     blocks: [
       ["Experience", ['Beta LLC / @Remote / 2015-05>2017-05 / "- Wrote code"']],
       ["Education", ['Boston University / BSc / @Boston, MA / 2011-09>2015-05 / "GPA: 3.8/4.0"']],
       ["Projects", ['Pipey / "a small tool" / <https://a.example/pipey>'], ["Dashy / <https://dashy.example>"]],
     ],
-    notes: ["Emoji were left out.", "Not copied: “john@example.com · (555) 123-4567 · Boston, MA”. The page shows what is set under Contact instead."],
+    notes: ["Emoji were left out."],
   });
 });
 

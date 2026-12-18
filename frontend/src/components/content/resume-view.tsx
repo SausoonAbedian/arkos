@@ -1,13 +1,19 @@
 "use client";
 
+import { FileText, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { en } from "@/content/en";
 import { headerOf, tagsIn, textOf, usesTag, type Block, type PhotoSizes, type PublicPage } from "@/lib/content";
-import { BlockDetails, BlockLink, ContactLinks, Prose, Tags } from "./parts";
+import { BlockDetails, BlockLink, Prose, Tags } from "./parts";
 import { Photo } from "./photo";
 
 const { resume } = en;
-const FORMATS = ["pdf", "docx", "md"] as const;
+
+/** The two files: one to look at, one for the software that reads resumes. */
+const DOWNLOADS = [
+  { format: "designed", Icon: Sparkles, main: true },
+  { format: "pdf", Icon: FileText, main: false },
+] as const;
 
 export function ResumeView({ page, preview = false }: { page: PublicPage; preview?: boolean }) {
   const [tag, setTag] = useState<string>();
@@ -21,30 +27,29 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
         aria-hidden
         className="absolute inset-x-0 top-0 h-[36rem] bg-[url(/traces.svg)] bg-[position:78%_30%] bg-no-repeat opacity-35 mask-[radial-gradient(60%_75%_at_80%_25%,black,transparent)]"
       />
-      <header className="relative mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 pt-20 pb-16 sm:px-8 sm:pt-28 lg:grid-cols-[1fr_15rem] lg:items-end">
-        <div>
-          <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
-          {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
-          <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
-          <ContactLinks contact={page.contact} className="mt-7" />
-        </div>
+      <header className="relative mx-auto max-w-6xl px-5 pt-20 pb-16 sm:px-8 sm:pt-28">
+        <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
+        {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
+        {header.details && <p className="mt-3 max-w-3xl text-ash">{header.details}</p>}
+        <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
         {!preview && (
-          <div>
-            <p className="text-sm text-ash">{resume.download}</p>
-            <ul className="mt-3 flex flex-wrap gap-3 lg:flex-col">
-              {FORMATS.map((format, i) => (
-                <li key={format} className="lg:w-full">
-                  <a
-                    href={`/api/resume/download/${format}`}
-                    download
-                    className={`cut-corners block px-5 py-2.5 font-medium transition-[filter,background-color] [--cut:9px] ${i === 0 ? "bg-linear-to-b from-hot to-amber text-ink hover:brightness-110" : "bg-gold/15 hover:bg-gold/30"}`}
-                  >
-                    {resume.formats[format]}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul aria-label={resume.download} className="mt-8 flex flex-wrap gap-3">
+            {DOWNLOADS.map(({ format, Icon, main }) => (
+              <li key={format} className="max-sm:w-full">
+                <a
+                  href={`/api/resume/download/${format}`}
+                  download
+                  className={`cut-corners flex min-w-60 items-center gap-3 py-2.5 pr-5 pl-4 transition-[filter,background-color] [--cut:10px] ${main ? "bg-linear-to-b from-hot to-amber text-ink hover:brightness-110" : "bg-gold/15 text-ivory hover:bg-gold/25"}`}
+                >
+                  <Icon aria-hidden size={22} strokeWidth={1.75} className="shrink-0" />
+                  <span>
+                    <span className="block leading-tight font-semibold">{resume.files[format].name}</span>
+                    <span className="block text-[0.8rem] leading-snug opacity-75">{resume.files[format].note}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
         )}
       </header>
 

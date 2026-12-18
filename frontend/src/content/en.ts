@@ -24,8 +24,11 @@ export const en = {
   resume: {
     untitled: "Resume",
     present: "Present",
-    download: "Download",
-    formats: { pdf: "PDF", docx: "Word", md: "Markdown" },
+    download: "Download the resume",
+    files: {
+      designed: { name: "Designed PDF", note: "In the Arkos look" },
+      pdf: { name: "Plain PDF", note: "For hiring software (ATS)" },
+    },
     filter: "Show work that used",
     work: (count: number) => (count === 1 ? "One piece of work" : `${count} pieces of work`),
   },
@@ -57,9 +60,22 @@ export const en = {
     chart: (total: number, easy: number, medium: number, hard: number) => `${total} problems solved: ${easy}% easy, ${medium}% medium, ${hard}% hard`,
     list: "Solved problems",
     partial: (listed: number, total: number) => `Showing ${listed.toLocaleString("en")} of ${total.toLocaleString("en")} so far. The list grows with every newly solved problem.`,
-    search: "Search by number or name",
     found: (count: number, all: number) => (count === all ? `${all} problems` : `${count} of ${all} problems`),
-    columns: { number: "No.", problem: "Problem", difficulty: "Difficulty", lastSolved: "Last solved", submissions: "Submissions" },
+    columns: { number: "No.", problem: "Problem", difficulty: "Difficulty", lastSolved: "Last solved", accepted: "Accepted", others: "Others" },
+    /** What the two columns of submissions count. */
+    counted: { accepted: "Submissions that were accepted", others: "Submissions that were not accepted" },
+    menu: (column: string) => `Sort and filter ${column}`,
+    /** For each column: the order going up, then the order going down. */
+    sort: {
+      number: ["Smallest first", "Largest first"],
+      problem: ["A to Z", "Z to A"],
+      difficulty: ["Easy first", "Hard first"],
+      lastSolved: ["Oldest first", "Newest first"],
+      accepted: ["Fewest first", "Most first"],
+      others: ["Fewest first", "Most first"],
+    },
+    filter: { exactly: "Exactly", from: "From", to: "To", contains: "Contains", oneDay: "Only this day", clear: "Clear this filter", clearAll: "Clear all filters" },
+    none: "No problem fits these filters.",
     more: "Show more",
     loading: "Loading the submissions…",
     failed: "The submissions can't be loaded right now. Close this and open it again to retry.",
@@ -74,6 +90,10 @@ export const en = {
   error: { title: "This page can't load right now", retry: "Try again" },
   footer: {
     copyright: "© 2026 Sausoon Abedian. All rights reserved.",
+    contact: "Get in touch",
+    email: "Email",
+    linkedIn: "LinkedIn",
+    gitHub: "GitHub",
     /** Required by MaxMind, word for word. */
     maxMind: "This product includes GeoLite Data created by MaxMind, available from",
   },

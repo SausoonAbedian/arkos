@@ -1,9 +1,6 @@
 using System.Text;
 using Arkos.Api.Content;
 using Arkos.Api.Resume;
-using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Validation;
-using DocumentFormat.OpenXml.Wordprocessing;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
@@ -11,65 +8,12 @@ namespace Arkos.UnitTests;
 
 public class ResumeFileTests
 {
-    private static readonly ContactDetails Contact = new()
-    {
-        Email = "ani@example.test", LinkedIn = "https://www.linkedin.com/in/ani-example", GitHub = "https://github.com/ani-example",
-    };
-
-    [Fact]
-    public void Markdown_has_the_whole_resume_in_order()
-    {
-        var text = Encoding.UTF8.GetString(MarkdownResume.Write(Resume()));
-        Assert.Equal(
-            """
-            # Ani Petrosyan
-
-            **Backend engineer**
-
-            [ani@example.test](mailto:ani@example.test) · [linkedin.com/in/ani-example](https://www.linkedin.com/in/ani-example) · [github.com/ani-example](https://github.com/ani-example)
-
-            Builds systems that stay up.
-
-            ## Experience
-
-            ### Example Works, Senior engineer
-
-            *Mar 2021 – Present · Yerevan*
-
-            Led the payments team.
-
-            - Cut costs by 40%
-            - Wrote \*the\* guide
-
-            <https://example.com/work>
-
-            Skills: C#, PostgreSQL
-
-            #### Պահեստի համակարգ
-
-            Система склада
-
-            """.ReplaceLineEndings("\n"),
-            text);
-    }
-
-    [Theory]
-    [InlineData("2021. A good year", @"2021\. A good year")]
-    [InlineData("1) First", @"1\) First")]
-    [InlineData("# Not a heading", @"\# Not a heading")]
-    [InlineData("Version 2. Better", "Version 2. Better")]
-    public void Markdown_does_not_take_text_for_formatting(string summary, string expected)
-    {
-        var body = new ContentBody { Header = new Dictionary<string, HeaderText> { ["en"] = new() { Title = "Ani", Summary = summary } } };
-        Assert.Equal($"# Ani\n\n{expected}\n", Encoding.UTF8.GetString(MarkdownResume.Write(ResumeDocument.From(body, new ContactDetails()))));
-    }
-
     [Fact]
     public void Pdf_keeps_every_language_as_text_that_can_be_read_and_searched()
     {
         using var pdf = PdfDocument.Open(PdfResume.Write(Resume()));
         var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
-        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "ani@example.test", "Mar 2021 – Present", "Cut costs by 40%", "Պահեստի համակարգ", "Система склада" })
+        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "Yerevan, Armenia | ani@example.test | github.com/ani-example", "Mar 2021 – Present", "Cut costs by 40%", "Պահեստի համակարգ", "Система склада" })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
@@ -82,20 +26,54 @@ public class ResumeFileTests
     {
         const string text = "Built the routing service. I care about honest tests, and the support team still uses it at four times the load.";
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = text }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
         var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
         Assert.Equal(text.Split(' '), words[^text.Split(' ').Length..]);
     }
 
-    [Fact]
-    public void Pdf_runs_on_to_more_pages_without_losing_anything()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pdf_runs_on_to_more_pages_without_losing_anything(bool designed)
     {
         var entries = Enumerable.Range(1, 60).Select(i => new Block { Id = Guid.NewGuid(), Text = En(new() { Title = $"Entry number {i}", Body = "Some words about it." }) });
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Many" }), Blocks = [.. entries] }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
+        var resume = ResumeDocument.From(body);
+        using var pdf = PdfDocument.Open(designed ? DesignedResume.Write(resume) : PdfResume.Write(resume));
         var text = string.Join('\n', pdf.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
         Assert.True(pdf.NumberOfPages > 2);
         Assert.All(Enumerable.Range(1, 60), i => Assert.Contains($"Entry number {i}", text, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_plain_file_is_only_text_in_the_order_it_is_read()
+    {
+        // What software that reads resumes needs: the words come out in order, and there is no picture to trip over.
+        using var pdf = PdfDocument.Open(PdfResume.Write(Resume()));
+        var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
+        string[] inOrder =
+        [
+            "Ani Petrosyan", "Backend engineer", "Yerevan, Armenia | ani@example.test | github.com/ani-example", "Builds systems that stay up.",
+            "Experience", "Example Works", "Led the payments team.", "Cut costs by 40%",
+        ];
+        var found = inOrder.Select(part => text.IndexOf(part, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, found);
+        Assert.Equal(found.Order(), found);
+        Assert.Empty(pdf.GetPage(1).GetImages());
+    }
+
+    [Fact]
+    public void The_designed_file_keeps_every_language_as_text_too()
+    {
+        using var pdf = PdfDocument.Open(DesignedResume.Write(Resume()));
+        var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
+        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "ani@example.test", "Mar 2021 – Present", "Example Works", "Cut costs by 40%", "PostgreSQL", "Պահեստի համակարգ", "Система склада" })
+        {
+            Assert.Contains(expected, text, StringComparison.Ordinal);
+        }
+
+        // The crest is its one picture.
+        Assert.Single(pdf.GetPage(1).GetImages());
     }
 
     [Fact]
@@ -107,7 +85,7 @@ public class ResumeFileTests
             var filler = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Filler", Body = string.Join('\n', Enumerable.Repeat("- a line", lines)) }) };
             var child = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Firstentry" }) };
             var last = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Lastsection" }), Blocks = [child] };
-            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] }, Contact)));
+            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] })));
             int PageOf(string word) => pdf.GetPages().Single(page => page.GetWords().Any(w => w.Text == word)).Number;
             Assert.Equal(PageOf("Lastsection"), PageOf("Firstentry"));
         }
@@ -117,35 +95,18 @@ public class ResumeFileTests
     public void Pdf_breaks_a_word_that_is_wider_than_the_page()
     {
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = new string('w', 500) }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
         var letters = pdf.GetPage(1).Letters.Where(letter => letter.Value == "w").ToList();
         Assert.Equal(500, letters.Count - CountInHeader('w'));
         Assert.All(letters, letter => Assert.InRange(letter.BoundingBox.Right, 0, 595 - 50));
     }
 
     [Fact]
-    public void Word_file_is_valid_and_uses_real_headings_and_lists()
+    public void An_empty_resume_still_makes_both_files()
     {
-        using var stream = new MemoryStream(WordResume.Write(Resume()));
-        using var file = WordprocessingDocument.Open(stream, isEditable: false);
-        Assert.Empty(new OpenXmlValidator().Validate(file, TestContext.Current.CancellationToken).Select(error => $"{error.Path?.XPath}: {error.Description}"));
-
-        var paragraphs = file.MainDocumentPart!.Document!.Body!.Elements<Paragraph>()
-            .Select(paragraph => (Style: paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value, Text: paragraph.InnerText)).ToList();
-        Assert.Contains(("Title", "Ani Petrosyan"), paragraphs);
-        Assert.Contains(("Heading1", "Experience"), paragraphs);
-        Assert.Contains(("Heading2", "Example Works"), paragraphs);
-        Assert.Contains(("ListBullet", "Cut costs by 40%"), paragraphs);
-        Assert.Contains(("Heading3", "Պահեստի համակարգ"), paragraphs);
-    }
-
-    [Fact]
-    public void An_empty_resume_still_makes_all_three_files()
-    {
-        var resume = ResumeDocument.From(new ContentBody(), new ContactDetails());
+        var resume = ResumeDocument.From(new ContentBody());
         Assert.NotEmpty(PdfResume.Write(resume));
-        Assert.NotEmpty(WordResume.Write(resume));
-        Assert.Equal("# Resume\n", Encoding.UTF8.GetString(MarkdownResume.Write(resume)));
+        Assert.NotEmpty(DesignedResume.Write(resume));
         Assert.Equal("Resume", resume.FileName);
     }
 
@@ -171,7 +132,7 @@ public class ResumeFileTests
 
     private static int CountInHeader(char letter)
     {
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [] }, Contact)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [] })));
         return pdf.GetPage(1).Letters.Count(l => l.Value == letter.ToString());
     }
 
@@ -181,7 +142,7 @@ public class ResumeFileTests
     {
         Header = new Dictionary<string, HeaderText>
         {
-            ["en"] = new() { Title = "Ani Petrosyan", Subtitle = "Backend engineer", Summary = "Builds systems that stay up." },
+            ["en"] = new() { Title = "Ani Petrosyan", Subtitle = "Backend engineer", Details = "Yerevan, Armenia | ani@example.test | github.com/ani-example", Summary = "Builds systems that stay up." },
         },
         Blocks =
         [
@@ -206,5 +167,5 @@ public class ResumeFileTests
         ],
     };
 
-    private static ResumeDocument Resume() => ResumeDocument.From(Body(), Contact);
+    private static ResumeDocument Resume() => ResumeDocument.From(Body());
 }

@@ -13,7 +13,8 @@ public sealed record ProjectsPage(string User, IReadOnlyList<PublicProject> Proj
 
 public sealed record CountByDifficulty(int Easy, int Medium, int Hard);
 
-public sealed record PublicProblem(int Number, string Slug, string Title, Difficulty Difficulty, DateTimeOffset LastSolvedAt, int Submissions);
+/// <summary>A solved problem, with how many of its submissions were accepted and how many were not.</summary>
+public sealed record PublicProblem(int Number, string Slug, string Title, Difficulty Difficulty, DateTimeOffset LastSolvedAt, int Accepted, int Others);
 
 public sealed record LeetCodePage(
     string User, CountByDifficulty Solved, CountByDifficulty Available, IReadOnlyList<PublicProblem> Problems, DateTimeOffset UpdatedAt, int IntervalMinutes);
@@ -38,6 +39,9 @@ public static partial class TrackerEndpoints
     /// <summary>Each shown repository can cost a request to GitHub, which allows 60 an hour.</summary>
     private const int MostProjects = 24;
 
+    /// <summary>LeetCode's word for a submission that solved the problem.</summary>
+    private const string Accepted = "Accepted";
+
     public static void MapTrackedPages(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/projects", async (ArkosDbContext db, CancellationToken ct) =>
@@ -58,7 +62,9 @@ public static partial class TrackerEndpoints
             }
 
             var problems = await db.LeetCodeProblems.AsNoTracking().OrderByDescending(problem => problem.LastSolvedAt)
-                .Select(problem => new PublicProblem(problem.Number, problem.Slug, problem.Title, problem.Difficulty, problem.LastSolvedAt, problem.Submissions.Count))
+                .Select(problem => new PublicProblem(
+                    problem.Number, problem.Slug, problem.Title, problem.Difficulty, problem.LastSolvedAt,
+                    problem.Submissions.Count(submission => submission.Result == Accepted), problem.Submissions.Count(submission => submission.Result != Accepted)))
                 .ToListAsync(ct);
             return Results.Ok(new LeetCodePage(
                 user, new(totals.SolvedEasy, totals.SolvedMedium, totals.SolvedHard), new(totals.AllEasy, totals.AllMedium, totals.AllHard), problems, at, settings.IntervalMinutes));

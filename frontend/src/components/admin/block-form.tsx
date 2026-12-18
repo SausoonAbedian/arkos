@@ -37,6 +37,14 @@ export function HeaderForm({ body, problems, onChange }: { body: ContentBody; pr
         error={error("subtitle")}
         onChange={(event) => onChange({ subtitle: value(event) })}
       />
+      <Field
+        label="Details line"
+        hint="One line under what you do, in your own words: where you are, how to reach you. Shown on the page and in both PDFs."
+        placeholder="Yerevan, Armenia | you@arkos.am | linkedin.com/in/you"
+        value={header.details ?? ""}
+        error={error("details")}
+        onChange={(event) => onChange({ details: value(event) })}
+      />
       <TextArea
         label="Short summary"
         hint={TEXT_HINT}
@@ -261,7 +269,7 @@ function PhotoField({ block, photos, error, onDescribe, onChange, onPhoto }: Pho
           />
         </div>
       ) : (
-        <p className="mt-2 text-sm text-ash">Optional. JPEG, PNG or WebP, up to 10 MB. Photos show on the site, not in the downloads.</p>
+        <p className="mt-2 text-sm text-ash">Optional. JPEG, PNG or WebP, up to 10 MB. Photos show on the site, not in the PDFs.</p>
       )}
     </div>
   );

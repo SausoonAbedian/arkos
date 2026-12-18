@@ -20,7 +20,6 @@ const page: PublicPage = {
     ],
   },
   photos: {},
-  contact: { email: "ani@example.test", gitHub: "https://github.com/ani" },
 };
 
 test("shows the first job's work at once, and the others on request", () => {
@@ -42,12 +41,11 @@ test("choosing a skill fades the work that didn't use it", () => {
   expect(faded("First job")).toBe(false);
 });
 
-test("offers all three downloads and the contact links that were filled in", () => {
+test("offers the resume as two PDFs: the designed one and the plain one", () => {
   render(<ResumeView page={page} />);
-  for (const [name, format] of [["PDF", "pdf"], ["Word", "docx"], ["Markdown", "md"]]) {
-    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/api/resume/download/${format}`);
-  }
-  const header = within(screen.getByRole("main"));
-  expect(header.getByRole("link", { name: "ani@example.test" }).getAttribute("href")).toBe("mailto:ani@example.test");
-  expect(header.queryByRole("link", { name: "LinkedIn" })).toBeNull();
+  const downloads = within(screen.getByRole("list", { name: "Download the resume" })).getAllByRole("link");
+  expect(downloads.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Designed PDFIn the Arkos look", "/api/resume/download/designed"],
+    ["Plain PDFFor hiring software (ATS)", "/api/resume/download/pdf"],
+  ]);
 });

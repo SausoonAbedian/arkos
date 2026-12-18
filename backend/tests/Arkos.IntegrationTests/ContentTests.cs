@@ -99,10 +99,9 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("pdf", "application/pdf")]
-    [InlineData("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
-    [InlineData("md", "text/markdown")]
-    public async Task Downloads_follow_the_published_resume(string format, string contentType)
+    [InlineData("pdf", "Resume.pdf")]
+    [InlineData("designed", "Resume-Designed.pdf")]
+    public async Task Downloads_follow_the_published_resume(string format, string nameEnd)
     {
         var address = $"/api/resume/download/{format}";
         await SaveAsync(Page("Ani Petrosyan"), 0);
@@ -111,13 +110,20 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
 
         await _admin.PostAsJsonAsync(Publish, new PublishRequest(1), Ct);
         var first = await _visitor.GetAsync(new Uri(address, UriKind.Relative), Ct);
-        Assert.Equal(contentType, first.Content.Headers.ContentType?.MediaType);
-        Assert.Equal($"Ani-Petrosyan-Resume.{format}", first.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.Equal("application/pdf", first.Content.Headers.ContentType?.MediaType);
+        Assert.Equal($"Ani-Petrosyan-{nameEnd}", first.Content.Headers.ContentDisposition?.FileNameStar);
 
         await SaveAsync(Page("Ani Sargsyan"), 1);
         await _admin.PostAsJsonAsync(Publish, new PublishRequest(2), Ct);
         var second = await _visitor.GetAsync(new Uri(address, UriKind.Relative), Ct);
-        Assert.Equal($"Ani-Sargsyan-Resume.{format}", second.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.Equal($"Ani-Sargsyan-{nameEnd}", second.Content.Headers.ContentDisposition?.FileNameStar);
+
+        // The resume comes as two PDFs and nothing else.
+        foreach (var other in new[] { "docx", "md" })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_visitor, $"/api/resume/download/{other}"));
+            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(_admin, $"/api/admin/resume/preview/{other}"));
+        }
     }
 
     [Fact]
@@ -125,11 +131,10 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
     {
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _admin.PutAsJsonAsync("/api/admin/contact", new ContactResponse("nope", null, null), Ct)).StatusCode);
         var contact = new ContactResponse("ani@example.test", null, "https://github.com/ani-example");
+        Assert.Equal(new ContactResponse(null, null, null), await _visitor.GetFromJsonAsync<ContactResponse>("/api/contact", Ct));
         Assert.Equal(HttpStatusCode.NoContent, (await _admin.PutAsJsonAsync("/api/admin/contact", contact, Ct)).StatusCode);
-
-        await SaveAsync(Page("Ani"), 0);
-        await _admin.PostAsJsonAsync(Publish, new PublishRequest(1), Ct);
-        Assert.Equal(contact, (await _visitor.GetFromJsonAsync<PublicPage>(Public, Ct))!.Contact);
+        // The footer reads them from here. They are no longer part of a page.
+        Assert.Equal(contact, await _visitor.GetFromJsonAsync<ContactResponse>("/api/contact", Ct));
     }
 
     private static ContentBody Page(string title) =>

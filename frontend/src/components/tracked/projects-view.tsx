@@ -3,6 +3,7 @@ import { en } from "@/content/en";
 import { readableAddress } from "@/lib/content";
 import { languageShares, type Project, type ProjectsPage } from "@/lib/tracked";
 import { LocalTime } from "./local-time";
+import { PageTraces } from "./page-traces";
 import { ProjectCircuit } from "./project-circuit";
 import { Updated } from "./updated";
 
@@ -10,8 +11,9 @@ const { projects } = en;
 
 export function ProjectsView({ page }: { page: ProjectsPage }) {
   return (
-    <main id="content" className="flex-1 pb-28">
-      <header className="mx-auto max-w-6xl px-5 pt-20 pb-12 sm:px-8 sm:pt-28">
+    <main id="content" className="relative flex-1 overflow-x-clip pb-28">
+      <PageTraces />
+      <header className="relative mx-auto max-w-6xl px-5 pt-20 pb-12 sm:px-8 sm:pt-28">
         <h1 className="text-5xl leading-none font-medium sm:text-7xl">{projects.title}</h1>
         <p className="mt-6 max-w-xl text-lg text-ivory/85">
           {projects.intro}{" "}
@@ -23,7 +25,7 @@ export function ProjectsView({ page }: { page: ProjectsPage }) {
           <Updated at={page.updatedAt} intervalMinutes={page.intervalMinutes} />
         </div>
       </header>
-      <ul className="mx-auto max-w-6xl px-5 sm:px-8">
+      <ul className="relative mx-auto max-w-6xl px-5 sm:px-8">
         {page.projects.map((project) => (
           <li key={project.id} id={project.name} className="group scroll-mt-16 rise-on-scroll grid items-center gap-x-14 gap-y-6 border-t border-gold/25 py-12 lg:grid-cols-[26rem_1fr]">
             <div className="cut-corners bg-board [--cut:22px]">

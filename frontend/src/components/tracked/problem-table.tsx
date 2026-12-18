@@ -1,8 +1,10 @@
 "use client";
 
-import { Fragment, useDeferredValue, useState } from "react";
+import { Fragment, useDeferredValue, useEffect, useState } from "react";
 import { en } from "@/content/en";
-import { DIFFICULTIES, findProblems, type Difficulty, type Problem, type Submission } from "@/lib/tracked";
+import { COLUMNS, isFiltered, NEWEST_FIRST, NO_FILTERS, showProblems, type Column, type Filters, type Sort } from "@/lib/problem-filter";
+import type { Problem, Submission } from "@/lib/tracked";
+import { ColumnMenu } from "./column-menu";
 import { DifficultyMark } from "./difficulty";
 import { LocalTime } from "./local-time";
 
@@ -11,14 +13,49 @@ const AT_ONCE = 50;
 
 type History = Submission[] | "loading" | "failed";
 
-/** Every solved problem. Choosing one opens its submissions underneath, which are only fetched then. */
+/** Columns that only fit on wider screens. */
+const HIDDEN: Partial<Record<Column, string>> = { lastSolved: "max-md:hidden", accepted: "max-md:hidden", others: "max-md:hidden" };
+
+/**
+ * Every solved problem. Each column's heading sorts and filters it, the way a spreadsheet's does. Choosing a problem
+ * opens its submissions underneath, which are only fetched then.
+ */
 export function ProblemTable({ problems }: { problems: Problem[] }) {
-  const [search, setSearch] = useState("");
-  const [difficulty, setDifficulty] = useState<Difficulty>();
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState(NEWEST_FIRST);
+  const [menu, setMenu] = useState<Column>();
   const [limit, setLimit] = useState(AT_ONCE);
   const [open, setOpen] = useState<string>();
   const [histories, setHistories] = useState<Record<string, History>>({});
-  const found = findProblems(problems, useDeferredValue(search), difficulty);
+  const found = showProblems(problems, useDeferredValue(filters), sort);
+  const anyFilter = COLUMNS.some((column) => isFiltered(filters, column));
+
+  // A new filter or order starts the list from its top again, with nothing open.
+  const show = (nextFilters: Filters, nextSort: Sort) => {
+    setFilters(nextFilters);
+    setSort(nextSort);
+    setLimit(AT_ONCE);
+    setOpen(undefined);
+  };
+
+  // A menu closes on Escape and on a click anywhere outside it.
+  useEffect(() => {
+    if (!menu) return;
+    const outside = (event: PointerEvent) => {
+      if (!(event.target as Element).closest(`[data-column-menu="${menu}"]`)) setMenu(undefined);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenu(undefined);
+      document.querySelector<HTMLElement>(`[data-column-menu="${menu}"] > button`)?.focus();
+    };
+    addEventListener("pointerdown", outside);
+    addEventListener("keydown", escape);
+    return () => {
+      removeEventListener("pointerdown", outside);
+      removeEventListener("keydown", escape);
+    };
+  }, [menu]);
 
   async function toggle(slug: string) {
     if (open === slug) return setOpen(undefined);
@@ -36,51 +73,33 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-        <div className="w-full max-w-sm">
-          <label htmlFor="problem-search" className="mb-1.5 block text-sm text-ash">
-            {leetcode.search}
-          </label>
-          <input
-            id="problem-search"
-            type="search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setLimit(AT_ONCE);
-            }}
-            className="w-full border border-ivory/20 bg-board px-3 py-2.5 text-base hover:border-gold/50 focus:border-gold focus-visible:outline-none"
-          />
-        </div>
-        <div role="group" aria-label={leetcode.columns.difficulty} className="flex gap-2">
-          {DIFFICULTIES.map((level) => (
-            <button
-              key={level}
-              type="button"
-              aria-pressed={difficulty === level}
-              onClick={() => {
-                setDifficulty(difficulty === level ? undefined : level);
-                setLimit(AT_ONCE);
-              }}
-              className="border border-gold/30 px-3 py-2 text-sm transition-colors hover:border-gold aria-pressed:border-amber aria-pressed:bg-amber aria-pressed:text-ink"
-            >
-              {leetcode.levels[level]}
-            </button>
-          ))}
-        </div>
-        <p role="status" className="pb-2 text-sm text-ash">
+      <div className="flex min-h-6 flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+        <p role="status" className="text-ash">
           {leetcode.found(found.length, problems.length)}
         </p>
+        {anyFilter && (
+          <button type="button" onClick={() => show(NO_FILTERS, sort)} className="text-amber underline decoration-gold/50 underline-offset-4 hover:decoration-amber">
+            {leetcode.filter.clearAll}
+          </button>
+        )}
       </div>
 
-      <table className="mt-8 w-full text-left tabular-nums">
+      <table className="mt-4 w-full text-left tabular-nums">
         <thead className="border-b border-gold/25 text-sm text-ash">
           <tr>
-            <th scope="col" className="w-16 py-3 pr-3 font-normal">{leetcode.columns.number}</th>
-            <th scope="col" className="py-3 pr-3 font-normal">{leetcode.columns.problem}</th>
-            <th scope="col" className="py-3 pr-3 font-normal max-sm:sr-only">{leetcode.columns.difficulty}</th>
-            <th scope="col" className="py-3 pr-3 font-normal max-md:hidden">{leetcode.columns.lastSolved}</th>
-            <th scope="col" className="py-3 text-right font-normal max-md:hidden">{leetcode.columns.submissions}</th>
+            {COLUMNS.map((column) => (
+              <ColumnMenu
+                key={column}
+                column={column}
+                filters={filters}
+                sort={sort}
+                open={menu === column}
+                className={`${HIDDEN[column] ?? ""} ${column === "number" ? "w-20" : ""}`}
+                onToggle={() => setMenu(menu === column ? undefined : column)}
+                onSort={(next) => show(filters, next)}
+                onFilter={(next) => show(next, sort)}
+              />
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -113,11 +132,12 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
                   <td className="py-3.5 pr-3 whitespace-nowrap text-ash max-md:hidden">
                     <LocalTime at={problem.lastSolvedAt} />
                   </td>
-                  <td className="py-3.5 text-right text-ash max-md:hidden">{problem.submissions}</td>
+                  <td className="py-3.5 pr-3 text-right max-md:hidden">{problem.accepted}</td>
+                  <td className="py-3.5 text-right text-ash max-md:hidden">{problem.others}</td>
                 </tr>
                 {expanded && (
                   <tr className="border-b border-gold/15 bg-gold/5">
-                    <td colSpan={5} className="px-4 py-5 sm:px-16">
+                    <td colSpan={COLUMNS.length} className="px-4 py-5 sm:px-16">
                       <SubmissionHistory problem={problem} history={histories[problem.slug] ?? "loading"} />
                     </td>
                   </tr>
@@ -125,6 +145,13 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
               </Fragment>
             );
           })}
+          {found.length === 0 && (
+            <tr>
+              <td colSpan={COLUMNS.length} className="py-10 text-center text-ash">
+                {leetcode.none}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
       {found.length > limit && (

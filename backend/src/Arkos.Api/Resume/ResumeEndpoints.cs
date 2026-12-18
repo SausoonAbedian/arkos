@@ -7,13 +7,15 @@ namespace Arkos.Api.Resume;
 
 public static class ResumeEndpoints
 {
-    private sealed record Format(string ContentType, Func<ResumeDocument, byte[]> Write);
+    /// <param name="Write">Makes the file.</param>
+    /// <param name="Suffix">What its name ends in, after the person's name and "Resume".</param>
+    private sealed record Format(Func<ResumeDocument, byte[]> Write, string Suffix);
 
+    /// <summary>Both are PDFs. "pdf" is the plain one, as it always was, so earlier download counts stay true.</summary>
     private static readonly Dictionary<string, Format> Formats = new()
     {
-        ["pdf"] = new("application/pdf", PdfResume.Write),
-        ["docx"] = new("application/vnd.openxmlformats-officedocument.wordprocessingml.document", WordResume.Write),
-        ["md"] = new("text/markdown; charset=utf-8", MarkdownResume.Write),
+        ["pdf"] = new(PdfResume.Write, ""),
+        ["designed"] = new(DesignedResume.Write, "-Designed"),
     };
 
     public static void MapResume(this IEndpointRouteBuilder app) =>
@@ -27,15 +29,14 @@ public static class ResumeEndpoints
             }
 
             // Made once for each published version and kept, so downloads stay cheap however many there are.
-            var contact = await content.GetContactAsync(ct);
-            var key = ("resume", format, page.PublishedAt, contact.Email, contact.LinkedIn, contact.GitHub);
+            var key = ("resume", format, page.PublishedAt);
             var file = cache.GetOrCreate(key, entry =>
             {
                 entry.SlidingExpiration = TimeSpan.FromHours(6);
-                return Make(page.Published, contact, format, kind);
+                return Make(page.Published, format, kind);
             })!;
             await visits.RecordAsync(VisitRecorder.DownloadPrefix + format, http, touchScreen: false, ct);
-            return Results.File(file.Content, kind.ContentType, file.Name);
+            return Results.File(file.Content, "application/pdf", file.Name);
         }).RequireRateLimiting(SecuritySetup.DownloadLimit);
 
     /// <summary>The same files from the draft, to check before publishing.</summary>
@@ -48,15 +49,15 @@ public static class ResumeEndpoints
             }
 
             var page = await content.GetAsync(ContentPage.Resume, ct);
-            var file = Make(page.Draft, await content.GetContactAsync(ct), format, kind);
-            return Results.File(file.Content, kind.ContentType, file.Name);
+            var file = Make(page.Draft, format, kind);
+            return Results.File(file.Content, "application/pdf", file.Name);
         });
 
     private sealed record ResumeFile(byte[] Content, string Name);
 
-    private static ResumeFile Make(ContentBody body, ContactDetails contact, string format, Format kind)
+    private static ResumeFile Make(ContentBody body, string format, Format kind)
     {
-        var resume = ResumeDocument.From(body, contact);
-        return new(kind.Write(resume), $"{resume.FileName}.{format}");
+        var resume = ResumeDocument.From(body);
+        return new(kind.Write(resume), $"{resume.FileName}{kind.Suffix}.pdf");
     }
 }

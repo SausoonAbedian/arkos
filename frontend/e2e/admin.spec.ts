@@ -80,6 +80,7 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   await openAdmin(page);
   await page.getByLabel("Your name").fill("Ani Petrosyan");
   await page.getByLabel("What you do").fill("Backend engineer");
+  await page.getByLabel("Details line").fill("Yerevan, Armenia | ani@example.test");
   await page.getByRole("button", { name: "Start with the usual resume sections" }).click();
 
   const blocks = page.getByRole("navigation", { name: "Blocks" });
@@ -109,31 +110,38 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   await page.getByRole("button", { name: "Preview page" }).click();
   await expect(page.getByRole("heading", { name: "Ani Petrosyan" })).toBeVisible();
   await expect(page.getByText("Mar 2021 – Present")).toBeVisible();
-  const preview = page.waitForEvent("download");
-  await page.getByRole("button", { name: "PDF" }).click();
-  expect((await preview).suggestedFilename()).toBe("Ani-Petrosyan-Resume.pdf");
+  // Both files can be checked before anyone else sees them.
+  for (const [name, fileName] of [["Designed PDF", "Ani-Petrosyan-Resume-Designed.pdf"], ["Plain PDF", "Ani-Petrosyan-Resume.pdf"]]) {
+    const preview = page.waitForEvent("download");
+    await page.getByRole("button", { name }).click();
+    expect((await preview).suggestedFilename()).toBe(fileName);
+  }
 
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
 
   await visitor.reload();
   await expect(visitor.getByRole("heading", { level: 1, name: "Ani Petrosyan" })).toBeVisible();
+  // The line under what they do, in their own words.
+  await expect(visitor.getByRole("main").getByText("Yerevan, Armenia | ani@example.test", { exact: true })).toBeVisible();
   await expect(visitor.getByRole("heading", { name: "Warehouse system" })).toBeVisible();
   await expect(visitor.getByRole("listitem").filter({ hasText: /^Cut costs by 40%$/ })).toBeVisible();
-  for (const [name, extension, start] of [["PDF", "pdf", "%PDF"], ["Word", "docx", "PK"], ["Markdown", "md", "# Ani Petrosyan"]]) {
+  // The resume comes as two PDFs: one designed to be looked at, one plain for the software that reads resumes.
+  for (const [name, fileName] of [["Designed PDF", "Ani-Petrosyan-Resume-Designed.pdf"], ["Plain PDF", "Ani-Petrosyan-Resume.pdf"]]) {
     const download = visitor.waitForEvent("download");
     await visitor.getByRole("link", { name }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe(`Ani-Petrosyan-Resume.${extension}`);
+    expect(file.suggestedFilename()).toBe(fileName);
     const chunks: Buffer[] = [];
     for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-    expect(Buffer.concat(chunks).toString("utf8").startsWith(start)).toBe(true);
+    expect(Buffer.concat(chunks).toString("utf8").startsWith("%PDF")).toBe(true);
   }
+  await expect(visitor.getByRole("list", { name: "Download the resume" }).getByRole("link")).toHaveCount(2);
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
 });
 
-test("an uploaded Markdown resume becomes a draft to check, and a downloaded one comes back the same", async ({ page }) => {
+test("an uploaded Markdown resume becomes a draft to check", async ({ page }) => {
   await openAdmin(page);
   const blocks = page.getByRole("navigation", { name: "Blocks" });
   const before = await blocks.getByRole("button").allTextContents();
@@ -150,32 +158,15 @@ test("an uploaded Markdown resume becomes a draft to check, and a downloaded one
 
   await choose("narek.md", resume);
   await page.getByRole("button", { name: "Replace the draft" }).click();
-  // Straight to how it will look, with what was left out.
+  // Straight to how it will look, with the line of contact details kept under the headline.
   await expect(page.getByRole("heading", { name: "Narek Sargsyan" })).toBeVisible();
   await expect(page.getByText("2020 – Present")).toBeVisible();
-  await expect(page.getByText("Not copied: “narek@example.com”")).toBeVisible();
+  await expect(page.getByText("narek@example.com", { exact: true })).toBeVisible();
   await saved(page);
   await expect(page.getByText("Visitors see an older version")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Back to editing" }).click();
   await expect(blocks.getByRole("button")).toHaveText(before);
-  await saved(page);
-
-  // The site's own download has everything the blocks had.
-  await page.getByRole("button", { name: "Preview page" }).click();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Markdown" }).click();
-  const chunks: Buffer[] = [];
-  for await (const chunk of await (await download).createReadStream()) chunks.push(chunk as Buffer);
-  await page.getByRole("button", { name: "Back to editing" }).click();
-  await choose("own.md", Buffer.concat(chunks));
-  await page.getByRole("button", { name: "Replace the draft" }).click();
-  await expect(page.getByText("Mar 2021 – Present")).toBeVisible();
-  await page.getByRole("button", { name: "Back to editing" }).click();
-  await expect(blocks.getByRole("button")).toHaveText(before);
-  await blocks.getByRole("button", { name: "Example Works" }).click();
-  await expect(page.getByLabel("Skills or tags")).toHaveValue("C#, PostgreSQL");
-  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Led payments.\n\n- Cut costs by 40%");
   await saved(page);
 });
 
@@ -220,7 +211,7 @@ test("a photo in the resume needs a description before visitors see it", async (
   await visitor.context().close();
 });
 
-test("About is a short form with a preview of the card, which shows the contact links", async ({ page, browser }) => {
+test("About is a short form with a preview of the card, and the footer has an icon for each way to get in touch", async ({ page, browser }) => {
   test.setTimeout(60_000);
   await openAdmin(page, "contact");
   await page.getByLabel("Email address").fill("ani@example.test");
@@ -258,15 +249,29 @@ test("About is a short form with a preview of the card, which shows the contact 
   const about = visitor.locator("#about");
   await expect(about.getByRole("heading", { level: 2 })).toHaveText(["Arkos", "Ani Petrosyan", "Quality"]);
   await expect(about.getByText("Founder", { exact: true })).toBeAttached();
-  const email = (address: string) => expect(about.getByRole("link", { name: address })).toHaveAttribute("href", `mailto:${address}`);
+  // The card has no contact links of its own. They are icons in the footer, on every page, and only the ones filled in.
+  await expect(about.getByRole("link")).toHaveText(["More about me in my resume"]);
+  const touch = visitor.getByRole("contentinfo").getByRole("list", { name: "Get in touch" });
+  // A page keeps its footer for a few seconds, so the very first look at a page may still have the one from before.
+  const email = (address: string) =>
+    expect(async () => {
+      await visitor.reload();
+      await expect(touch.getByRole("link", { name: "Email" })).toHaveAttribute("href", `mailto:${address}`, { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
   await email("ani@example.test");
+  await expect(touch.getByRole("link")).toHaveCount(2);
+  const gitHub = touch.getByRole("link", { name: "GitHub" });
+  await expect(gitHub).toHaveAttribute("href", "https://github.com/ani");
+  await expect(gitHub).toHaveAttribute("target", "_blank");
+  await expect(touch.getByRole("link", { name: "Email" })).not.toHaveAttribute("target");
 
   // The very next visit has a change, without waiting for the page that was kept.
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Contact" }).click();
   await page.getByLabel("Email address").fill("hello@example.test");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-  await visitor.reload();
+  await email("hello@example.test");
+  await visitor.goto("/projects");
   await email("hello@example.test");
   await visitor.context().close();
 });
@@ -323,15 +328,27 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
     await visitor.reload();
     await expect(visitor.getByRole("main").getByText("Trapping Rain Water")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await visitor.getByLabel("Search by number or name").fill("146");
+  // Each column's heading sorts and filters it.
+  const problems = visitor.getByRole("table").last();
+  await visitor.getByRole("button", { name: "Sort and filter No." }).click();
+  await visitor.getByRole("button", { name: "Smallest first" }).click();
+  await expect(problems.locator("tbody tr").first()).toContainText("Two Sum");
+  await expect(problems.getByRole("columnheader", { name: "No." })).toHaveAttribute("aria-sort", "ascending");
+  await visitor.getByLabel("Exactly").fill("146");
   await expect(visitor.getByRole("status").filter({ hasText: "1 of 3 problems" })).toBeVisible();
+  await visitor.keyboard.press("Escape");
+  await expect(visitor.getByLabel("Exactly")).toBeHidden();
+  // One accepted submission and one other try, each in its own column.
+  await expect(problems.locator("tbody tr").first().getByRole("cell")).toHaveText(["146", "LRU Cache", "Medium", /\d{4}/, "1", "1"]);
   await visitor.getByRole("button", { name: "LRU Cache" }).click();
   const history = visitor.getByRole("list", { name: "Submissions to LRU Cache" });
   await expect(history.getByRole("listitem")).toHaveCount(2);
   await expect(history).toContainText("Wrong Answer");
   await expect(history).toContainText("C# · 71 ms · 44 MB");
-  await visitor.getByLabel("Search by number or name").fill("");
-  await visitor.getByRole("button", { name: "Hard", exact: true }).click();
+  await visitor.getByRole("button", { name: "Clear all filters" }).click();
+  await expect(visitor.getByRole("status").filter({ hasText: "3 problems" })).toBeVisible();
+  await visitor.getByRole("button", { name: "Sort and filter Difficulty" }).click();
+  await visitor.getByRole("checkbox", { name: "Hard" }).check();
   await expect(visitor.getByRole("button", { name: "Trapping Rain Water" })).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Two Sum" })).toBeHidden();
   // The homepage asks for news every half a minute.
@@ -348,9 +365,9 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   await visitor.goto("/projects");
   await visitor.getByRole("button", { name: "Menu" }).click();
   await visitor.getByRole("navigation").getByRole("link", { name: "Resume" }).click();
-  await expect(visitor.getByRole("link", { name: "Markdown" })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Plain PDF" })).toBeVisible();
   const download = visitor.waitForEvent("download");
-  await visitor.getByRole("link", { name: "Markdown" }).click();
+  await visitor.getByRole("link", { name: "Plain PDF" }).click();
   await download;
   expect(await visitor.context().cookies()).toEqual([]);
   await visitor.context().close();
@@ -361,7 +378,7 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
   await expect(row("Pages", "Projects")).toBeVisible();
   await expect(row("Countries", "Armenia")).toBeVisible();
   await expect(row("Devices", "Phone")).toBeVisible();
-  await expect(row("Resume downloads", "Markdown")).toBeVisible();
+  await expect(row("Resume downloads", "Plain PDF")).toBeVisible();
 
   const csv = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download as CSV" }).click();

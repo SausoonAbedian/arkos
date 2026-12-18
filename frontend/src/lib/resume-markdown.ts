@@ -1,4 +1,4 @@
-import type { Block, BlockText, ContentBody, HeaderText } from "./content";
+import { readableAddress, type Block, type BlockText, type ContentBody, type HeaderText } from "./content";
 
 /**
  * Turns a resume written in Markdown into the blocks of the resume page. People write resumes in many ways, so this
@@ -466,6 +466,11 @@ function isContact(raw: string): boolean {
   return all.some(isOne) && all.every((piece) => isOne(piece) || piece.length <= 40);
 }
 
+/** A line of contact details as plain words. A link that only has a label, such as "LinkedIn", gives its address instead. */
+function contactWords(raw: string): string {
+  return plain(raw.replace(/\[([^\]]*)\]\(<?([^)\s>]+)>?[^)]*\)/g, (_, label: string, address: string) => (/[.@]/.test(label) ? label : readableAddress(address.replace(/^mailto:/i, "")))));
+}
+
 export function readResume(source: string): ReadResume {
   const notes = new Set<string>();
   const top = readParts(clean(source, notes));
@@ -500,7 +505,7 @@ export function readResume(source: string): ReadResume {
     const next = intro[i + 1];
     const alone = !next || isBlank(next) || line.hard || isContact(next.raw);
     if (isBlank(line)) summary.push(line);
-    else if (isContact(line.raw)) contacts.push(plain(line.raw));
+    else if (isContact(line.raw)) contacts.push(contactWords(line.raw));
     else if (!header.title && line.kind === "text" && plain(line.raw).length <= 60) header.title = plain(line.raw);
     else if (!header.subtitle && summary.every(isBlank) && line.kind === "text" && (alone || ALL_EMPHASIZED.test(line.raw)) && plain(line.raw).length <= 120 && !/[.!?]$/.test(plain(line.raw)))
       header.subtitle = plain(line.raw);
@@ -512,7 +517,7 @@ export function readResume(source: string): ReadResume {
   for (const section of sections) {
     const name = plain(section.heading).replace(/:$/, "");
     if (CONTACT_SECTION.test(name) && section.parts.length === 0) {
-      contacts.push(...section.lines.filter((line) => !isBlank(line)).map((line) => plain(line.raw)));
+      contacts.push(...section.lines.filter((line) => !isBlank(line)).map((line) => contactWords(line.raw)));
     } else if (SUMMARY.test(name) && section.parts.length === 0 && !header.summary) {
       header.summary = toText(section.lines, withAddress);
     } else {
@@ -520,7 +525,8 @@ export function readResume(source: string): ReadResume {
     }
   }
 
-  if (contacts.length > 0) notes.add(`Not copied: “${contacts.join(" · ")}”. The page shows what is set under Contact instead.`);
+  // The line of places, numbers and addresses under the name stays the owner's own, word for word.
+  if (contacts.length > 0) header.details = contacts.join(" · ");
   if (!header.title) notes.add("No name was found. Add it at the top of the page.");
   if (blocks.length === 0) notes.add("No sections were found. Start each one with a heading, such as “## Experience”.");
   return { body: { header: { en: Object.fromEntries(Object.entries(header).filter(([, value]) => value)) }, blocks }, notes: [...notes] };

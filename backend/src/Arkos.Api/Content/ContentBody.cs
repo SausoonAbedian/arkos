@@ -24,6 +24,9 @@ public sealed record HeaderText
 
     public string? Subtitle { get; init; }
 
+    /// <summary>One line under the subtitle, in the owner's own words: where they are, how to reach them and the like.</summary>
+    public string? Details { get; init; }
+
     public string? Summary { get; init; }
 }
 

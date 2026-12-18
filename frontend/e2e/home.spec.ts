@@ -172,7 +172,9 @@ test.describe("the homepage card by card", () => {
     await page.goto("/", { waitUntil: "networkidle" });
     if (isMobile) return expect(dots).toBeHidden();
     await page.keyboard.press("Escape");
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe("none");
+    // The scrollbar can't be seen, but its room is kept, so the header and the footer sit where they do on other pages.
+    const scrollbar = await page.evaluate(() => [getComputedStyle(document.documentElement).scrollbarGutter, getComputedStyle(document.documentElement).scrollbarColor]);
+    expect(scrollbar).toEqual(["stable", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)"]);
     const names = ["Top of the page", "About", "Projects", "LeetCode"];
     await expect(dots.getByRole("link")).toHaveText(names);
     const width = async (card: number) => (await dots.getByRole("link").nth(card).boundingBox())!.width;
@@ -217,7 +219,7 @@ test.describe("the homepage card by card", () => {
     for (const card of [3, 1]) {
       await page.getByRole("navigation", { name: "On this page" }).getByRole("link").nth(card).click();
       await expect.poll(() => cardInView(page)).toBe(card);
-      for (const link of [page.getByRole("banner").getByRole("link", { name: "Projects" }), page.getByRole("contentinfo").getByRole("link")]) {
+      for (const link of [page.getByRole("banner").getByRole("link", { name: "Projects" }), ...(await page.getByRole("contentinfo").getByRole("link").all())]) {
         await link.focus();
         await page.waitForTimeout(600);
         expect(await cardInView(page)).toBe(card);

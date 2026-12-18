@@ -1,5 +1,6 @@
 import { en } from "@/content/en";
 import { DIFFICULTIES, type LeetCodePage } from "@/lib/tracked";
+import { PageTraces } from "./page-traces";
 import { ProblemTable } from "./problem-table";
 import { RingChart } from "./ring-chart";
 import { Updated } from "./updated";
@@ -10,10 +11,7 @@ export function LeetCodeView({ page }: { page: LeetCodePage }) {
   const total = DIFFICULTIES.reduce((sum, difficulty) => sum + page.solved[difficulty], 0);
   return (
     <main id="content" className="relative flex-1 overflow-x-clip pb-28">
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 h-[40rem] bg-[url(/traces.svg)] bg-[position:80%_32%] bg-no-repeat opacity-35 mask-[radial-gradient(60%_75%_at_82%_35%,black,transparent)]"
-      />
+      <PageTraces />
       <header className="relative mx-auto max-w-6xl px-5 pt-20 pb-14 sm:px-8 sm:pt-28">
         <h1 className="text-5xl leading-none font-medium sm:text-7xl">{leetcode.title}</h1>
         <p className="mt-6 max-w-xl text-lg text-ivory/85">

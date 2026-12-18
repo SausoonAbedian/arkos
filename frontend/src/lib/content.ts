@@ -7,7 +7,8 @@ export type BlockText = {
   photoDescription?: string | null;
 };
 
-export type HeaderText = { title?: string | null; subtitle?: string | null; summary?: string | null };
+/** `details` is one line under the subtitle, in the owner's own words: where they are, how to reach them and the like. */
+export type HeaderText = { title?: string | null; subtitle?: string | null; details?: string | null; summary?: string | null };
 
 export type Block = {
   id: string;
@@ -25,7 +26,7 @@ export type Block = {
 export type ContentBody = { header: Record<string, HeaderText>; blocks: Block[] };
 export type PhotoSizes = Record<string, { width: number; height: number }>;
 export type Contact = { email?: string | null; linkedIn?: string | null; gitHub?: string | null };
-export type PublicPage = { body: ContentBody; photos: PhotoSizes; contact: Contact };
+export type PublicPage = { body: ContentBody; photos: PhotoSizes };
 export type PageKey = "resume" | "about";
 
 const WORDS = "en";
@@ -35,7 +36,7 @@ export const headerOf = (body: ContentBody): HeaderText => body.header[WORDS] ??
 
 export type TextPart = { kind: "paragraph"; text: string } | { kind: "list"; items: string[] };
 
-/** An empty line starts a new paragraph, and lines starting with "- " make a list. The downloads follow the same rule. */
+/** An empty line starts a new paragraph, and lines starting with "- " make a list. The PDFs follow the same rule. */
 export function splitText(text: string | null | undefined): TextPart[] {
   const parts: TextPart[] = [];
   let paragraph: string[] = [];

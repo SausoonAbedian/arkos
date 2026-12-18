@@ -2,8 +2,7 @@ using Arkos.Api.Photos;
 
 namespace Arkos.Api.Content;
 
-public sealed record PublicPage(
-    ContentBody Body, IReadOnlyDictionary<Guid, PhotoSize> Photos, ContactResponse Contact, DateTimeOffset PublishedAt);
+public sealed record PublicPage(ContentBody Body, IReadOnlyDictionary<Guid, PhotoSize> Photos, DateTimeOffset PublishedAt);
 
 public sealed record DraftPage(
     ContentBody Body, IReadOnlyDictionary<Guid, PhotoSize> Photos, int Version, int PublishedVersion, DateTimeOffset? PublishedAt);
@@ -27,8 +26,11 @@ public sealed record ProblemsResponse(IReadOnlyList<ContentProblem> Problems);
 
 public static class ContentEndpoints
 {
-    /// <summary>What visitors can read: only ever the published copy.</summary>
-    public static void MapPublicContent(this IEndpointRouteBuilder app) =>
+    /// <summary>What visitors can read: only ever the published copy, and the ways to get in touch, which the footer shows.</summary>
+    public static void MapPublicContent(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/contact", async (ContentService content, CancellationToken ct) => ContactResponse.From(await content.GetContactAsync(ct)));
+
         app.MapGet("/api/content/{key}", async (string key, ContentService content, CancellationToken ct) =>
         {
             if (!ContentPage.Keys.Contains(key) || await content.GetAsync(key, ct) is not { Published: { } body, PublishedAt: { } at })
@@ -36,9 +38,9 @@ public static class ContentEndpoints
                 return Results.NotFound();
             }
 
-            var contact = ContactResponse.From(await content.GetContactAsync(ct));
-            return Results.Ok(new PublicPage(body, await content.PhotosInAsync(body, ct), contact, at));
+            return Results.Ok(new PublicPage(body, await content.PhotosInAsync(body, ct), at));
         });
+    }
 
     public static void MapAdminContent(this IEndpointRouteBuilder admin)
     {

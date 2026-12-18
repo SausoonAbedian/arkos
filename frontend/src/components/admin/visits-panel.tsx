@@ -15,7 +15,8 @@ const RANGES = [
 ];
 
 const PAGE_NAMES: Record<string, string> = { "/": "Home", "/about": "About", "/resume": "Resume", "/projects": "Projects", "/leetcode": "LeetCode", "/privacy": "Privacy policy", "/terms": "Terms" };
-const FORMAT_NAMES: Record<string, string> = { pdf: "PDF", docx: "Word", md: "Markdown" };
+// Word and Markdown were offered once, and their counts are still there.
+const FORMAT_NAMES: Record<string, string> = { designed: "Designed PDF", pdf: "Plain PDF", docx: "Word", md: "Markdown" };
 
 export function VisitsPanel() {
   const [range, setRange] = useState(() => ({ from: dayFromToday(-29), to: dayFromToday(0) }));
