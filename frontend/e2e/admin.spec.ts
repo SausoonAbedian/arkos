@@ -110,9 +110,12 @@ test("a resume is built from nested blocks, published, and downloaded", async ({
   await page.getByRole("button", { name: "Preview page" }).click();
   await expect(page.getByRole("heading", { name: "Ani Petrosyan" })).toBeVisible();
   await expect(page.getByText("Mar 2021 – Present")).toBeVisible();
-  const preview = page.waitForEvent("download");
-  await page.getByRole("button", { name: "PDF" }).click();
-  expect((await preview).suggestedFilename()).toBe("Ani-Petrosyan-Resume.pdf");
+  // Both files can be checked before anyone else sees them.
+  for (const [name, fileName] of [["Designed PDF", "Ani-Petrosyan-Resume-Designed.pdf"], ["Plain PDF", "Ani-Petrosyan-Resume.pdf"]]) {
+    const preview = page.waitForEvent("download");
+    await page.getByRole("button", { name }).click();
+    expect((await preview).suggestedFilename()).toBe(fileName);
+  }
 
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
