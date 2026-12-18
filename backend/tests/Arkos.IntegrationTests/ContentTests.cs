@@ -125,11 +125,10 @@ public sealed class ContentTests(DatabaseServer server) : IAsyncLifetime
     {
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await _admin.PutAsJsonAsync("/api/admin/contact", new ContactResponse("nope", null, null), Ct)).StatusCode);
         var contact = new ContactResponse("ani@example.test", null, "https://github.com/ani-example");
+        Assert.Equal(new ContactResponse(null, null, null), await _visitor.GetFromJsonAsync<ContactResponse>("/api/contact", Ct));
         Assert.Equal(HttpStatusCode.NoContent, (await _admin.PutAsJsonAsync("/api/admin/contact", contact, Ct)).StatusCode);
-
-        await SaveAsync(Page("Ani"), 0);
-        await _admin.PostAsJsonAsync(Publish, new PublishRequest(1), Ct);
-        Assert.Equal(contact, (await _visitor.GetFromJsonAsync<PublicPage>(Public, Ct))!.Contact);
+        // The footer reads them from here. They are no longer part of a page.
+        Assert.Equal(contact, await _visitor.GetFromJsonAsync<ContactResponse>("/api/contact", Ct));
     }
 
     private static ContentBody Page(string title) =>

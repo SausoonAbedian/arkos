@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AboutView } from "@/components/content/about-view";
 import { withAboutPart } from "@/lib/about";
-import { adminFetch, showChanges } from "@/lib/admin-api";
-import { textOf, type BlockText, type Contact } from "@/lib/content";
+import { showChanges } from "@/lib/admin-api";
+import { textOf, type BlockText } from "@/lib/content";
 import { newBlock } from "./block-tree";
 import { LoadingDraft, SaveBar } from "./save-bar";
 import { Field, QuietButton, TextArea } from "./ui";
@@ -22,15 +22,9 @@ const PARTS = [
 export function AboutEditor() {
   const { draft, state, problems, change, publish, load } = useDraft("about");
   const [fresh] = useState(() => PARTS.map(({ starter }) => newBlock(starter)));
-  const [contact, setContact] = useState<Contact>({});
   const [notice, setNotice] = useState<string>();
   const [publishing, setPublishing] = useState(false);
   const [preview, setPreview] = useState(false);
-
-  useEffect(() => {
-    // Without them the card only misses its links.
-    adminFetch<Contact>("/contact").then(setContact, () => {});
-  }, []);
 
   if (!draft) return <LoadingDraft state={state} onLoad={load} />;
 
@@ -68,7 +62,7 @@ export function AboutEditor() {
       </div>
       {preview ? (
         <Miniature>
-          <AboutView page={{ body: { header: {}, blocks }, photos, contact }} />
+          <AboutView page={{ body: { header: {}, blocks }, photos }} />
         </Miniature>
       ) : (
         <div className="grid gap-x-12 gap-y-12 pt-6 pb-24 sm:grid-cols-2">
@@ -94,11 +88,7 @@ export function AboutEditor() {
             );
           })}
           <p className="text-sm text-ash sm:col-span-2">
-            An empty line starts a new paragraph. A part you leave empty isn&apos;t shown. Your email and links come from{" "}
-            <a href="#contact" className="underline decoration-gold/50 underline-offset-4 hover:text-amber">
-              Contact
-            </a>
-            .
+            An empty line starts a new paragraph. A part you leave empty isn&apos;t shown.
           </p>
         </div>
       )}

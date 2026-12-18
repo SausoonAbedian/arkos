@@ -520,7 +520,7 @@ export function readResume(source: string): ReadResume {
     }
   }
 
-  if (contacts.length > 0) notes.add(`Not copied: “${contacts.join(" · ")}”. The page shows what is set under Contact instead.`);
+  if (contacts.length > 0) notes.add(`Not copied: “${contacts.join(" · ")}”. Contact details are icons in the footer, set under Contact.`);
   if (!header.title) notes.add("No name was found. Add it at the top of the page.");
   if (blocks.length === 0) notes.add("No sections were found. Start each one with a heading, such as “## Experience”.");
   return { body: { header: { en: Object.fromEntries(Object.entries(header).filter(([, value]) => value)) }, blocks }, notes: [...notes] };

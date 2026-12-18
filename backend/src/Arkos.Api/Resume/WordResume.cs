@@ -36,22 +36,6 @@ public static class WordResume
                 body.Append(Paragraph("Subtitle", headline));
             }
 
-            if (resume.Contact.Count > 0)
-            {
-                var contact = Paragraph("Details", null);
-                foreach (var link in resume.Contact)
-                {
-                    if (contact.Elements<Hyperlink>().Any())
-                    {
-                        contact.Append(Text("  ·  "));
-                    }
-
-                    contact.Append(Link(main, link.Text, link.Address));
-                }
-
-                body.Append(contact);
-            }
-
             Parts(body, resume.Summary);
             foreach (var section in resume.Sections)
             {

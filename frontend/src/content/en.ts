@@ -87,6 +87,10 @@ export const en = {
   error: { title: "This page can't load right now", retry: "Try again" },
   footer: {
     copyright: "© 2026 Sausoon Abedian. All rights reserved.",
+    contact: "Get in touch",
+    email: "Email",
+    linkedIn: "LinkedIn",
+    gitHub: "GitHub",
     /** Required by MaxMind, word for word. */
     maxMind: "This product includes GeoLite Data created by MaxMind, available from",
   },

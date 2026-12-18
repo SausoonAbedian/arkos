@@ -15,11 +15,6 @@ public static partial class MarkdownResume
             Line(text, $"**{Plain(headline)}**");
         }
 
-        if (resume.Contact.Count > 0)
-        {
-            Line(text, string.Join(" · ", resume.Contact.Select(link => $"[{Plain(link.Text)}]({link.Address})")));
-        }
-
         Parts(text, resume.Summary);
         foreach (var section in resume.Sections)
         {

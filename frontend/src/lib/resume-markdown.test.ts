@@ -66,7 +66,7 @@ Tracks stock. See [the case](https://example.com/case).
       ["Education", ["Yerevan State University / BSc Computer Science / 2014>2018"]],
       ["Skills", ["Languages / #C##Go"], ["Databases / #PostgreSQL"]],
     ],
-    notes: ["Not copied: “Yerevan, Armenia | +374 55 123456 | ani@example.com | LinkedIn”. The page shows what is set under Contact instead."],
+    notes: ["Not copied: “Yerevan, Armenia | +374 55 123456 | ani@example.com | LinkedIn”. Contact details are icons in the footer, set under Contact."],
   });
 });
 
@@ -176,7 +176,7 @@ Double-entry books & more.
     notes: [
       "Pictures were left out. You can add a photo to any block.",
       "Emoji were left out.",
-      "Not copied: “Email”. The page shows what is set under Contact instead.",
+      "Not copied: “Email”. Contact details are icons in the footer, set under Contact.",
     ],
   });
 });
@@ -228,7 +228,7 @@ happy teams.
       ["Education", ['Boston University / BSc / @Boston, MA / 2011-09>2015-05 / "GPA: 3.8/4.0"']],
       ["Projects", ['Pipey / "a small tool" / <https://a.example/pipey>'], ["Dashy / <https://dashy.example>"]],
     ],
-    notes: ["Emoji were left out.", "Not copied: “john@example.com · (555) 123-4567 · Boston, MA”. The page shows what is set under Contact instead."],
+    notes: ["Emoji were left out.", "Not copied: “john@example.com · (555) 123-4567 · Boston, MA”. Contact details are icons in the footer, set under Contact."],
   });
 });
 

@@ -6,7 +6,7 @@ import { MoreLink } from "@/components/site/more-link";
 import { en } from "@/content/en";
 import { aboutTexts, isEmptyPart } from "@/lib/about";
 import type { BlockText, PublicPage } from "@/lib/content";
-import { ContactLinks, Prose } from "./parts";
+import { Prose } from "./parts";
 
 /** Straight edges on both sides. Only long words break, so narrow columns don't get wide gaps. Phones have neither. */
 const JUSTIFIED = "text-pretty sm:text-justify sm:hyphens-auto [hyphenate-limit-chars:8_4_4]";
@@ -23,7 +23,6 @@ export function AboutView({ page }: { page: PublicPage }) {
       <Crest />
       <Plate text={arkos} side="left" isMain />
       <Plate text={person} side="right" isMain>
-        <ContactLinks contact={page.contact} className="mt-4 low:mt-1.5 low:text-[0.9375rem]" />
         <p className="mt-auto pt-3 max-sm:*:gap-3 max-sm:*:text-base max-sm:[&_svg]:w-9 lg:*:text-base low:pt-1">
           <MoreLink href="/resume">{en.about.more}</MoreLink>
         </p>
@@ -34,10 +33,13 @@ export function AboutView({ page }: { page: PublicPage }) {
   );
 }
 
-/** The crest with a dark gap and a thin gold line around it. */
+/**
+ * The crest with a dark gap and a thin gold line around it. Its square picture is larger than the shield and lies over
+ * the plates' inner edges, so it lets clicks through to the texts and the link underneath.
+ */
 function Crest() {
   return (
-    <div aria-hidden className="about-crest rise-on-scroll">
+    <div aria-hidden className="about-crest pointer-events-none rise-on-scroll">
       <div className="about-crest-glow" />
       <svg viewBox="0 0 400 400" className="absolute inset-0 size-full overflow-visible" strokeLinejoin="round">
         <path d={shapes.shield} fill="var(--color-ink)" stroke="var(--color-gold)" strokeWidth="27" />

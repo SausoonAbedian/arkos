@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { en } from "@/content/en";
 import { headerOf, tagsIn, textOf, usesTag, type Block, type PhotoSizes, type PublicPage } from "@/lib/content";
-import { BlockDetails, BlockLink, ContactLinks, Prose, Tags } from "./parts";
+import { BlockDetails, BlockLink, Prose, Tags } from "./parts";
 import { Photo } from "./photo";
 
 const { resume } = en;
@@ -26,7 +26,6 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
           <h1 className="text-5xl leading-none font-medium sm:text-7xl">{header.title || resume.untitled}</h1>
           {header.subtitle && <p className="mt-4 text-xl text-amber sm:text-2xl">{header.subtitle}</p>}
           <Prose text={header.summary} className="mt-7 max-w-2xl text-lg text-ivory/85" />
-          <ContactLinks contact={page.contact} className="mt-7" />
         </div>
         {!preview && (
           <div>

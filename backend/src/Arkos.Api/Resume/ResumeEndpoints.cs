@@ -27,12 +27,11 @@ public static class ResumeEndpoints
             }
 
             // Made once for each published version and kept, so downloads stay cheap however many there are.
-            var contact = await content.GetContactAsync(ct);
-            var key = ("resume", format, page.PublishedAt, contact.Email, contact.LinkedIn, contact.GitHub);
+            var key = ("resume", format, page.PublishedAt);
             var file = cache.GetOrCreate(key, entry =>
             {
                 entry.SlidingExpiration = TimeSpan.FromHours(6);
-                return Make(page.Published, contact, format, kind);
+                return Make(page.Published, format, kind);
             })!;
             await visits.RecordAsync(VisitRecorder.DownloadPrefix + format, http, touchScreen: false, ct);
             return Results.File(file.Content, kind.ContentType, file.Name);
@@ -48,15 +47,15 @@ public static class ResumeEndpoints
             }
 
             var page = await content.GetAsync(ContentPage.Resume, ct);
-            var file = Make(page.Draft, await content.GetContactAsync(ct), format, kind);
+            var file = Make(page.Draft, format, kind);
             return Results.File(file.Content, kind.ContentType, file.Name);
         });
 
     private sealed record ResumeFile(byte[] Content, string Name);
 
-    private static ResumeFile Make(ContentBody body, ContactDetails contact, string format, Format kind)
+    private static ResumeFile Make(ContentBody body, string format, Format kind)
     {
-        var resume = ResumeDocument.From(body, contact);
+        var resume = ResumeDocument.From(body);
         return new(kind.Write(resume), $"{resume.FileName}.{format}");
     }
 }

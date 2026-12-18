@@ -1,5 +1,5 @@
 import { en } from "@/content/en";
-import { formatDates, readableAddress, splitText, textOf, type Block, type Contact } from "@/lib/content";
+import { formatDates, readableAddress, splitText, textOf, type Block } from "@/lib/content";
 
 export function Prose({ text, className = "" }: { text: string | null | undefined; className?: string }) {
   const parts = splitText(text);
@@ -43,26 +43,6 @@ export function Tags({ tags }: { tags: string[] }) {
     <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-ash">
       {tags.map((tag) => (
         <li key={tag}>{tag}</li>
-      ))}
-    </ul>
-  );
-}
-
-export function ContactLinks({ contact, className = "" }: { contact: Contact; className?: string }) {
-  const links = [
-    contact.email && { href: `mailto:${contact.email}`, label: contact.email },
-    contact.linkedIn && { href: contact.linkedIn, label: "LinkedIn" },
-    contact.gitHub && { href: contact.gitHub, label: "GitHub" },
-  ].filter((link) => !!link);
-  if (links.length === 0) return null;
-  return (
-    <ul className={`flex flex-wrap gap-x-7 gap-y-3 ${className}`}>
-      {links.map(({ href, label }) => (
-        <li key={href}>
-          <a href={href} rel="me noopener" className="underline decoration-gold/50 underline-offset-4 transition-colors hover:text-amber">
-            {label}
-          </a>
-        </li>
       ))}
     </ul>
   );

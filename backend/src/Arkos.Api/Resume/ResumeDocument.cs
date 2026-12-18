@@ -6,7 +6,6 @@ namespace Arkos.Api.Resume;
 /// <summary>A paragraph, or one line of a list.</summary>
 public sealed record TextPart(string Text, bool IsBullet);
 
-public sealed record ContactLink(string Text, string Address);
 
 public sealed record ResumeNode(
     string? Title, string? Subtitle, string? When, string? Where, string? Link,
@@ -27,23 +26,13 @@ public sealed record ResumeNode(
 /// the way of the software many employers use to read resumes.
 /// </summary>
 public sealed record ResumeDocument(
-    string Name, string? Headline, IReadOnlyList<TextPart> Summary, IReadOnlyList<ContactLink> Contact, IReadOnlyList<ResumeNode> Sections)
+    string Name, string? Headline, IReadOnlyList<TextPart> Summary, IReadOnlyList<ResumeNode> Sections)
 {
-    public static ResumeDocument From(ContentBody body, ContactDetails contact)
+    public static ResumeDocument From(ContentBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        ArgumentNullException.ThrowIfNull(contact);
         var header = body.HeaderWords();
-        var links = new List<ContactLink>();
-        if (contact.Email is { } email)
-        {
-            links.Add(new(email, $"mailto:{email}"));
-        }
-
-        links.AddRange(new[] { contact.LinkedIn, contact.GitHub }.OfType<string>().Select(address => new ContactLink(Readable(address), address)));
-        return new(
-            Clean(header.Title) ?? "Resume", Clean(header.Subtitle), Split(header.Summary), links,
-            [.. body.Blocks.Select(Node)]);
+        return new(Clean(header.Title) ?? "Resume", Clean(header.Subtitle), Split(header.Summary), [.. body.Blocks.Select(Node)]);
     }
 
     /// <summary>The name in the file names, such as "Ani-Petrosyan-Resume".</summary>

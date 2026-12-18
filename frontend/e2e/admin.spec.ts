@@ -220,7 +220,7 @@ test("a photo in the resume needs a description before visitors see it", async (
   await visitor.context().close();
 });
 
-test("About is a short form with a preview of the card, which shows the contact links", async ({ page, browser }) => {
+test("About is a short form with a preview of the card, and the footer has an icon for each way to get in touch", async ({ page, browser }) => {
   test.setTimeout(60_000);
   await openAdmin(page, "contact");
   await page.getByLabel("Email address").fill("ani@example.test");
@@ -258,15 +258,29 @@ test("About is a short form with a preview of the card, which shows the contact 
   const about = visitor.locator("#about");
   await expect(about.getByRole("heading", { level: 2 })).toHaveText(["Arkos", "Ani Petrosyan", "Quality"]);
   await expect(about.getByText("Founder", { exact: true })).toBeAttached();
-  const email = (address: string) => expect(about.getByRole("link", { name: address })).toHaveAttribute("href", `mailto:${address}`);
+  // The card has no contact links of its own. They are icons in the footer, on every page, and only the ones filled in.
+  await expect(about.getByRole("link")).toHaveText(["More about me in my resume"]);
+  const touch = visitor.getByRole("contentinfo").getByRole("list", { name: "Get in touch" });
+  // A page keeps its footer for a few seconds, so the very first look at a page may still have the one from before.
+  const email = (address: string) =>
+    expect(async () => {
+      await visitor.reload();
+      await expect(touch.getByRole("link", { name: "Email" })).toHaveAttribute("href", `mailto:${address}`, { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
   await email("ani@example.test");
+  await expect(touch.getByRole("link")).toHaveCount(2);
+  const gitHub = touch.getByRole("link", { name: "GitHub" });
+  await expect(gitHub).toHaveAttribute("href", "https://github.com/ani");
+  await expect(gitHub).toHaveAttribute("target", "_blank");
+  await expect(touch.getByRole("link", { name: "Email" })).not.toHaveAttribute("target");
 
   // The very next visit has a change, without waiting for the page that was kept.
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Contact" }).click();
   await page.getByLabel("Email address").fill("hello@example.test");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
-  await visitor.reload();
+  await email("hello@example.test");
+  await visitor.goto("/projects");
   await email("hello@example.test");
   await visitor.context().close();
 });

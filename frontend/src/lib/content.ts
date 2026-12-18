@@ -25,7 +25,7 @@ export type Block = {
 export type ContentBody = { header: Record<string, HeaderText>; blocks: Block[] };
 export type PhotoSizes = Record<string, { width: number; height: number }>;
 export type Contact = { email?: string | null; linkedIn?: string | null; gitHub?: string | null };
-export type PublicPage = { body: ContentBody; photos: PhotoSizes; contact: Contact };
+export type PublicPage = { body: ContentBody; photos: PhotoSizes };
 export type PageKey = "resume" | "about";
 
 const WORDS = "en";

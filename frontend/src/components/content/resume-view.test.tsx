@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import type { Block, PublicPage } from "@/lib/content";
 import { ResumeView } from "./resume-view";
@@ -20,7 +20,6 @@ const page: PublicPage = {
     ],
   },
   photos: {},
-  contact: { email: "ani@example.test", gitHub: "https://github.com/ani" },
 };
 
 test("shows the first job's work at once, and the others on request", () => {
@@ -42,12 +41,9 @@ test("choosing a skill fades the work that didn't use it", () => {
   expect(faded("First job")).toBe(false);
 });
 
-test("offers all three downloads and the contact links that were filled in", () => {
+test("offers all three downloads", () => {
   render(<ResumeView page={page} />);
   for (const [name, format] of [["PDF", "pdf"], ["Word", "docx"], ["Markdown", "md"]]) {
     expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/api/resume/download/${format}`);
   }
-  const header = within(screen.getByRole("main"));
-  expect(header.getByRole("link", { name: "ani@example.test" }).getAttribute("href")).toBe("mailto:ani@example.test");
-  expect(header.queryByRole("link", { name: "LinkedIn" })).toBeNull();
 });

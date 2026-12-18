@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { ResumeView } from "@/components/content/resume-view";
-import { adminFetch, AdminError, downloadFile, showChanges } from "@/lib/admin-api";
-import type { Block, Contact, ContentBody } from "@/lib/content";
+import { AdminError, downloadFile, showChanges } from "@/lib/admin-api";
+import type { Block, ContentBody } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
 import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, stepBlock, updateBlock, type Step } from "./block-tree";
 import { nameOf, Outline } from "./outline";
@@ -25,7 +25,7 @@ const STEPS: { step: Step; label: string }[] = [
 export function ResumeEditor() {
   const { draft, state, problems, change, save, publish, load, addPhoto } = useDraft("resume");
   const [selected, setSelected] = useState<string | null>(null);
-  const [preview, setPreview] = useState<Contact>();
+  const [preview, setPreview] = useState(false);
   /** What was just taken out, and the page as it was before. */
   const [removed, setRemoved] = useState<{ text: string; body: ContentBody }>();
   const [uploadNotes, setUploadNotes] = useState<string[]>([]);
@@ -53,8 +53,8 @@ export function ResumeEditor() {
     setBlocks(removeBlock(blocks, block.id));
   }
 
-  async function openPreview() {
-    setPreview(await adminFetch<Contact>("/contact").catch(() => ({})));
+  function openPreview() {
+    setPreview(true);
     scrollTo({ top: 0 });
   }
 
@@ -80,7 +80,7 @@ export function ResumeEditor() {
   return (
     <div>
       <SaveBar draft={draft} state={state} publishing={publishing} onLoad={load} onPublish={makePublic}>
-        {preview ? <QuietButton onClick={() => setPreview(undefined)}>Back to editing</QuietButton> : <QuietButton onClick={openPreview}>Preview page</QuietButton>}
+        {preview ? <QuietButton onClick={() => setPreview(false)}>Back to editing</QuietButton> : <QuietButton onClick={openPreview}>Preview page</QuietButton>}
       </SaveBar>
 
       <div aria-live="polite" className="text-sm">
@@ -118,7 +118,7 @@ export function ResumeEditor() {
                       type="button"
                       className="text-left underline decoration-gold/50 underline-offset-4 hover:text-amber"
                       onClick={() => {
-                        setPreview(undefined);
+                        setPreview(false);
                         setSelected(problem.blockId);
                       }}
                     >
@@ -142,7 +142,7 @@ export function ResumeEditor() {
             <QuietButton onClick={() => previewFile("md")}>Markdown</QuietButton>
           </div>
           <div className="mt-5 border border-gold/20">
-            <ResumeView preview page={{ body: draft.body, photos: draft.photos, contact: preview }} />
+            <ResumeView preview page={{ body: draft.body, photos: draft.photos }} />
           </div>
         </div>
       ) : (
@@ -171,7 +171,7 @@ export function ResumeEditor() {
                   setNotice(undefined);
                   // Without a name in the file, the one that was there stays.
                   change(() => ({ ...body, header: { en: { ...(!body.header.en.title && { title: before.header.en?.title }), ...body.header.en } } }));
-                  void openPreview();
+                  openPreview();
                 }}
               />
               {blocks.length === 0 && (

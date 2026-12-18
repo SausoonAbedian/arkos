@@ -11,11 +11,6 @@ namespace Arkos.UnitTests;
 
 public class ResumeFileTests
 {
-    private static readonly ContactDetails Contact = new()
-    {
-        Email = "ani@example.test", LinkedIn = "https://www.linkedin.com/in/ani-example", GitHub = "https://github.com/ani-example",
-    };
-
     [Fact]
     public void Markdown_has_the_whole_resume_in_order()
     {
@@ -25,8 +20,6 @@ public class ResumeFileTests
             # Ani Petrosyan
 
             **Backend engineer**
-
-            [ani@example.test](mailto:ani@example.test) · [linkedin.com/in/ani-example](https://www.linkedin.com/in/ani-example) · [github.com/ani-example](https://github.com/ani-example)
 
             Builds systems that stay up.
 
@@ -61,7 +54,7 @@ public class ResumeFileTests
     public void Markdown_does_not_take_text_for_formatting(string summary, string expected)
     {
         var body = new ContentBody { Header = new Dictionary<string, HeaderText> { ["en"] = new() { Title = "Ani", Summary = summary } } };
-        Assert.Equal($"# Ani\n\n{expected}\n", Encoding.UTF8.GetString(MarkdownResume.Write(ResumeDocument.From(body, new ContactDetails()))));
+        Assert.Equal($"# Ani\n\n{expected}\n", Encoding.UTF8.GetString(MarkdownResume.Write(ResumeDocument.From(body))));
     }
 
     [Fact]
@@ -69,7 +62,7 @@ public class ResumeFileTests
     {
         using var pdf = PdfDocument.Open(PdfResume.Write(Resume()));
         var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
-        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "ani@example.test", "Mar 2021 – Present", "Cut costs by 40%", "Պահեստի համակարգ", "Система склада" })
+        foreach (var expected in new[] { "Ani Petrosyan", "Backend engineer", "Mar 2021 – Present", "Cut costs by 40%", "Պահեստի համակարգ", "Система склада" })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
@@ -82,7 +75,7 @@ public class ResumeFileTests
     {
         const string text = "Built the routing service. I care about honest tests, and the support team still uses it at four times the load.";
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = text }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
         var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
         Assert.Equal(text.Split(' '), words[^text.Split(' ').Length..]);
     }
@@ -92,7 +85,7 @@ public class ResumeFileTests
     {
         var entries = Enumerable.Range(1, 60).Select(i => new Block { Id = Guid.NewGuid(), Text = En(new() { Title = $"Entry number {i}", Body = "Some words about it." }) });
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Many" }), Blocks = [.. entries] }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
         var text = string.Join('\n', pdf.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
         Assert.True(pdf.NumberOfPages > 2);
         Assert.All(Enumerable.Range(1, 60), i => Assert.Contains($"Entry number {i}", text, StringComparison.Ordinal));
@@ -107,7 +100,7 @@ public class ResumeFileTests
             var filler = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Filler", Body = string.Join('\n', Enumerable.Repeat("- a line", lines)) }) };
             var child = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Firstentry" }) };
             var last = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Lastsection" }), Blocks = [child] };
-            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] }, Contact)));
+            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] })));
             int PageOf(string word) => pdf.GetPages().Single(page => page.GetWords().Any(w => w.Text == word)).Number;
             Assert.Equal(PageOf("Lastsection"), PageOf("Firstentry"));
         }
@@ -117,7 +110,7 @@ public class ResumeFileTests
     public void Pdf_breaks_a_word_that_is_wider_than_the_page()
     {
         var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = new string('w', 500) }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body, Contact)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
         var letters = pdf.GetPage(1).Letters.Where(letter => letter.Value == "w").ToList();
         Assert.Equal(500, letters.Count - CountInHeader('w'));
         Assert.All(letters, letter => Assert.InRange(letter.BoundingBox.Right, 0, 595 - 50));
@@ -142,7 +135,7 @@ public class ResumeFileTests
     [Fact]
     public void An_empty_resume_still_makes_all_three_files()
     {
-        var resume = ResumeDocument.From(new ContentBody(), new ContactDetails());
+        var resume = ResumeDocument.From(new ContentBody());
         Assert.NotEmpty(PdfResume.Write(resume));
         Assert.NotEmpty(WordResume.Write(resume));
         Assert.Equal("# Resume\n", Encoding.UTF8.GetString(MarkdownResume.Write(resume)));
@@ -171,7 +164,7 @@ public class ResumeFileTests
 
     private static int CountInHeader(char letter)
     {
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [] }, Contact)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [] })));
         return pdf.GetPage(1).Letters.Count(l => l.Value == letter.ToString());
     }
 
@@ -206,5 +199,5 @@ public class ResumeFileTests
         ],
     };
 
-    private static ResumeDocument Resume() => ResumeDocument.From(Body(), Contact);
+    private static ResumeDocument Resume() => ResumeDocument.From(Body());
 }
