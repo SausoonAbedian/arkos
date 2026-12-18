@@ -20,7 +20,8 @@ export function RingChart({ solved, available, compact = false }: { solved: Coun
   const built = useId();
   const percent = (difficulty: Difficulty) => (total === 0 ? 0 : Math.round((solved[difficulty] / total) * 100));
   return (
-    <div className={`flex flex-wrap items-center gap-y-8 ${compact ? "gap-x-9" : "gap-x-14"}`}>
+    // On phones the numbers go under the chart, and both stand in the middle.
+    <div className={`flex flex-wrap items-center gap-y-8 max-sm:justify-center ${compact ? "gap-x-9" : "gap-x-14"}`}>
       {/* On the homepage, the card's circuits start around it. */}
       <div data-circuits-start>
         <svg viewBox="0 0 200 200" className={compact ? "size-52 cards:size-[clamp(11rem,34svh,17rem)]" : "size-60 sm:size-72"} role="img" aria-label={leetcode.chart(total, percent("easy"), percent("medium"), percent("hard"))}>
