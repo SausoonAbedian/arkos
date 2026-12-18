@@ -158,7 +158,7 @@ jobs:
 
   report:
     name: Report
-    # Pull requests from forks get a read-only token, so they can't be commented on.
+    # Shown on the run's summary page. Pull requests from forks get a token that can't read the unsafe-code results.
     if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs: [backend, frontend, e2e, secrets, packages, codeql]
     runs-on: ubuntu-latest
@@ -166,7 +166,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: write
+      pull-requests: read
       security-events: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
