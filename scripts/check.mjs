@@ -1,5 +1,11 @@
 // node scripts/check.mjs            Runs every check on this machine, for what is committed right now.
 // node scripts/check.mjs secrets    Only looks for passwords and keys. The pre-push hook does this.
+// node scripts/check.mjs level 2 "card by card"
+//                                   Runs what a change of that level needs. The words pick the whole-site tests by name.
+//   level 1  settings, texts, documents: passwords and keys
+//   level 2  the look of one page: also the frontend tests, and the whole-site tests with these words
+//   level 3  how one feature works: also the backend tests and the search for unsafe code
+//   level 4  shared parts, and every release: everything, the same as without a level
 //
 // The result is kept in .checks, under the commit it belongs to. Needs Docker, .NET and Node.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -9,7 +15,10 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-const only = process.argv[2];
+const [first, second, words] = process.argv.slice(2);
+const level = first === undefined ? 4 : first === "level" ? Number(second) : undefined;
+const only = level === undefined ? first : undefined;
+const needsWords = level === 2 || level === 3;
 
 /** Runs one command and returns everything it wrote. Commands are fixed text, so nothing from outside gets into a shell. */
 function run(command, folder = ".") {
@@ -87,7 +96,7 @@ const checks = {
     // Starts from nothing: the test copy's own data is thrown away. It shares nothing with the dev site.
     run: () =>
       all(
-        [[`${site} down --volumes --remove-orphans`], [`${site} up --build --wait`], ["npx playwright install chromium", "frontend"], ["npm run e2e", "frontend"]],
+        [[`${site} down --volumes --remove-orphans`], [`${site} up --build --wait`], ["npx playwright install chromium", "frontend"], [needsWords ? `npm run e2e -- -g "${words}"` : "npm run e2e", "frontend"]],
         (output) => `${output.match(/(\d+) passed/)?.[1]} tests passed${output.includes(" skipped") ? `, ${output.match(/(\d+) skipped/)[1]} skipped` : ""}`,
       ),
   },
@@ -97,6 +106,16 @@ if (only && !Object.hasOwn(checks, only)) {
   console.error(`There is no check called "${only}". Choose one of: ${Object.keys(checks).join(", ")}`);
   process.exit(2);
 }
+const levels = { 1: ["secrets"], 2: ["secrets", "frontend", "site"], 3: ["secrets", "unsafe", "backend", "frontend", "site"], 4: Object.keys(checks) };
+if (!only && !levels[level]) {
+  console.error("Choose a level from 1 to 4.");
+  process.exit(2);
+}
+// These words reach a shell, so only plain ones are let through.
+if (needsWords && !/^[\w |-]*\w[\w |-]*$/.test(words ?? "")) {
+  console.error(`Level ${level} needs words from the names of the whole-site tests to run, in plain letters. For example: level ${level} "card by card"`);
+  process.exit(2);
+}
 if (!only && git("status", "--porcelain")) {
   console.error("Commit your changes first, so that what is checked is what gets merged.");
   process.exit(2);
@@ -104,7 +123,7 @@ if (!only && git("status", "--porcelain")) {
 
 const commit = git("rev-parse", "HEAD");
 const results = [];
-for (const { name, covers, run: check } of only ? [checks[only]] : Object.values(checks)) {
+for (const { name, covers, run: check } of (only ? [only] : levels[level]).map((key) => checks[key])) {
   process.stdout.write(`${name}… `);
   const started = Date.now();
   const { ok, detail, output } = check();
@@ -122,7 +141,7 @@ if (!only) {
   }
   mkdirSync(join(root, ".checks"), { recursive: true });
   // The tree is the content itself. A squashed merge is another commit with the same one.
-  writeFileSync(join(root, ".checks", `${commit}.json`), JSON.stringify({ commit, tree: git("rev-parse", "HEAD^{tree}"), at: new Date().toISOString(), passed, results }, null, 2));
-  console.log(passed ? `\nEvery check passed for ${commit.slice(0, 7)}.` : "\nAt least one check failed.");
+  writeFileSync(join(root, ".checks", `${commit}.json`), JSON.stringify({ commit, tree: git("rev-parse", "HEAD^{tree}"), at: new Date().toISOString(), level, words: needsWords ? words : undefined, passed, results }, null, 2));
+  console.log(passed ? `\n${level === 4 ? "Every check" : `Level ${level}`} passed for ${commit.slice(0, 7)}.` : "\nAt least one check failed.");
 }
 process.exit(passed ? 0 : 1);
