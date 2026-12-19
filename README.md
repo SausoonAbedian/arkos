@@ -51,11 +51,21 @@ cd frontend && npm run e2e
 
 ## How changes get in
 
-Each change is made on a `feature/*` branch and goes to `dev` by pull request, once every check passes on the machine it was made on:
+Each change is made on a `feature/*` branch and goes to `dev` by pull request, once the checks it needs pass on the machine it was made on. What the change touches decides which:
+
+| Level | The change touches | Checks |
+| --- | --- | --- |
+| 1 | Settings, texts, documents | Passwords and keys |
+| 2 | The look of one page | Also the frontend tests, and that page's whole-site tests |
+| 3 | How one feature works | Also the backend tests, the search for unsafe code and Admin's whole-site tests |
+| 4 | Shared parts, such as sign-in, the database or packages | Everything |
 
 ```
+node scripts/check.mjs level 2 "card by card"
 node scripts/check.mjs
 ```
+
+The words pick the homepage's whole-site tests by name; Admin's always run together. Level 3 can go without words. Without a level, everything runs.
 
 A pull request from `dev` to `main` is a release. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
 
