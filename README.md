@@ -67,6 +67,12 @@ node scripts/check.mjs
 
 The words pick the homepage's whole-site tests by name; Admin's always run together. Level 3 can go without words. Without a level, everything runs.
 
+After the push, tell GitHub about the result. It merges nothing into `dev` without it:
+
+```
+node scripts/check.mjs report
+```
+
 A pull request from `dev` to `main` is a release. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
 
 After a merge, `deploy/dev/install.ps1` builds the dev site from `dev` and updates it.

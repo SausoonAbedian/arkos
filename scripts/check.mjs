@@ -1,5 +1,7 @@
 // node scripts/check.mjs            Runs every check on this machine, for what is committed right now.
 // node scripts/check.mjs secrets    Only looks for passwords and keys. The pre-push hook does this.
+// node scripts/check.mjs report     Tells GitHub that the last commit passed. GitHub merges nothing into dev without that.
+//                                   Push first: GitHub has to know the commit. A check of a pushed commit reports by itself.
 // node scripts/check.mjs level 2 "card by card"
 //                                   Runs what a change of that level needs. The words pick the whole-site tests by name.
 //   level 1  settings, texts, documents: passwords and keys
@@ -8,9 +10,9 @@
 // Admin's whole-site tests build on each other and fill the site, so levels 2 to 4 always run all of those.
 //   level 4  shared parts, and every release: everything, the same as without a level
 //
-// The result is kept in .checks, under the commit it belongs to. Needs Docker, .NET and Node.
+// The result is kept in .checks, under the commit it belongs to. Needs Docker, .NET and Node, and gh to report.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +22,31 @@ const [first, second, words] = process.argv.slice(2);
 const level = first === undefined ? 4 : first === "level" ? Number(second) : undefined;
 const only = level === undefined ? first : undefined;
 const filter = (level === 2 || level === 3) && words ? ` -- --project=desktop --project=phone -g "${words}"` : level === 3 ? " -- --project=admin" : "";
+
+/** Tells GitHub that this commit passed. The "Protect dev" rule there asks for a status with exactly this name. */
+function report(commit) {
+  const folder = join(root, ".checks");
+  const tree = git("rev-parse", `${commit}^{tree}`);
+  const levels = (existsSync(folder) ? readdirSync(folder) : [])
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => JSON.parse(readFileSync(join(folder, file), "utf8")))
+    .filter((result) => result.passed && result.tree === tree)
+    .map((result) => result.level ?? 4);
+  if (!levels.length) {
+    console.error(`No check has passed for ${commit.slice(0, 7)}, so there is nothing to report. Run: node scripts/check.mjs level <1-4>`);
+    return false;
+  }
+  const description = `Level ${Math.max(...levels)} passed on the owner's PC`;
+  try {
+    execFileSync("gh", ["api", `repos/{owner}/{repo}/statuses/${commit}`, "-f", "state=success", "-f", "context=Checked on the PC", "-f", `description=${description}`, "--silent"], { cwd: root, stdio: ["ignore", "ignore", "pipe"], encoding: "utf8" });
+  } catch (error) {
+    console.error(`GitHub wasn't told: ${(error.stderr || error.message).trim()}\nPush the commit, then run: node scripts/check.mjs report`);
+    return false;
+  }
+  console.log(`GitHub knows: ${description} for ${commit.slice(0, 7)}.`);
+  return true;
+}
+if (first === "report") process.exit(report(git("rev-parse", "HEAD")) ? 0 : 1);
 
 /** Runs one command and returns everything it wrote. Commands are fixed text, so nothing from outside gets into a shell. */
 function run(command, folder = ".") {
@@ -163,6 +190,10 @@ if (!only) {
   mkdirSync(join(root, ".checks"), { recursive: true });
   // The tree is the content itself. A squashed merge is another commit with the same one.
   writeFileSync(join(root, ".checks", `${commit}.json`), JSON.stringify({ commit, tree: git("rev-parse", "HEAD^{tree}"), at: new Date().toISOString(), level, words: filter ? (words ?? "Admin") : undefined, passed, results }, null, 2));
+  // Before the push GitHub doesn't know the commit yet.
+  const pushed = passed && git("branch", "--remotes", "--contains", commit);
   console.log(passed ? `\n${level === 4 ? "Every check" : `Level ${level}`} passed for ${commit.slice(0, 7)}.` : "\nAt least one check failed.");
+  if (pushed) report(commit);
+  else if (passed) console.log("After the push, tell GitHub: node scripts/check.mjs report");
 }
 process.exit(passed ? 0 : 1);
