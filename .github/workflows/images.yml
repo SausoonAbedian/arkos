@@ -1,7 +1,7 @@
 name: Release
 
 # Builds the images of a release and, once the owner approves, runs them in Azure: see infra.
-# The dev site builds its own: see deploy/dev/install.ps1.
+# Staging builds its own: see deploy/staging/install.ps1.
 on:
   push:
     branches: [main]

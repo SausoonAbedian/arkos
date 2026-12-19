@@ -6,7 +6,7 @@ Source code for [arkos.am](https://arkos.am), the Arkos website.
 | --- | --- |
 | `frontend` | The website: Next.js, TypeScript, Tailwind |
 | `backend` | The API: ASP.NET Core on .NET 10, PostgreSQL |
-| `deploy` | The dev site, built and updated by `deploy/dev/install.ps1` |
+| `deploy` | Staging, built and updated by `deploy/staging/install.ps1` |
 | `infra` | Production in Azure, described in `main.bicep` and created or updated by `infra/deploy.sh` |
 | `scripts` | `check.mjs`, which runs every check on your own machine |
 | `design` | The Arkos logo files |
@@ -20,6 +20,21 @@ docker compose up --build --wait
 ```
 
 Then open http://localhost:3100.
+
+## The copies of the site
+
+| Name | Address | What it's for |
+| --- | --- | --- |
+| Local copy | `localhost:3100` | Started by the command above. Its data is throwaway |
+| Check copy | `localhost:3200` | Made by `scripts/check.mjs` for its tests, and removed when they pass |
+| Staging | `localhost:3000` | The `dev` branch with real content, before a release |
+| Prod | [arkos.am](https://arkos.am) | What visitors see. Only a release changes it |
+
+To run one more copy beside these, give it a project name and ports of its own:
+
+```
+ARKOS_PORT=3110 ARKOS_DB_PORT=5440 docker compose -p arkos-second up --build --wait
+```
 
 ## The admin account
 
@@ -75,7 +90,7 @@ node scripts/check.mjs report
 
 A pull request from `dev` to `main` is a release. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
 
-After a merge, `deploy/dev/install.ps1` builds the dev site from `dev` and updates it.
+After a merge, `deploy/staging/install.ps1` builds staging from `dev` and updates it.
 
 The repository is public, so switch on the search for passwords and keys before every push:
 
