@@ -443,7 +443,7 @@ test("visits and downloads are counted by the hour, narrowed in the filter panel
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Visits" }).click();
   const filters = page.getByRole("complementary", { name: "Filters" });
-  const line = (list: string, name: string) => filters.getByRole("group", { name: list }).getByRole("checkbox", { name: new RegExp(`^${name} `) });
+  const line = (list: string, name: string) => filters.getByRole("group", { name: list }).getByRole("checkbox").filter({ hasText: name });
   const chart = page.getByRole("region", { name: "Page views" });
   await expect(line("Pages", "Projects")).toBeVisible();
   await expect(line("Countries", "Armenia")).toBeVisible();
