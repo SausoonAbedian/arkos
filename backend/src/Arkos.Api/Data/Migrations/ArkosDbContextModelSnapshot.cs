@@ -361,6 +361,9 @@ namespace Arkos.Api.Data.Migrations
                     b.Property<DateOnly>("Day")
                         .HasColumnType("date");
 
+                    b.Property<short>("Hour")
+                        .HasColumnType("smallint");
+
                     b.Property<string>("What")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -376,7 +379,7 @@ namespace Arkos.Api.Data.Migrations
                     b.Property<int>("Count")
                         .HasColumnType("integer");
 
-                    b.HasKey("Day", "What", "Country", "Device");
+                    b.HasKey("Day", "Hour", "What", "Country", "Device");
 
                     b.ToTable("VisitCounts");
                 });

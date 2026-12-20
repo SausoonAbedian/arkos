@@ -426,7 +426,7 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await visitor.context().close();
 });
 
-test("visits and downloads are counted, and can be exported", async ({ page, browser }) => {
+test("visits and downloads are counted by the hour, narrowed in the filter panel, and exported", async ({ page, browser }) => {
   const visitor = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
   await visitor.goto("/projects");
   await visitor.getByRole("button", { name: "Menu" }).click();
@@ -440,15 +440,53 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
 
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Visits" }).click();
-  const row = (table: string, name: string) => page.getByRole("table", { name: table }).getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
-  await expect(row("Pages", "Projects")).toBeVisible();
-  await expect(row("Countries", "Armenia")).toBeVisible();
-  await expect(row("Devices", "Phone")).toBeVisible();
-  await expect(row("Resume downloads", "Plain PDF")).toBeVisible();
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  const line = (list: string, name: string) => filters.getByRole("group", { name: list }).getByRole("checkbox", { name: new RegExp(`^${name} `) });
+  const chart = page.getByRole("region", { name: "Page views" });
+  await expect(line("Pages", "Projects")).toBeVisible();
+  await expect(line("Countries", "Armenia")).toBeVisible();
+  await expect(line("Devices", "Phone")).toBeVisible();
+  await expect(chart.getByText("One bar is one day.")).toBeVisible();
 
-  const csv = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download as CSV" }).click();
-  expect((await csv).suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
+  // One day shows its hours, and the phone's two pages are in this one.
+  await filters.getByRole("button", { name: "Today" }).click();
+  await expect(chart.getByText("One bar is one hour.")).toBeVisible();
+  await line("Devices", "Phone").click();
+  await expect(line("Devices", "Phone")).toBeChecked();
+  await expect(chart.getByText("2", { exact: true })).toBeVisible();
+  // A list isn't narrowed by its own ticks, so the other devices stay to be ticked.
+  await expect(line("Devices", "Desktop")).toBeVisible();
+  await line("Pages", "Projects").click();
+  await expect(chart.getByText("1", { exact: true })).toBeVisible();
+  await chart.getByRole("slider").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(chart.getByRole("slider")).toHaveAttribute("aria-valuetext", /:00: 1, Armenia 1$/);
+
+  const file = async () => {
+    const csv = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download as CSV" }).click();
+    const saved = await csv;
+    expect(saved.suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
+    return (await (await saved.createReadStream()).toArray()).join("");
+  };
+  // The file follows the ticks.
+  expect((await file()).trim().split("\r\n").slice(1)).toEqual([expect.stringMatching(/^\d{4}-\d\d-\d\d,\d\d:00,\/projects,Armenia,Phone,1$/)]);
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+  await expect(line("Devices", "Phone")).not.toBeChecked();
+  // With nothing ticked it holds everything, downloads too.
+  expect(await file()).toContain(",download:pdf,Armenia,Phone,1\r\n");
+
+  await page.getByRole("button", { name: "Resume downloads" }).click();
+  await expect(line("File", "Plain PDF")).toBeVisible();
+  await expect(filters.getByRole("group", { name: "Pages" })).toBeHidden();
+  await page.getByRole("button", { name: "Busiest hours" }).click();
+  await expect(page.getByRole("region", { name: "Resume downloads" }).getByText("One bar is one hour of the day, with all chosen days added up.")).toBeVisible();
+
+  // In a narrow window the filters fold away behind a button.
+  await page.setViewportSize({ width: 740, height: 800 });
+  await expect(filters).toBeHidden();
+  await page.getByRole("button", { name: "Filters" }).click();
+  await expect(line("File", "Plain PDF")).toBeVisible();
 });
 
 test("the headline and the subheadline are changed in Admin, and can't be empty", async ({ page, browser }) => {

@@ -1,4 +1,5 @@
 using System.Formats.Tar;
+using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
@@ -6,7 +7,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Arkos.Api.Visits;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Arkos.IntegrationTests;
@@ -45,7 +49,18 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
         await VisitAsync("/resume", Phone);
 
         var counts = await _fixture.WithDatabaseAsync(db => db.VisitCounts.OrderBy(count => count.Device).ToListAsync(Ct));
+        if (counts.Count == 4)
+        {
+            // The hour changed in between, which splits the counts in two. Once more is enough.
+            await _fixture.WithDatabaseAsync(db => db.VisitCounts.ExecuteDeleteAsync(Ct));
+            await VisitAsync("/resume", Chrome);
+            await VisitAsync("/resume", Chrome);
+            await VisitAsync("/resume", Phone);
+            counts = await _fixture.WithDatabaseAsync(db => db.VisitCounts.OrderBy(count => count.Device).ToListAsync(Ct));
+        }
+
         Assert.Equal([("/resume", "GB", Device.Desktop, 2), ("/resume", "GB", Device.Phone, 1)], counts.Select(count => (count.What, count.Country, count.Device, count.Count)));
+        Assert.All(counts, count => Assert.InRange(count.Hour, (short)0, (short)23));
     }
 
     [Fact]
@@ -94,25 +109,150 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Admin_sees_totals_for_a_range_and_can_export_them()
+    public async Task A_visit_is_counted_in_the_hour_it_has_in_Armenia()
     {
+        // Half past nine in the evening in UTC is half past one the next morning in Armenia.
+        await using var api = _fixture.Api.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new StoppedClock(new(2026, 12, 20, 21, 30, 0, TimeSpan.Zero)))));
+        using var visitor = api.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        visitor.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", Chrome);
+        (await visitor.PostAsJsonAsync("/api/visits", new VisitRequest("/", false), Ct)).EnsureSuccessStatusCode();
+        (await visitor.PostAsJsonAsync("/api/visits", new VisitRequest("/", false), Ct)).EnsureSuccessStatusCode();
+
+        var count = Assert.Single(await _fixture.WithDatabaseAsync(db => db.VisitCounts.ToListAsync(Ct)));
+        Assert.Equal((new DateOnly(2026, 12, 21), (short)1, 2), (count.Day, count.Hour, count.Count));
+    }
+
+    [Fact]
+    public async Task Admin_sees_hours_days_or_months_and_older_days_keep_their_totals_without_hours()
+    {
+        await SeedAsync();
+        using var admin = await _fixture.CreateSignedInClientAsync();
+        Task<VisitsResponse> Ask(string range) => admin.GetFromJsonAsync<VisitsResponse>($"/api/admin/visits?{range}", Json, Ct)!;
+
+        // One day: a bar for every hour. What was counted that day before hours were kept has no bar of its own.
+        var day = await Ask("from=2026-03-10&to=2026-03-10");
+        Assert.Equal("hour", day.Unit);
+        Assert.Equal(24, day.Bars.Count);
+        Assert.Equal(("2026-03-10T00", "2026-03-10T23"), (day.Bars[0], day.Bars[^1]));
+        Assert.Equal(
+            [new(null, "/", "AM", "Desktop", 7), new("2026-03-10T09", "/", "AM", "Desktop", 2), new("2026-03-10T09", "/resume", "US", "Desktop", 1), new("2026-03-10T14", "/", "AM", "Phone", 4)],
+            Sorted(day.Rows));
+        Assert.Empty(day.Before);
+        Assert.Equal(new DateOnly(2026, 3, 10), day.HoursSince);
+        // In the order they first came, which gives each its color.
+        Assert.Equal(["AM", "DE", "US", "FR"], day.Countries);
+
+        // From 10:00 to 15:00.
+        var afternoon = await Ask("from=2026-03-10&fromHour=10&to=2026-03-10&toHour=15");
+        Assert.Equal(["2026-03-10T10", "2026-03-10T11", "2026-03-10T12", "2026-03-10T13", "2026-03-10T14"], afternoon.Bars);
+        Assert.Equal([new(null, "/", "AM", "Desktop", 7), new("2026-03-10T14", "/", "AM", "Phone", 4)], Sorted(afternoon.Rows));
+        Assert.Equal((10, 15), (afternoon.FromHour, afternoon.ToHour));
+
+        // Two days from before hours were kept: days, not empty hours.
+        var old = await Ask("from=2026-03-01&to=2026-03-02");
+        Assert.Equal("day", old.Unit);
+        Assert.Equal(["2026-03-01", "2026-03-02"], old.Bars);
+        Assert.Equal([new("2026-03-01", "/", "AM", "Desktop", 5), new("2026-03-02", "/", "DE", "Phone", 3)], Sorted(old.Rows));
+
+        // Longer than two days: a bar per day, with the hours of a day added up.
+        var days = await Ask("from=2026-03-01&to=2026-03-11");
+        Assert.Equal("day", days.Unit);
+        Assert.Equal(11, days.Bars.Count);
+        Assert.Contains(new("2026-03-10", "/", "AM", "Desktop", 9), days.Rows);
+        Assert.Equal(23, days.Rows.Sum(row => row.Count));
+
+        // Longer than 92 days: a bar per month.
+        var months = await Ask("from=2025-11-01&to=2026-03-11");
+        Assert.Equal("month", months.Unit);
+        Assert.Equal(["2025-11", "2025-12", "2026-01", "2026-02", "2026-03"], months.Bars);
+        Assert.Contains(new("2026-01", "/", "AM", "Desktop", 100), months.Rows);
+        Assert.Contains(new("2026-03", "/", "AM", "Desktop", 14), months.Rows);
+
+        // The busiest hours: all days added up for each hour of the day.
+        var busiest = await Ask("from=2026-03-01&to=2026-03-11&busiest=true");
+        Assert.Equal("hourOfDay", busiest.Unit);
+        Assert.Equal(24, busiest.Bars.Count);
+        Assert.Equal(
+            [new(null, "/", "AM", "Desktop", 12), new(null, "/", "DE", "Phone", 3), new("00", "/", "FR", "Desktop", 1), new("09", "/", "AM", "Desktop", 2), new("09", "/resume", "US", "Desktop", 1), new("14", "/", "AM", "Phone", 4)],
+            Sorted(busiest.Rows));
+
+        // Downloads are apart, under the name of their file.
+        Assert.Equal([new("2026-03-10T14", "pdf", "AM", "Desktop", 6)], (await Ask("from=2026-03-10&to=2026-03-10&downloads=true")).Rows);
+
+        // The stretch of the same length before, for the comparison.
+        var next = await Ask("from=2026-03-11&to=2026-03-11");
+        Assert.Equal([new("2026-03-11T00", "/", "FR", "Desktop", 1)], next.Rows);
+        Assert.Equal([new(null, "/", "AM", "Desktop", 9), new(null, "/", "AM", "Phone", 4), new(null, "/resume", "US", "Desktop", 1)], Sorted(next.Before));
+    }
+
+    [Fact]
+    public async Task The_chart_stops_at_today_however_far_the_range_goes()
+    {
+        using var admin = await _fixture.CreateSignedInClientAsync();
+        var today = DateOnly.FromDateTime(ArmenianTime.Now(TimeProvider.System));
+        var visits = (await admin.GetFromJsonAsync<VisitsResponse>($"/api/admin/visits?from={today.AddDays(-9):yyyy-MM-dd}&to={today.AddDays(30):yyyy-MM-dd}", Json, Ct))!;
+        // Just after midnight the day may have changed in between.
+        Assert.Contains(visits.Bars[^1], new[] { today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
+        Assert.Equal(today.AddDays(30), visits.To);
+    }
+
+    [Fact]
+    public async Task The_export_follows_the_filters_and_names_the_hour_and_the_country()
+    {
+        await SeedAsync();
+        using var admin = await _fixture.CreateSignedInClientAsync();
+        Task<string> Export(string filters) => admin.GetStringAsync(new Uri($"/api/admin/visits/export?from=2026-03-10&to=2026-03-10{filters}", UriKind.Relative), Ct);
+        const string Titles = "Day,Hour (Armenian time),Page or download,Country,Device,Count\r\n";
+
+        // Nothing ticked: everything in the range, page views and downloads together.
+        Assert.Equal(
+            Titles + "2026-03-10,,/,Armenia,Desktop,7\r\n2026-03-10,09:00,/,Armenia,Desktop,2\r\n2026-03-10,09:00,/resume,United States,Desktop,1\r\n"
+            + "2026-03-10,14:00,/,Armenia,Phone,4\r\n2026-03-10,14:00,download:pdf,Armenia,Desktop,6\r\n",
+            await Export(""));
+        // A tick narrows it to what the page shows: page views, or downloads.
+        Assert.Equal(Titles + "2026-03-10,,/,Armenia,Desktop,7\r\n2026-03-10,09:00,/,Armenia,Desktop,2\r\n2026-03-10,14:00,/,Armenia,Phone,4\r\n", await Export("&countries=AM"));
+        Assert.Equal(Titles + "2026-03-10,09:00,/resume,United States,Desktop,1\r\n", await Export("&pages=/resume,/about&devices=Desktop"));
+        Assert.Equal(Titles + "2026-03-10,14:00,download:pdf,Armenia,Desktop,6\r\n", await Export("&downloads=true&countries=AM"));
+        Assert.Equal(Titles, await Export("&downloads=true&files=designed"));
+        Assert.Equal(Titles + "2026-03-10,14:00,/,Armenia,Phone,4\r\n", await Export("&fromHour=10&toHour=15&devices=Phone"));
+
+        // Spreadsheets need the mark to read names with accents.
+        var file = await admin.GetAsync(new Uri("/api/admin/visits/export?from=2026-03-10&to=2026-03-10", UriKind.Relative), Ct);
+        Assert.Equal([0xEF, 0xBB, 0xBF], (await file.Content.ReadAsByteArrayAsync(Ct))[..3]);
+        Assert.Equal("arkos-visits-2026-03-10-to-2026-03-10.csv", file.Content.Headers.ContentDisposition?.FileNameStar);
+    }
+
+    [Fact]
+    public async Task The_database_update_keeps_every_older_count_and_can_be_undone()
+    {
+        var counts = await _fixture.WithDatabaseAsync(async db =>
+        {
+            var migrator = db.GetInfrastructure().GetRequiredService<IMigrator>();
+            // The database as it was before hours were counted, with rows in it.
+            await migrator.MigrateAsync("RemoveHomeSettings", Ct);
+            await db.Database.ExecuteSqlAsync($"""INSERT INTO "VisitCounts" ("Day", "What", "Country", "Device", "Count") VALUES ('2026-12-18', '/', 'AM', 'Desktop', 5), ('2026-12-19', 'download:pdf', 'ZZ', 'Phone', 2)""", Ct);
+            await migrator.MigrateAsync(null, Ct);
+            return await db.VisitCounts.AsNoTracking().OrderBy(count => count.Day).ToListAsync(Ct);
+        });
+        Assert.Equal(
+            [(new DateOnly(2026, 12, 18), VisitCount.NoHour, "/", "AM", Device.Desktop, 5), (new DateOnly(2026, 12, 19), VisitCount.NoHour, "download:pdf", "ZZ", Device.Phone, 2)],
+            counts.Select(count => (count.Day, count.Hour, count.What, count.Country, count.Device, count.Count)));
+
+        // New visits count beside them, by the hour.
+        await VisitAsync("/", Chrome);
         await _fixture.WithDatabaseAsync(async db =>
         {
-            db.AddRange(
-                Count("2026-03-01", "/", "AM", Device.Desktop, 5), Count("2026-03-02", "/", "AM", Device.Phone, 3), Count("2026-03-02", "/resume", "US", Device.Desktop, 2),
-                Count("2026-03-02", "download:pdf", "AM", Device.Desktop, 4), Count("2026-04-01", "/", "AM", Device.Desktop, 100));
+            db.AddRange(Count("2026-12-18", 9, "/", "AM", Device.Desktop, 3), Count("2026-12-18", 17, "/", "AM", Device.Desktop, 4));
             return await db.SaveChangesAsync(Ct);
         });
-        using var admin = await _fixture.CreateSignedInClientAsync();
-        var visits = (await admin.GetFromJsonAsync<VisitsResponse>("/api/admin/visits?from=2026-03-01&to=2026-03-03", Json, Ct))!;
-        Assert.Equal([5, 5, 0], visits.Days.Select(day => day.Count));
-        Assert.Equal([new("/", 8), new("/resume", 2)], visits.Pages);
-        Assert.Equal([new("AM", 8), new("US", 2)], visits.Countries);
-        Assert.Equal([new("Desktop", 7), new("Phone", 3)], visits.Devices);
-        Assert.Equal([new("pdf", 4)], visits.Downloads);
 
-        var csv = await admin.GetStringAsync(new Uri("/api/admin/visits/export?from=2026-03-01&to=2026-03-01", UriKind.Relative), Ct);
-        Assert.Equal("Day,Page or download,Country,Device,Count\r\n2026-03-01,/,AM,Desktop,5\r\n", csv);
+        // The way back: the hours of a day are added up, and no count is lost.
+        var back = await _fixture.WithDatabaseAsync(async db =>
+        {
+            await db.GetInfrastructure().GetRequiredService<IMigrator>().MigrateAsync("RemoveHomeSettings", Ct);
+            return await db.Database.SqlQuery<int>($"""SELECT "Count" AS "Value" FROM "VisitCounts" WHERE "Day" = '2026-12-18' AND "What" = '/' AND "Country" = 'AM' AND "Device" = 'Desktop'""").ToListAsync(Ct);
+        });
+        Assert.Equal([12], back);
     }
 
     [Fact]
@@ -157,8 +297,27 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
     [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36", true, Device.Desktop)]
     public void Devices_are_told_apart(string browser, bool touchScreen, Device expected) => Assert.Equal(expected, VisitRecorder.DeviceFor(browser, touchScreen));
 
-    private static VisitCount Count(string day, string what, string country, Device device, int count) =>
-        new() { Day = DateOnly.Parse(day, System.Globalization.CultureInfo.InvariantCulture), What = what, Country = country, Device = device, Count = count };
+    private static VisitCount Count(string day, short hour, string what, string country, Device device, int count) =>
+        new() { Day = DateOnly.Parse(day, CultureInfo.InvariantCulture), Hour = hour, What = what, Country = country, Device = device, Count = count };
+
+    /// <summary>Days from before hours were counted, the day they began, and the days after.</summary>
+    private Task<int> SeedAsync() => _fixture.WithDatabaseAsync(async db =>
+    {
+        const short None = VisitCount.NoHour;
+        db.AddRange(
+            Count("2026-01-15", None, "/", "AM", Device.Desktop, 100), Count("2026-03-01", None, "/", "AM", Device.Desktop, 5), Count("2026-03-02", None, "/", "DE", Device.Phone, 3),
+            Count("2026-03-10", None, "/", "AM", Device.Desktop, 7), Count("2026-03-10", 9, "/", "AM", Device.Desktop, 2), Count("2026-03-10", 9, "/resume", "US", Device.Desktop, 1),
+            Count("2026-03-10", 14, "/", "AM", Device.Phone, 4), Count("2026-03-10", 14, "download:pdf", "AM", Device.Desktop, 6), Count("2026-03-11", 0, "/", "FR", Device.Desktop, 1));
+        return await db.SaveChangesAsync(Ct);
+    });
+
+    private static List<VisitRow> Sorted(IEnumerable<VisitRow> rows) =>
+        [.. rows.OrderBy(row => row.At, StringComparer.Ordinal).ThenBy(row => row.What, StringComparer.Ordinal).ThenBy(row => row.Country, StringComparer.Ordinal).ThenBy(row => row.Device, StringComparer.Ordinal)];
+
+    private sealed class StoppedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
 
     private async Task VisitAsync(string? page, string browser)
     {
