@@ -507,10 +507,14 @@ p {
 /* --- Section transitions: tied to scrolling, and skipped where unsupported or unwanted --- */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .circuit-rail::after {
-      animation: light-up linear both;
-      animation-timeline: view();
-      animation-range: cover 25% cover 75%;
+    /* The gold's tip follows a line 6rem above the footer, whatever the wire's length.
+       Keep that under the bottom padding of the page (7rem), or a wire that ends a page can never fill. */
+    @supports (animation-range: entry-crossing 0% entry-crossing 100%) {
+      .circuit-rail::after {
+        animation: light-up linear both;
+        animation-timeline: view(0% calc(var(--footer) + 6rem));
+        animation-range: entry-crossing 0% entry-crossing 100%;
+      }
     }
 
     .rise-on-scroll {
