@@ -33,13 +33,19 @@ public static class ContentEndpoints
 
         app.MapGet("/api/content/{key}", async (string key, ContentService content, CancellationToken ct) =>
         {
-            if (!ContentPage.Keys.Contains(key) || await content.GetAsync(key, ct) is not { Published: { } body, PublishedAt: { } at })
+            if (!ContentPage.ShownWhole.Contains(key) || await content.GetAsync(key, ct) is not { Published: { } body, PublishedAt: { } at })
             {
                 return Results.NotFound();
             }
 
             return Results.Ok(new PublicPage(body, await content.PhotosInAsync(body, ct), at));
         });
+
+        // Ten versions at a time, the newest first. Nothing at all until a version with a date is published.
+        app.MapGet("/api/changelog", async (int? page, ContentService content, CancellationToken ct) =>
+            (await content.GetAsync(ContentPage.Changelog, ct)).Published is { } body && Changelog.Page(body, page ?? 1) is { } found
+                ? Results.Ok(found)
+                : Results.NotFound());
     }
 
     public static void MapAdminContent(this IEndpointRouteBuilder admin)
@@ -55,7 +61,7 @@ public static class ContentEndpoints
 
         pages.MapPut("", async (string key, SaveDraftRequest request, ContentService content, CancellationToken ct) =>
         {
-            if (ContentRules.CheckDraft(request.Body) is { Count: > 0 } problems)
+            if (ContentRules.CheckDraft(key, request.Body) is { Count: > 0 } problems)
             {
                 return Results.UnprocessableEntity(new ProblemsResponse(problems));
             }

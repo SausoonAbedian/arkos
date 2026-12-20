@@ -87,7 +87,7 @@ test("the menu stands beside every area in two groups, stays in view, and folds 
   await openAdmin(page, "visits");
   const menu = page.getByRole("navigation", { name: "Admin" });
   await expect(menu.getByRole("heading")).toHaveText(["Site", "Running"]);
-  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Contact", "Visits", "Trackers"]);
+  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Trackers"]);
   await expect(menu.getByRole("link", { name: "Visits" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Visits");
 
@@ -489,6 +489,156 @@ test("visits and downloads are counted by the hour, narrowed in the filter panel
   await expect(filters).toBeHidden();
   await page.getByRole("button", { name: "Filters" }).click();
   await expect(line("File", "Plain PDF")).toBeVisible();
+});
+
+test("a note written in Admin shows on the changelog's page, the homepage card and the menu, and nothing shows before that", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const visitor = await (await browser.newContext()).newPage();
+  const menu = visitor.getByRole("navigation", { name: "Main" }).getByRole("link");
+  const versions = visitor.getByRole("main").getByRole("heading", { level: 3 });
+
+  // Without a published version there is no card, no entry in the menu and no page.
+  await visitor.goto("/");
+  await expect(visitor.locator("#leetcode")).toBeAttached();
+  await expect(visitor.locator("#changelog")).toHaveCount(0);
+  await expect(menu).toHaveText(["Resume", "Projects", "LeetCode"]);
+  await visitor.goto("/changelog");
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("There's nothing here");
+  await expect(visitor.getByRole("banner")).toHaveCount(1);
+  await expect(visitor.getByRole("contentinfo")).toHaveCount(1);
+
+  await openAdmin(page, "changelog");
+  await expect(page.getByText("No versions yet.")).toBeVisible();
+  // A note drafted for a release is one click away, and then it is the owner's to correct.
+  await page.getByRole("button", { name: "Add the drafted note for 1.0.0" }).click();
+  await expect(page.getByLabel("Version number")).toHaveValue("1.0.0");
+  await expect(page.getByLabel("Date it went live")).toHaveValue("2026-12-19");
+  await expect(page.getByLabel("What it is about")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Add the drafted note for 1.0.0" })).toHaveCount(0);
+
+  // One written by hand. Without a date it stays off the site, whatever is published.
+  await page.getByRole("button", { name: "Add a version" }).click();
+  await page.getByLabel("Version number").fill("1.0");
+  await page.getByLabel("One sentence about it").fill("A small fix on the resume.");
+  await page.getByRole("button", { name: "Add a change" }).click();
+  await page.getByRole("group", { name: "Kind of change" }).getByRole("button", { name: "Fixed" }).click();
+  await page.getByLabel("What it is about").fill("Resume");
+  await page.getByLabel("What changed").fill("The golden line now follows you all the way down the page.");
+  const list = page.getByRole("navigation", { name: "Versions" }).getByRole("button");
+  await expect(list).toHaveText([/^1\.0\s*No date: not on the site$/, /^1\.0\.0\s*19 December 2026$/]);
+  // Publishing asks for a whole version number.
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Give the version three numbers, like 1.2.0.").first()).toBeVisible();
+  await page.getByLabel("Version number").fill("1.0.1");
+  await saved(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+  await visitor.goto("/changelog");
+  await expect(versions).toHaveText(["1.0.0"]);
+
+  // Its date is the day it goes live. The preview shows the page as it will be.
+  await page.getByLabel("Date it went live").fill("2026-12-28");
+  await page.getByRole("button", { name: "Preview page" }).click();
+  await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText(["1.0.1", "1.0.0"]);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+  // A reload keeps what was written.
+  await page.reload();
+  await expect(page.getByLabel("Version number")).toHaveValue("1.0.1");
+  await expect(page.getByRole("group", { name: "Kind of change" }).getByRole("button", { name: "Fixed" })).toHaveAttribute("aria-pressed", "true");
+
+  // The page: the newest version open, the older one closed, under their year.
+  await visitor.goto("/changelog");
+  await expect(visitor).toHaveTitle("Changelog · Arkos");
+  await expect(versions).toHaveText(["1.0.1", "1.0.0"]);
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["2026"]);
+  await expect(visitor.getByRole("main").getByText("28 December 2026")).toBeVisible();
+  await expect(visitor.getByRole("main").getByText("Fixed", { exact: true })).toBeVisible();
+  await expect(visitor.getByRole("main").getByText("The golden line now follows you all the way down the page.")).toBeVisible();
+  const homepage = visitor.getByRole("main").getByRole("heading", { level: 4, name: "Homepage" });
+  await expect(homepage).toBeHidden();
+  await visitor.getByRole("button", { name: "Show 6 changes" }).click();
+  await expect(homepage).toBeVisible();
+  await visitor.getByRole("button", { name: "Hide 1 change" }).click();
+  await expect(visitor.getByRole("main").getByText("The golden line now follows you all the way down the page.")).toBeHidden();
+  // Two versions fit on one page, so there are no page numbers.
+  await expect(visitor.getByRole("navigation", { name: "Pages of versions" })).toHaveCount(0);
+
+  // The menu and the homepage's card have it too. A page keeps its header for a few seconds.
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(menu).toHaveText(["Resume", "Projects", "LeetCode", "Changelog"], { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  const card = visitor.locator("#changelog");
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Changelog");
+  // Only the newest version, never filled up with older ones.
+  await expect(card.getByRole("heading", { level: 3 })).toHaveText(["1.0.1"]);
+  await expect(card.getByRole("heading", { level: 4 })).toHaveText(["Resume"]);
+  await expect(card.getByText(/and \d+ more/)).toHaveCount(0);
+  await card.getByRole("link", { name: "All changes" }).click();
+  await expect(visitor).toHaveURL(/\/changelog$/);
+  await visitor.context().close();
+});
+
+test("ten versions make a page of the changelog, and the homepage card shows four changes of the newest", async ({ page, browser }) => {
+  // Twelve versions are too many to type. They go in the way Admin saves them.
+  await openAdmin(page, "changelog");
+  const headers = { "X-Arkos-Admin": "1" };
+  const draft = await (await page.request.get("/api/admin/content/changelog", { headers })).json();
+  const block = (title: string, more: object = {}) => ({ id: crypto.randomUUID(), text: { en: { title } }, ongoing: false, tags: [], blocks: [], ...more });
+  const kinds = ["new", "fixed", "changed", "new", "fixed", "changed"];
+  const added = [
+    block("2.0.0", {
+      start: "2027-03-02",
+      text: { en: { title: "2.0.0", subtitle: "A big step" } },
+      blocks: kinds.map((kind, i) => block(`Change ${i + 1}`, { kind, text: { en: { title: `Change ${i + 1}`, body: "What is different now." } } })),
+    }),
+    ...Array.from({ length: 9 }, (_, i) => block(`1.${i + 1}.0`, { start: `2027-01-0${i + 1}` })),
+    // Still being written.
+    block("3.0.0"),
+  ];
+  const save = await page.request.put("/api/admin/content/changelog", { headers, data: { body: { ...draft.body, blocks: [...draft.body.blocks, ...added] }, version: draft.version } });
+  expect(save.status()).toBe(200);
+  expect((await page.request.post("/api/admin/content/changelog/publish", { headers, data: await save.json() })).status()).toBe(204);
+  expect((await page.request.post("/admin/refresh", { headers })).ok()).toBe(true);
+  // Admin lists what has no date first, then the newest.
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Versions" }).getByRole("button")).toHaveCount(13);
+  await expect(page.getByRole("navigation", { name: "Versions" }).getByRole("button").first()).toContainText("3.0.0");
+
+  const visitor = await (await browser.newContext()).newPage();
+  const versions = visitor.getByRole("main").getByRole("heading", { level: 3 });
+  const pages = visitor.getByRole("navigation", { name: "Pages of versions" });
+  await visitor.goto("/changelog");
+  await expect(versions).toHaveText(["2.0.0", "1.9.0", "1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0"]);
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["2027"]);
+  await expect(pages.getByRole("link")).toHaveText(["1", "2", "Older"]);
+  await expect(pages.getByRole("link", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+  await pages.getByRole("link", { name: "Older" }).click();
+  await expect(visitor).toHaveURL(/\/changelog\?page=2$/);
+  await expect(versions).toHaveText(["1.0.1", "1.0.0"]);
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["2026"]);
+  // Only the very newest version starts open.
+  await expect(visitor.getByRole("button", { name: "Show 1 change" })).toBeVisible();
+  await expect(pages.getByRole("link")).toHaveText(["Newer", "1", "2"]);
+  await pages.getByRole("link", { name: "Newer" }).click();
+  await expect(visitor).toHaveURL(/\/changelog$/);
+  await expect(versions.first()).toHaveText("2.0.0");
+  // A page past the last one, or one that isn't a number, leads nowhere.
+  for (const address of ["/changelog?page=3", "/changelog?page=0", "/changelog?page=two"]) {
+    await visitor.goto(address);
+    await expect(visitor.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("There's nothing here");
+  }
+
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor.locator("#changelog").getByRole("heading", { level: 3 })).toHaveText(["2.0.0"], { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  const card = visitor.locator("#changelog");
+  await expect(card.getByRole("heading", { level: 4 })).toHaveText(["Change 1", "Change 2", "Change 3", "Change 4"]);
+  await expect(card.getByText("and 2 more")).toBeVisible();
+  await expect(card.getByText("2 March 2027")).toBeVisible();
+  await visitor.context().close();
 });
 
 test("the headline and the subheadline are changed in Admin, and can't be empty", async ({ page, browser }) => {

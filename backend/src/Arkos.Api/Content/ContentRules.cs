@@ -10,6 +10,9 @@ public static partial class ContentRules
 {
     public const int MaxDepth = 5;
     public const int MaxBlocks = 400;
+
+    /// <summary>Versions and their changes: about 285 versions with 6 changes each.</summary>
+    public const int MaxChangelogBlocks = 2000;
     private const int MaxLine = 200;
 
     /// <summary>A place, a phone number, an address and two profiles fit on it.</summary>
@@ -20,14 +23,16 @@ public static partial class ContentRules
     private const int MaxLink = 500;
 
     /// <summary>What must hold for a draft to be saved at all. Unfinished is fine.</summary>
-    public static IReadOnlyList<ContentProblem> CheckDraft(ContentBody body)
+    public static IReadOnlyList<ContentProblem> CheckDraft(string key, ContentBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
         var problems = new List<ContentProblem>();
-        var blocks = body.AllBlocks().Take(MaxBlocks + 1).ToList();
-        if (blocks.Count > MaxBlocks)
+        var isChangelog = key == ContentPage.Changelog;
+        var most = isChangelog ? MaxChangelogBlocks : MaxBlocks;
+        var blocks = body.AllBlocks().Take(most + 1).ToList();
+        if (blocks.Count > most)
         {
-            problems.Add(new(null, "blocks", $"A page can have at most {MaxBlocks} blocks."));
+            problems.Add(new(null, "blocks", $"A page can have at most {most} blocks."));
             return problems;
         }
 
@@ -41,6 +46,11 @@ public static partial class ContentRules
             problems.Add(new(null, "blocks", $"Blocks can be nested {MaxDepth} deep."));
         }
 
+        if (isChangelog && Depth(body.Blocks) > 2)
+        {
+            problems.Add(new(null, "blocks", "The changelog has versions, and changes inside them."));
+        }
+
         CheckKeys(null, body.Header.Keys, problems);
         foreach (var text in body.Header.Values)
         {
@@ -50,9 +60,15 @@ public static partial class ContentRules
             CheckLength(null, "summary", text.Summary, MaxText, problems);
         }
 
+        // Only a version has the exact day, and only a change has a kind.
+        var versions = isChangelog ? body.Blocks.Select(block => block.Id).ToHashSet() : [];
         foreach (var block in blocks)
         {
-            CheckBlock(block, problems);
+            CheckBlock(block, versions.Contains(block.Id), problems);
+            if (block.Kind is not null && (!isChangelog || versions.Contains(block.Id) || !Changelog.Kinds.Contains(block.Kind)))
+            {
+                problems.Add(new(block.Id, "kind", "Choose New, Fixed or Changed."));
+            }
         }
 
         return problems;
@@ -62,7 +78,13 @@ public static partial class ContentRules
     public static IReadOnlyList<ContentProblem> CheckForPublishing(string key, ContentBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var problems = CheckDraft(body).ToList();
+        var problems = CheckDraft(key, body).ToList();
+        if (key == ContentPage.Changelog)
+        {
+            problems.AddRange(Changelog.CheckForPublishing(body));
+            return problems;
+        }
+
         // About has fixed parts and no title of its own. A part without words isn't shown.
         var isAbout = key == ContentPage.About;
         if (isAbout && body.AllBlocks().All(HasNoWords))
@@ -109,7 +131,7 @@ public static partial class ContentRules
     private static bool HasNoWords(Block block) =>
         string.IsNullOrWhiteSpace(block.Words().Title) && string.IsNullOrWhiteSpace(block.Words().Body);
 
-    private static void CheckBlock(Block block, List<ContentProblem> problems)
+    private static void CheckBlock(Block block, bool isVersion, List<ContentProblem> problems)
     {
         CheckKeys(block.Id, block.Text.Keys, problems);
         foreach (var text in block.Text.Values)
@@ -121,7 +143,18 @@ public static partial class ContentRules
             CheckLength(block.Id, "photoDescription", text.PhotoDescription, MaxLine, problems);
         }
 
-        CheckDate(block.Id, "start", block.Start, problems);
+        if (isVersion)
+        {
+            if (block.Start is not null && !Changelog.IsDay(block.Start))
+            {
+                problems.Add(new(block.Id, "start", "Use a full date: day, month and year."));
+            }
+        }
+        else
+        {
+            CheckDate(block.Id, "start", block.Start, problems);
+        }
+
         CheckDate(block.Id, "end", block.End, problems);
         if (block is { Start: { } start, End: { } end, Ongoing: false }
             && string.CompareOrdinal(end[..Math.Min(end.Length, start.Length)], start[..Math.Min(end.Length, start.Length)]) < 0)

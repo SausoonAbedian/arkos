@@ -4,7 +4,7 @@ import { growTraces, randomFrom, type Root, type Trace } from "@/components/hero
 type Draw = (ctx: CanvasRenderingContext2D, front: number, time: number) => void;
 /** Everything is there once the front has gone "length" pixels. */
 export type Circuits = { draw: Draw; length: number };
-export type CircuitName = "about" | "projects" | "leetcode";
+export type CircuitName = "about" | "projects" | "leetcode" | "changelog";
 /** A part of the card that circuits start from, in pixels from the card's corner. */
 export type Box = { left: number; top: number; width: number; height: number };
 
@@ -55,6 +55,8 @@ const PLANS: Record<CircuitName, (boxes: Box[]) => Plan> = {
     const [x, y] = [box.left + radius, box.top + radius];
     return { seed: 31, roots: pinsAround(x, y, radius + 8), isBlocked: (px, py) => Math.hypot(px - x, py - y) < radius };
   },
+  /** From the golden line, to both sides. */
+  changelog: (boxes) => ({ seed: 12, roots: boxes.flatMap(pins), isBlocked: (x, y) => isInside(boxes, x, y) }),
 };
 
 function wire({ points }: Trace): Path2D {

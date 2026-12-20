@@ -9,13 +9,13 @@ test("the homepage shows the brand, and a card for everything there is to see", 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
   await expect(theCrest(page)).toBeAttached();
-  expect(await page.locator("main > section").evaluateAll((cards) => cards.slice(1).map(({ id }) => id))).toEqual(["about", "projects", "leetcode"]);
+  expect(await page.locator("main > section").evaluateAll((cards) => cards.slice(1).map(({ id }) => id))).toEqual(["about", "projects", "leetcode", "changelog"]);
 });
 
 test("the cards lead to the pages that have everything", async ({ page }) => {
   await page.goto("/");
   const project = (await page.locator("#projects li h3").last().textContent())!;
-  for (const [link, title] of [["More about me in my resume", "Resume · Arkos"], ["See all projects", "Projects · Arkos"], ["See every problem", "LeetCode · Arkos"]]) {
+  for (const [link, title] of [["More about me in my resume", "Resume · Arkos"], ["See all projects", "Projects · Arkos"], ["See every problem", "LeetCode · Arkos"], ["All changes", "Changelog · Arkos"]]) {
     await page.goto("/");
     await page.getByRole("main").getByRole("link", { name: link }).click();
     await expect(page).toHaveTitle(title);
@@ -29,14 +29,31 @@ test("the cards lead to the pages that have everything", async ({ page }) => {
 });
 
 test("every page in the menu opens", async ({ page, isMobile }) => {
-  for (const name of ["Resume", "Projects", "LeetCode"]) {
+  for (const name of ["Resume", "Projects", "LeetCode", "Changelog"]) {
     await page.goto("/projects");
     if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
-    await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Resume", "Projects", "LeetCode"]);
+    await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Resume", "Projects", "LeetCode", "Changelog"]);
     await page.getByRole("navigation").getByRole("link", { name }).click();
     await expect(page).toHaveTitle(`${name} · Arkos`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
+});
+
+test("the changelog fits a phone and a computer, and its golden line fills at the very end of the page", async ({ page }) => {
+  await page.goto("/changelog?page=2");
+  // The page has its content before anything is measured.
+  await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText(["1.0.1", "1.0.0"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Every link among the page numbers is big enough for a finger.
+  for (const link of await page.getByRole("navigation", { name: "Pages of versions" }).getByRole("link").all()) {
+    const box = (await link.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+  }
+  const filled = () => page.locator("main .circuit-rail").last().evaluate((rail) => getComputedStyle(rail, "::after").scale);
+  expect(await filled()).not.toBe("1");
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await expect.poll(filled).toBe("1");
+  await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.95 });
 });
 
 test("the old address of About leads to its card", async ({ page }) => {
@@ -134,7 +151,7 @@ test.describe("the homepage card by card", () => {
         if ((await page.evaluate(() => scrollY)) === 0) await page.mouse.wheel(0, 100);
         await expect.poll(() => cardInView(page), { timeout: 2000 }).toBe(1);
       }).toPass();
-      for (const [turn, card] of [[100, 2], [100, 3], [100, 3], [-100, 2], [-100, 1], [-100, 0]]) {
+      for (const [turn, card] of [[100, 2], [100, 3], [100, 4], [100, 4], [-100, 3], [-100, 2], [-100, 1], [-100, 0]]) {
         // Two turns right after each other would count as one.
         await page.waitForTimeout(800);
         await page.mouse.wheel(0, turn);
@@ -146,7 +163,7 @@ test.describe("the homepage card by card", () => {
         for (const part of await section.locator(".rise-on-scroll").all()) await expect(part).toHaveCSS("opacity", "1");
         for (const ring of await section.locator(".build-ring").all()) await expect(ring).toHaveCSS("stroke-dashoffset", "0px");
         // Only the card in view has its circuits charged. The first one has the crest's.
-        await expect.poll(async () => (await drawnCircuits(page)).map((drawn) => drawn > 0)).toEqual([1, 2, 3].map((other) => other === card));
+        await expect.poll(async () => (await drawnCircuits(page)).map((drawn) => drawn > 0)).toEqual([1, 2, 3, 4].map((other) => other === card));
       }
     });
   }
@@ -172,6 +189,8 @@ test.describe("the homepage card by card", () => {
   });
 
   test("the dots name the card in view, open up when pointed at, and lead to every card", async ({ page, isMobile }) => {
+    // Five cards at four widths take their time.
+    test.setTimeout(60_000);
     const dots = page.getByRole("navigation", { name: "On this page" });
     await page.goto("/", { waitUntil: "networkidle" });
     if (isMobile) return expect(dots).toBeHidden();
@@ -179,10 +198,10 @@ test.describe("the homepage card by card", () => {
     // The scrollbar can't be seen, but its room is kept, so the header and the footer sit where they do on other pages.
     const scrollbar = await page.evaluate(() => [getComputedStyle(document.documentElement).scrollbarGutter, getComputedStyle(document.documentElement).scrollbarColor]);
     expect(scrollbar).toEqual(["stable", "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)"]);
-    const names = ["Top of the page", "About", "Projects", "LeetCode"];
+    const names = ["Top of the page", "About", "Projects", "LeetCode", "Changelog"];
     await expect(dots.getByRole("link")).toHaveText(names);
     const width = async (card: number) => (await dots.getByRole("link").nth(card).boundingBox())!.width;
-    for (const card of [2, 0, 3, 1]) {
+    for (const card of [2, 0, 4, 3, 1]) {
       const dot = dots.getByRole("link").nth(card);
       const closed = await width(card);
       expect(closed).toBeLessThan(40);
@@ -193,12 +212,12 @@ test.describe("the homepage card by card", () => {
       await expect(dots.locator("[aria-current]")).toHaveText(names[card]);
       await page.mouse.move(400, 400);
       // Only the card in view keeps its name open.
-      for (const other of [0, 1, 2, 3].filter((other) => other !== card)) await expect.poll(() => width(other)).toBe(closed);
+      for (const other of [0, 1, 2, 3, 4].filter((other) => other !== card)) await expect.poll(() => width(other)).toBe(closed);
       expect(await width(card)).toBeGreaterThan(closed + 40);
     }
     for (const size of [1280, 1366, 1440, 1920]) {
       await page.setViewportSize({ width: size, height: 720 });
-      for (const [card, content] of [[1, "#about .about-plates"], [2, "#projects ul"], [3, "#leetcode ul"]] as const) {
+      for (const [card, content] of [[1, "#about .about-plates"], [2, "#projects ul"], [3, "#leetcode ul"], [4, "#changelog ul"]] as const) {
         await dots.getByRole("link").nth(card).click();
         await expect.poll(() => cardInView(page)).toBe(card);
         await expect.poll(() => width(card)).toBeGreaterThan(70);

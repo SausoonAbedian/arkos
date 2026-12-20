@@ -86,6 +86,14 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
         Assert.DoesNotContain("Chrome", everything, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task The_changelog_is_a_page_whose_visits_are_counted()
+    {
+        await WaitForFileAsync();
+        await VisitAsync("/changelog", Chrome);
+        Assert.Equal("/changelog", (await _fixture.WithDatabaseAsync(db => db.VisitCounts.SingleAsync(Ct))).What);
+    }
+
     [Theory]
     [InlineData("/admin", Chrome)]
     [InlineData("/resume?name=someone", Chrome)]
