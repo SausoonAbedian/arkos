@@ -68,14 +68,14 @@ export function PrivacyNotice() {
       </p>
       <p className="mt-1 text-ivory/80 sm:mt-[5px]">{notice.text}</p>
       <div className="mt-1.5 flex items-center justify-between gap-4 sm:mt-2">
-        {/* Both are larger to press than they look, without making the notice taller. */}
+        {/* Both are larger to press than they look, without making the notice taller. The font sits high in its line, so the button has more room above its words than below. */}
         <Link href={PAGE} onClick={close} className="relative text-amber underline underline-offset-[3px] after:absolute after:-inset-x-2 after:-inset-y-2.5 hover:text-hot">
           {notice.more}
         </Link>
         <button
           type="button"
           onClick={close}
-          className="relative rounded-lg border border-gold px-4 py-1 text-amber transition-colors after:absolute after:-inset-x-2 after:-inset-y-2 hover:border-amber hover:bg-amber hover:text-ink"
+          className="relative rounded-lg border border-gold px-4 pt-1.5 pb-0.5 text-amber transition-colors after:absolute after:-inset-x-2 after:-inset-y-2 hover:border-amber hover:bg-amber hover:text-ink"
         >
           {notice.close}
         </button>
