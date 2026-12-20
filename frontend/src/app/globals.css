@@ -407,11 +407,12 @@ p {
   scale: 1 0;
 }
 
+/* A stop that starts with a larger line of text moves its pad down with --pad, to that line's middle. */
 .circuit-stop::before {
   content: "";
   position: absolute;
   z-index: 1;
-  top: 0.15rem;
+  top: var(--pad, 0.15rem);
   left: 0;
   width: 16px;
   height: 16px;
@@ -423,7 +424,7 @@ p {
 .circuit-stop::after {
   content: "";
   position: absolute;
-  top: calc(0.15rem + 7px);
+  top: calc(var(--pad, 0.15rem) + 7px);
   left: 16px;
   width: 1rem;
   height: 2px;
@@ -664,6 +665,17 @@ p {
 
 @keyframes rise {
   from { opacity: 0; translate: 0 48px; }
+}
+
+/* The privacy notice comes up quietly, after the crest. */
+@media (prefers-reduced-motion: no-preference) {
+  .privacy-notice {
+    animation: notice-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes notice-in {
+  from { opacity: 0; translate: 0 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
