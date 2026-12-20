@@ -16,10 +16,10 @@ public sealed class VisitCount
     /// <summary>What <see cref="Hour"/> holds in a row from before hours were counted.</summary>
     public const short NoHour = -1;
 
-    /// <summary>In Armenia. In a row without an hour it is the day in UTC, as it was counted then.</summary>
+    /// <summary>In UTC.</summary>
     public required DateOnly Day { get; init; }
 
-    /// <summary>0 to 23 in Armenia: 14 is everything from 14:00 to 14:59. <see cref="NoHour"/> in older rows, which only know their day.</summary>
+    /// <summary>0 to 23 in UTC: 14 is everything from 14:00 to 14:59. <see cref="NoHour"/> in older rows, which only know their day.</summary>
     public required short Hour { get; init; }
 
     /// <summary>A page, such as "/resume", or a download, such as "download:pdf".</summary>

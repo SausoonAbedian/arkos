@@ -7,6 +7,8 @@ export type Unit = "hour" | "day" | "month" | "hourOfDay";
 export type VisitRow = { at: string | null; what: string; country: string; device: string; count: number };
 
 export type Visits = {
+  /** The time zone the days and hours are in: the device's, or UTC if the server doesn't know it. */
+  zone: string;
   from: string;
   fromHour: number;
   to: string;
@@ -19,13 +21,13 @@ export type Visits = {
   before: VisitRow[];
   /** Every country ever counted, in the order they first came. */
   countries: string[];
-  /** The first day that has hours. Earlier days only know their total. */
+  /** The moment of the first hour that was counted as one. Earlier days are whole days in UTC. */
   hoursSince: string | null;
   today: string;
   countryFile: CountryFile;
 };
 
-/** Days as "2026-12-21", in Armenian time. The first hour is 0 to 23; the last is 1 to 24, the hour the range ends at. */
+/** Days as "2026-12-21", on the clock of the device. The first hour is 0 to 23; the last is 1 to 24, the hour the range ends at. */
 export type Range = { from: string; fromHour: number; to: string; toHour: number };
 
 export type ListKey = "country" | "what" | "device";
@@ -60,9 +62,12 @@ export function addMonths(month: string, months: number): string {
   return new Date(Date.UTC(year, number - 1 + months, 1)).toISOString().slice(0, 7);
 }
 
-/** The day in Armenia, where the counts are kept. */
-export function armenianToday(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Yerevan", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+/** The device's time zone, such as "Asia/Yerevan". The counts are kept in UTC and shown on this clock. */
+export const deviceZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The day it is in a time zone. */
+export function todayIn(zone: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
   const part = (type: string) => parts.find((found) => found.type === type)!.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
@@ -107,8 +112,8 @@ export function rangeText({ from, fromHour, to, toHour }: Range): string {
 
 /** What a bar is called: "21 Dec, 14:00", "21 Dec 2026", "Dec 2026", or "14:00" for an hour of the day. */
 export function barLabel(unit: Unit, key: string): string {
-  if (unit === "hour") return `${short(key.slice(0, 10))}, ${key.slice(11)}:00`;
-  if (unit === "hourOfDay") return `${key}:00`;
+  if (unit === "hour") return `${short(key.slice(0, 10))}, ${key.slice(11)}`;
+  if (unit === "hourOfDay") return key;
   return unit === "day" ? longDay(key) : format(`${key}-01`, { month: "short", year: "numeric" });
 }
 
@@ -171,18 +176,18 @@ export function change(now: number, before: number): string | undefined {
   return `${points >= 0 ? "▲ +" : "▼ −"}${Math.abs(points)}%`;
 }
 
-const rangeQuery = ({ from, fromHour, to, toHour }: Range) => new URLSearchParams({ from, fromHour: String(fromHour), to, toHour: String(toHour) });
+const rangeQuery = ({ from, fromHour, to, toHour }: Range, zone: string) => new URLSearchParams({ from, fromHour: String(fromHour), to, toHour: String(toHour), zone });
 
-export function visitsPath(range: Range, downloads: boolean, busiest: boolean): string {
-  const query = rangeQuery(range);
+export function visitsPath(range: Range, zone: string, downloads: boolean, busiest: boolean): string {
+  const query = rangeQuery(range, zone);
   if (downloads) query.set("downloads", "true");
   if (busiest) query.set("busiest", "true");
   return `/visits?${query}`;
 }
 
 /** The file follows the filters. With nothing ticked the API puts page views and downloads in together. */
-export function exportPath(range: Range, downloads: boolean, ticks: Ticks): string {
-  const query = rangeQuery(range);
+export function exportPath(range: Range, zone: string, downloads: boolean, ticks: Ticks): string {
+  const query = rangeQuery(range, zone);
   if (downloads) query.set("downloads", "true");
   const lists = { countries: ticks.country, [downloads ? "files" : "pages"]: ticks.what, devices: ticks.device };
   for (const [name, ticked] of Object.entries(lists)) if (ticked.size > 0) query.set(name, [...ticked].join(","));

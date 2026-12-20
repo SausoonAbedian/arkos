@@ -109,9 +109,8 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_visit_is_counted_in_the_hour_it_has_in_Armenia()
+    public async Task A_visit_is_counted_in_its_hour_in_UTC()
     {
-        // Half past nine in the evening in UTC is half past one the next morning in Armenia.
         await using var api = _fixture.Api.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new StoppedClock(new(2026, 12, 20, 21, 30, 0, TimeSpan.Zero)))));
         using var visitor = api.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         visitor.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", Chrome);
@@ -119,7 +118,49 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
         (await visitor.PostAsJsonAsync("/api/visits", new VisitRequest("/", false), Ct)).EnsureSuccessStatusCode();
 
         var count = Assert.Single(await _fixture.WithDatabaseAsync(db => db.VisitCounts.ToListAsync(Ct)));
-        Assert.Equal((new DateOnly(2026, 12, 21), (short)1, 2), (count.Day, count.Hour, count.Count));
+        Assert.Equal((new DateOnly(2026, 12, 20), (short)21, 2), (count.Day, count.Hour, count.Count));
+    }
+
+    [Fact]
+    public async Task Hours_and_days_are_shown_on_the_clock_of_the_time_zone_that_asks()
+    {
+        await SeedAsync();
+        using var admin = await _fixture.CreateSignedInClientAsync();
+        Task<VisitsResponse> Ask(string range) => admin.GetFromJsonAsync<VisitsResponse>($"/api/admin/visits?{range}", Json, Ct)!;
+
+        // Armenia is four hours ahead: 09:00 in UTC is 13:00 there, and its day starts at 20:00 the evening before in UTC.
+        var armenia = await Ask("from=2026-03-10&to=2026-03-10&zone=Asia/Yerevan");
+        Assert.Equal(("Asia/Yerevan", "hour", 24), (armenia.Zone, armenia.Unit, armenia.Bars.Count));
+        Assert.Equal(("2026-03-10T00:00", "2026-03-10T23:00"), (armenia.Bars[0], armenia.Bars[^1]));
+        Assert.Equal(
+            [new(null, "/", "AM", "Desktop", 7), new("2026-03-10T13:00", "/", "AM", "Desktop", 2), new("2026-03-10T13:00", "/resume", "US", "Desktop", 1), new("2026-03-10T18:00", "/", "AM", "Phone", 4)],
+            Sorted(armenia.Rows));
+        // Midnight in UTC is four in the morning there, on the same day.
+        Assert.Equal([new("2026-03-11T04:00", "/", "FR", "Desktop", 1)], (await Ask("from=2026-03-11&to=2026-03-11&zone=Asia/Yerevan")).Rows);
+        // For Los Angeles it is still the evening before, and the days of a longer range follow.
+        var losAngeles = await Ask("from=2026-03-09&to=2026-03-12&zone=America/Los_Angeles");
+        Assert.Contains(new("2026-03-10", "/", "FR", "Desktop", 1), losAngeles.Rows);
+        Assert.Contains(new("2026-03-10", "/", "AM", "Desktop", 9), losAngeles.Rows);
+
+        // India is half an hour off: the bars are still whole hours, named by when they start there.
+        var india = await Ask("from=2026-03-10&to=2026-03-10&zone=Asia/Kolkata");
+        Assert.Equal((24, "2026-03-10T00:30", "2026-03-10T23:30"), (india.Bars.Count, india.Bars[0], india.Bars[^1]));
+        Assert.Contains(new("2026-03-10T14:30", "/", "AM", "Desktop", 2), india.Rows);
+        var busiest = await Ask("from=2026-03-10&to=2026-03-11&busiest=true&zone=Asia/Kolkata");
+        Assert.Equal(("00:30", "23:30"), (busiest.Bars[0], busiest.Bars[^1]));
+        Assert.Contains(new("19:30", "/", "AM", "Phone", 4), busiest.Rows);
+
+        // The day the clocks go forward in Berlin has 23 hours, and no 02:00.
+        var shortDay = await Ask("from=2026-03-29&to=2026-03-29&zone=Europe/Berlin");
+        Assert.Equal(23, shortDay.Bars.Count);
+        Assert.DoesNotContain("2026-03-29T02:00", shortDay.Bars);
+
+        // A name that is no time zone counts as UTC.
+        Assert.Equal("UTC", (await Ask("from=2026-03-10&to=2026-03-10&zone=Nowhere/At_All")).Zone);
+
+        // The file holds what that range holds, but always says its days and hours in UTC: 18:00 on the 10th there is 14:00.
+        var csv = await admin.GetStringAsync(new Uri("/api/admin/visits/export?from=2026-03-10&fromHour=17&to=2026-03-11&toHour=24&zone=Asia/Yerevan&devices=Phone,Desktop&pages=/", UriKind.Relative), Ct);
+        Assert.Equal("Day,Hour (UTC),Page or download,Country,Device,Count\r\n2026-03-10,,/,Armenia,Desktop,7\r\n2026-03-10,14:00,/,Armenia,Phone,4\r\n2026-03-11,00:00,/,France,Desktop,1\r\n", csv);
     }
 
     [Fact]
@@ -133,19 +174,19 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
         var day = await Ask("from=2026-03-10&to=2026-03-10");
         Assert.Equal("hour", day.Unit);
         Assert.Equal(24, day.Bars.Count);
-        Assert.Equal(("2026-03-10T00", "2026-03-10T23"), (day.Bars[0], day.Bars[^1]));
+        Assert.Equal(("2026-03-10T00:00", "2026-03-10T23:00"), (day.Bars[0], day.Bars[^1]));
         Assert.Equal(
-            [new(null, "/", "AM", "Desktop", 7), new("2026-03-10T09", "/", "AM", "Desktop", 2), new("2026-03-10T09", "/resume", "US", "Desktop", 1), new("2026-03-10T14", "/", "AM", "Phone", 4)],
+            [new(null, "/", "AM", "Desktop", 7), new("2026-03-10T09:00", "/", "AM", "Desktop", 2), new("2026-03-10T09:00", "/resume", "US", "Desktop", 1), new("2026-03-10T14:00", "/", "AM", "Phone", 4)],
             Sorted(day.Rows));
         Assert.Empty(day.Before);
-        Assert.Equal(new DateOnly(2026, 3, 10), day.HoursSince);
+        Assert.Equal(new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero), day.HoursSince);
         // In the order they first came, which gives each its color.
         Assert.Equal(["AM", "DE", "US", "FR"], day.Countries);
 
         // From 10:00 to 15:00.
         var afternoon = await Ask("from=2026-03-10&fromHour=10&to=2026-03-10&toHour=15");
-        Assert.Equal(["2026-03-10T10", "2026-03-10T11", "2026-03-10T12", "2026-03-10T13", "2026-03-10T14"], afternoon.Bars);
-        Assert.Equal([new(null, "/", "AM", "Desktop", 7), new("2026-03-10T14", "/", "AM", "Phone", 4)], Sorted(afternoon.Rows));
+        Assert.Equal(["2026-03-10T10:00", "2026-03-10T11:00", "2026-03-10T12:00", "2026-03-10T13:00", "2026-03-10T14:00"], afternoon.Bars);
+        Assert.Equal([new(null, "/", "AM", "Desktop", 7), new("2026-03-10T14:00", "/", "AM", "Phone", 4)], Sorted(afternoon.Rows));
         Assert.Equal((10, 15), (afternoon.FromHour, afternoon.ToHour));
 
         // Two days from before hours were kept: days, not empty hours.
@@ -173,15 +214,15 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
         Assert.Equal("hourOfDay", busiest.Unit);
         Assert.Equal(24, busiest.Bars.Count);
         Assert.Equal(
-            [new(null, "/", "AM", "Desktop", 12), new(null, "/", "DE", "Phone", 3), new("00", "/", "FR", "Desktop", 1), new("09", "/", "AM", "Desktop", 2), new("09", "/resume", "US", "Desktop", 1), new("14", "/", "AM", "Phone", 4)],
+            [new(null, "/", "AM", "Desktop", 12), new(null, "/", "DE", "Phone", 3), new("00:00", "/", "FR", "Desktop", 1), new("09:00", "/", "AM", "Desktop", 2), new("09:00", "/resume", "US", "Desktop", 1), new("14:00", "/", "AM", "Phone", 4)],
             Sorted(busiest.Rows));
 
         // Downloads are apart, under the name of their file.
-        Assert.Equal([new("2026-03-10T14", "pdf", "AM", "Desktop", 6)], (await Ask("from=2026-03-10&to=2026-03-10&downloads=true")).Rows);
+        Assert.Equal([new("2026-03-10T14:00", "pdf", "AM", "Desktop", 6)], (await Ask("from=2026-03-10&to=2026-03-10&downloads=true")).Rows);
 
         // The stretch of the same length before, for the comparison.
         var next = await Ask("from=2026-03-11&to=2026-03-11");
-        Assert.Equal([new("2026-03-11T00", "/", "FR", "Desktop", 1)], next.Rows);
+        Assert.Equal([new("2026-03-11T00:00", "/", "FR", "Desktop", 1)], next.Rows);
         Assert.Equal([new(null, "/", "AM", "Desktop", 9), new(null, "/", "AM", "Phone", 4), new(null, "/resume", "US", "Desktop", 1)], Sorted(next.Before));
     }
 
@@ -189,7 +230,7 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
     public async Task The_chart_stops_at_today_however_far_the_range_goes()
     {
         using var admin = await _fixture.CreateSignedInClientAsync();
-        var today = DateOnly.FromDateTime(ArmenianTime.Now(TimeProvider.System));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var visits = (await admin.GetFromJsonAsync<VisitsResponse>($"/api/admin/visits?from={today.AddDays(-9):yyyy-MM-dd}&to={today.AddDays(30):yyyy-MM-dd}", Json, Ct))!;
         // Just after midnight the day may have changed in between.
         Assert.Contains(visits.Bars[^1], new[] { today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
@@ -202,7 +243,7 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
         await SeedAsync();
         using var admin = await _fixture.CreateSignedInClientAsync();
         Task<string> Export(string filters) => admin.GetStringAsync(new Uri($"/api/admin/visits/export?from=2026-03-10&to=2026-03-10{filters}", UriKind.Relative), Ct);
-        const string Titles = "Day,Hour (Armenian time),Page or download,Country,Device,Count\r\n";
+        const string Titles = "Day,Hour (UTC),Page or download,Country,Device,Count\r\n";
 
         // Nothing ticked: everything in the range, page views and downloads together.
         Assert.Equal(

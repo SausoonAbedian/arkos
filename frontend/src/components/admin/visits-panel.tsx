@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
 import { adminFetch, downloadFile } from "@/lib/admin-api";
 import {
-  armenianToday, change, countryColors, countryName, exportPath, listCounts, longDay, passes, presets, rangeText, sum, toStacks, UNIT_TEXT, visitsPath,
+  change, countryColors, countryName, deviceZone, exportPath, listCounts, passes, presets, rangeText, sum, todayIn, toStacks, UNIT_TEXT, visitsPath,
   type CountryFile, type Range, type Ticks, type Visits,
 } from "@/lib/visits";
 import { QuietButton } from "./ui";
@@ -23,7 +23,9 @@ type List = "country" | "page" | "file" | "device";
 const NOTHING: Record<List, ReadonlySet<string>> = { country: new Set(), page: new Set(), file: new Set(), device: new Set() };
 
 export function VisitsPanel() {
-  const [range, setRange] = useState<Range>(() => presets(armenianToday())[1].range);
+  // The counts are kept in UTC and shown on the clock of the device, wherever it is.
+  const [zone] = useState(deviceZone);
+  const [range, setRange] = useState<Range>(() => presets(todayIn(zone))[1].range);
   const [downloads, setDownloads] = useState(false);
   const [busiest, setBusiest] = useState(false);
   const [ticked, setTicked] = useState(NOTHING);
@@ -36,7 +38,7 @@ export function VisitsPanel() {
 
   useEffect(() => {
     let current = true;
-    adminFetch<Visits>(visitsPath(range, downloads, busiest)).then(
+    adminFetch<Visits>(visitsPath(range, zone, downloads, busiest)).then(
       (visits) => {
         // An earlier, slower answer must not replace a newer one.
         if (!current) return;
@@ -48,7 +50,7 @@ export function VisitsPanel() {
     return () => {
       current = false;
     };
-  }, [range, downloads, busiest]);
+  }, [range, zone, downloads, busiest]);
 
   if (!loaded) return problem ? <p role="alert" className="text-red-300">{problem}</p> : <p role="status">Loading…</p>;
 
@@ -114,7 +116,7 @@ export function VisitsPanel() {
             <QuietButton
               aria-label="Download as CSV"
               title={tickCount > 0 ? `The ${things} that match the filters` : "Everything in this period, page views and downloads"}
-              onClick={() => downloadFile(exportPath(range, downloads, ticks)).catch(() => setProblem("The file couldn't be made. Try again."))}
+              onClick={() => downloadFile(exportPath(range, zone, downloads, ticks)).catch(() => setProblem("The file couldn't be made. Try again."))}
               className="inline-flex h-9.5 items-center gap-2 bg-board"
             >
               <Download aria-hidden size={16} />
@@ -152,8 +154,14 @@ export function VisitsPanel() {
 
         <div className="mt-12 max-w-2xl space-y-2 border-t border-gold/25 pt-6 text-sm text-ash">
           <p>
-            Only totals are kept: how often a page was opened per hour, country and device. One person can count more than once. Hours and days are in Armenian time.
-            {visits.hoursSince && ` Hours are counted since ${longDay(visits.hoursSince)}; earlier days are in UTC and only know their total.`} Your own visits while signed in here aren&apos;t counted.
+            Only totals are kept: how often a page was opened per hour, country and device. One person can count more than once. Hours are saved in UTC and shown in this device&apos;s time ({visits.zone}).
+            {visits.hoursSince && (
+              <>
+                {" "}
+                Hours are counted since <LocalTime at={visits.hoursSince} />; earlier days are whole days in UTC.
+              </>
+            )}{" "}
+            Your own visits while signed in here aren&apos;t counted.
           </p>
           <CountryFileNote file={visits.countryFile} />
         </div>

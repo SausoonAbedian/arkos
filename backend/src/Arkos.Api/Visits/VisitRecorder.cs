@@ -21,7 +21,8 @@ public sealed partial class VisitRecorder(ArkosDbContext db, Countries countries
             return;
         }
 
-        var now = ArmenianTime.Now(clock);
+        // In UTC. Whoever looks at the counts sees them in their own time zone.
+        var now = clock.GetUtcNow().UtcDateTime;
         var day = DateOnly.FromDateTime(now);
         var hour = (short)now.Hour;
         var country = countries.Find(http.Connection.RemoteIpAddress);

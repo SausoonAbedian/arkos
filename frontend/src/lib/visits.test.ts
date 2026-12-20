@@ -1,16 +1,18 @@
 import { expect, test } from "vitest";
 import {
-  addMonths, armenianToday, barLabel, change, COUNTRY_COLORS, countryColors, countryName, exportPath, isRange, listCounts, monthDays, niceTop, passes, percent, presets, rangeText, toStacks,
+  addMonths, barLabel, change, COUNTRY_COLORS, countryColors, countryName, exportPath, isRange, listCounts, monthDays, niceTop, passes, percent, presets, rangeText, todayIn, toStacks,
   visitsPath, type Ticks, type VisitRow,
 } from "./visits";
 
 const none: Ticks = { country: new Set(), what: new Set(), device: new Set() };
 const row = (at: string | null, what: string, country: string, device: string, count: number): VisitRow => ({ at, what, country, device, count });
-const rows = [row("2026-12-21T09", "/", "AM", "Desktop", 5), row("2026-12-21T09", "/resume", "DE", "Phone", 2), row("2026-12-21T14", "/", "ZZ", "Desktop", 1), row(null, "/", "AM", "Phone", 4)];
+const rows = [row("2026-12-21T09:00", "/", "AM", "Desktop", 5), row("2026-12-21T09:00", "/resume", "DE", "Phone", 2), row("2026-12-21T14:00", "/", "ZZ", "Desktop", 1), row(null, "/", "AM", "Phone", 4)];
 
-test("the day is Armenia's, four hours ahead of UTC", () => {
-  expect(armenianToday(new Date("2026-12-20T19:59:00Z"))).toBe("2026-12-20");
-  expect(armenianToday(new Date("2026-12-20T20:00:00Z"))).toBe("2026-12-21");
+test("today is the day on the device's clock, wherever that is", () => {
+  expect(todayIn("Asia/Yerevan", new Date("2026-12-20T19:59:00Z"))).toBe("2026-12-20");
+  expect(todayIn("Asia/Yerevan", new Date("2026-12-20T20:00:00Z"))).toBe("2026-12-21");
+  expect(todayIn("America/Los_Angeles", new Date("2026-12-20T20:00:00Z"))).toBe("2026-12-20");
+  expect(todayIn("UTC", new Date("2026-12-20T23:59:00Z"))).toBe("2026-12-20");
 });
 
 test("the ready periods count back from today", () => {
@@ -41,7 +43,7 @@ test("a month starts on its weekday, Monday first", () => {
 });
 
 test("bars are named by what they are", () => {
-  expect([barLabel("hour", "2026-12-21T14"), barLabel("day", "2026-12-21"), barLabel("month", "2026-12"), barLabel("hourOfDay", "14")]).toEqual(["21 Dec, 14:00", "21 Dec 2026", "Dec 2026", "14:00"]);
+  expect([barLabel("hour", "2026-12-21T14:30"), barLabel("day", "2026-12-21"), barLabel("month", "2026-12"), barLabel("hourOfDay", "14:00")]).toEqual(["21 Dec, 14:30", "21 Dec 2026", "Dec 2026", "14:00"]);
 });
 
 test("a country keeps its color whatever is shown, Unknown is grey, and the colors start again after the last", () => {
@@ -60,11 +62,11 @@ test("ticks narrow the counts, but never the list they are in", () => {
 });
 
 test("each bar is split by country in the order of the colors, and counts without an hour are in no bar", () => {
-  const stacks = toStacks({ unit: "hour", bars: ["2026-12-21T09", "2026-12-21T10", "2026-12-21T14"], countries: ["DE", "ZZ", "AM"] }, rows);
+  const stacks = toStacks({ unit: "hour", bars: ["2026-12-21T09:00", "2026-12-21T10:00", "2026-12-21T14:00"], countries: ["DE", "ZZ", "AM"] }, rows);
   expect(stacks).toEqual([
-    { key: "2026-12-21T09", label: "21 Dec, 09:00", total: 7, parts: [{ name: "DE", count: 2 }, { name: "AM", count: 5 }] },
-    { key: "2026-12-21T10", label: "21 Dec, 10:00", total: 0, parts: [] },
-    { key: "2026-12-21T14", label: "21 Dec, 14:00", total: 1, parts: [{ name: "ZZ", count: 1 }] },
+    { key: "2026-12-21T09:00", label: "21 Dec, 09:00", total: 7, parts: [{ name: "DE", count: 2 }, { name: "AM", count: 5 }] },
+    { key: "2026-12-21T10:00", label: "21 Dec, 10:00", total: 0, parts: [] },
+    { key: "2026-12-21T14:00", label: "21 Dec, 14:00", total: 1, parts: [{ name: "ZZ", count: 1 }] },
   ]);
 });
 
@@ -79,13 +81,14 @@ test("shares and changes are short", () => {
 
 test("the counts and the file are asked for with the range and what is ticked", () => {
   const range = { from: "2026-12-20", fromHour: 9, to: "2026-12-21", toHour: 24 };
-  expect(visitsPath(range, false, false)).toBe("/visits?from=2026-12-20&fromHour=9&to=2026-12-21&toHour=24");
-  expect(visitsPath(range, true, true)).toBe("/visits?from=2026-12-20&fromHour=9&to=2026-12-21&toHour=24&downloads=true&busiest=true");
-  expect(exportPath(range, false, none)).toBe("/visits/export?from=2026-12-20&fromHour=9&to=2026-12-21&toHour=24");
-  expect(exportPath(range, false, { country: new Set(["AM", "DE"]), what: new Set(["/", "/resume"]), device: new Set(["Phone"]) })).toBe(
-    "/visits/export?from=2026-12-20&fromHour=9&to=2026-12-21&toHour=24&countries=AM%2CDE&pages=%2F%2C%2Fresume&devices=Phone",
+  const asked = "from=2026-12-20&fromHour=9&to=2026-12-21&toHour=24&zone=Asia%2FYerevan";
+  expect(visitsPath(range, "Asia/Yerevan", false, false)).toBe(`/visits?${asked}`);
+  expect(visitsPath(range, "Asia/Yerevan", true, true)).toBe(`/visits?${asked}&downloads=true&busiest=true`);
+  expect(exportPath(range, "Asia/Yerevan", false, none)).toBe(`/visits/export?${asked}`);
+  expect(exportPath(range, "Asia/Yerevan", false, { country: new Set(["AM", "DE"]), what: new Set(["/", "/resume"]), device: new Set(["Phone"]) })).toBe(
+    `/visits/export?${asked}&countries=AM%2CDE&pages=%2F%2C%2Fresume&devices=Phone`,
   );
-  expect(exportPath(range, true, { ...none, what: new Set(["pdf"]) })).toBe("/visits/export?from=2026-12-20&fromHour=9&to=2026-12-21&toHour=24&downloads=true&files=pdf");
+  expect(exportPath(range, "Asia/Yerevan", true, { ...none, what: new Set(["pdf"]) })).toBe(`/visits/export?${asked}&downloads=true&files=pdf`);
 });
 
 test("countries have names", () => {

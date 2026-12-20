@@ -16,16 +16,17 @@ public sealed record VisitRow(string? At, string What, string Country, string De
 
 public sealed record CountryFileState(bool HasKey, DateTimeOffset? FileDate, DateTimeOffset? CheckedAt, CountryFileProblem? Problem);
 
+/// <param name="Zone">The time zone the days and hours here are in: the one that was asked for, or UTC.</param>
 /// <param name="Unit">What one bar is: "hour", "day", "month", or "hourOfDay" with all days added up.</param>
-/// <param name="Bars">Every bar from left to right, also the empty ones: "2026-12-21T14", "2026-12-21", "2026-12" or "14".</param>
+/// <param name="Bars">Every bar from left to right, also the empty ones: "2026-12-21T14:00", "2026-12-21", "2026-12" or "14:00".</param>
 /// <param name="Rows">The counts of the range, as fine as the bars and the filters need them. The page adds them up.</param>
 /// <param name="Before">The same for the stretch of the same length just before the range.</param>
 /// <param name="Countries">Every country ever counted, in the order they first came. A country's place gives it its color, for good.</param>
-/// <param name="HoursSince">The first day that has hours. Earlier days are in UTC and only know their total.</param>
-/// <param name="Today">The day in Armenia, where the chart stops.</param>
+/// <param name="HoursSince">The first hour that was counted as one. Earlier days are whole days in UTC.</param>
+/// <param name="Today">The day in that time zone, where the chart stops.</param>
 public sealed record VisitsResponse(
-    DateOnly From, int FromHour, DateOnly To, int ToHour, string Unit, IReadOnlyList<string> Bars, IReadOnlyList<VisitRow> Rows, IReadOnlyList<VisitRow> Before,
-    IReadOnlyList<string> Countries, DateOnly? HoursSince, DateOnly Today, CountryFileState CountryFile);
+    string Zone, DateOnly From, int FromHour, DateOnly To, int ToHour, string Unit, IReadOnlyList<string> Bars, IReadOnlyList<VisitRow> Rows, IReadOnlyList<VisitRow> Before,
+    IReadOnlyList<string> Countries, DateTimeOffset? HoursSince, DateOnly Today, CountryFileState CountryFile);
 
 public static class VisitEndpoints
 {
@@ -66,116 +67,134 @@ public static class VisitEndpoints
     public static void MapAdminVisits(this IEndpointRouteBuilder admin)
     {
         admin.MapGet("/visits", async (
-            DateOnly? from, int? fromHour, DateOnly? to, int? toHour, bool? downloads, bool? busiest,
+            DateOnly? from, int? fromHour, DateOnly? to, int? toHour, bool? downloads, bool? busiest, string? zone,
             ArkosDbContext db, TimeProvider clock, Countries countries, CountryFileUpdater updater, CancellationToken ct) =>
         {
-            var now = ArmenianTime.Now(clock);
-            var (start, end) = Range(from, fromHour, to, toHour, now);
+            var place = ZoneOf(zone);
+            var now = clock.GetUtcNow().UtcDateTime;
+            var today = Day(Local(now, place));
+            var range = Range(from, fromHour, to, toHour, today, place);
             // The chart stops at the hour that is running now.
-            var shown = Later(start.AddHours(1), Earlier(end, now.Date.AddHours(now.Hour + 1)));
-            var length = shown - start;
-            var counts = OfKind(InRange(db, start, shown), downloads == true);
-            var hoursSince = await db.VisitCounts.Where(count => count.Hour >= 0).MinAsync(count => (DateOnly?)count.Day, ct);
+            var shown = Later(range.Start.AddHours(1), Earlier(range.End, WholeHour(now).AddHours(1)));
+            var length = shown - range.Start;
+            var hoursSince = await db.Database.SqlQuery<DateTime?>($"""SELECT MIN("Day" + "Hour" * INTERVAL '1 hour') AS "Value" FROM "VisitCounts" WHERE "Hour" >= 0""").SingleAsync(ct);
 
-            var unit = busiest == true ? "hourOfDay" : length <= TimeSpan.FromDays(MostDaysByHour) ? "hour" : length <= TimeSpan.FromDays(MostDaysByDay) ? "day" : "month";
-            if (unit == "hour" && !await counts.AnyAsync(count => count.Hour >= 0, ct) && (hoursSince is null || Day(shown.AddHours(-1)) < hoursSince || await counts.AnyAsync(ct)))
+            // An hour more than the days, for the night the clocks go back.
+            var unit = busiest == true ? "hourOfDay" : length <= TimeSpan.FromHours((MostDaysByHour * 24) + 1) ? "hour" : length <= TimeSpan.FromHours((MostDaysByDay * 24) + 1) ? "day" : "month";
+            var rows = await CountsAsync(db, unit, range.Start, shown, range.From, Earlier(range.To, today), downloads == true, place, ct);
+            if (unit == "hour" && rows.TrueForAll(row => row.At is null) && (rows.Count > 0 || hoursSince is null || shown <= hoursSince))
             {
                 // Nothing here knows its hour, so hours would be made up.
                 unit = "day";
+                rows = await CountsAsync(db, unit, range.Start, shown, range.From, Earlier(range.To, today), downloads == true, place, ct);
             }
 
-            var rows = unit switch
-            {
-                "hour" => (await counts.ToListAsync(ct)).ConvertAll(count => Row(count.Hour < 0 ? null : HourKey(count.Day.ToDateTime(default).AddHours(count.Hour)), count.What, count.Country, count.Device, count.Count)),
-                "hourOfDay" => (await counts.GroupBy(count => new { count.Hour, count.What, count.Country, count.Device }).Select(group => new { group.Key, Count = group.Sum(count => count.Count) }).ToListAsync(ct))
-                    .ConvertAll(total => Row(total.Key.Hour < 0 ? null : HourOfDayKey(total.Key.Hour), total.Key.What, total.Key.Country, total.Key.Device, total.Count)),
-                "day" => (await counts.GroupBy(count => new { count.Day, count.What, count.Country, count.Device }).Select(group => new { group.Key, Count = group.Sum(count => count.Count) }).ToListAsync(ct))
-                    .ConvertAll(total => Row(DayKey(total.Key.Day), total.Key.What, total.Key.Country, total.Key.Device, total.Count)),
-                _ => (await counts.GroupBy(count => new { count.Day.Year, count.Day.Month, count.What, count.Country, count.Device }).Select(group => new { group.Key, Count = group.Sum(count => count.Count) }).ToListAsync(ct))
-                    .ConvertAll(total => Row(MonthKey(total.Key.Year, total.Key.Month), total.Key.What, total.Key.Country, total.Key.Device, total.Count)),
-            };
-            var before = (await OfKind(InRange(db, start - length, start), downloads == true)
-                    .GroupBy(count => new { count.What, count.Country, count.Device }).Select(group => new { group.Key, Count = group.Sum(count => count.Count) }).ToListAsync(ct))
-                .ConvertAll(total => Row(null, total.Key.What, total.Key.Country, total.Key.Device, total.Count));
+            var before = await CountsAsync(db, null, range.Start - length, range.Start, Day(Local(range.Start - length, place)), Day(Local(range.Start.AddHours(-1), place)), downloads == true, place, ct);
             // By the first hour it was seen, which never changes afterwards, so neither does its color.
             var inOrder = await db.Database
                 .SqlQuery<string>($"""SELECT "Country" AS "Value" FROM "VisitCounts" GROUP BY "Country" ORDER BY MIN("Day" + "Hour" * INTERVAL '1 hour'), "Country" """)
                 .ToListAsync(ct);
 
-            var last = shown.AddHours(-1);
+            // Every bar, so a quiet one shows as a gap instead of going missing. They follow the hours as that time zone has them.
+            var hours = Enumerable.Range(0, (int)length.TotalHours).Select(i => Local(range.Start.AddHours(i), place));
+            var bars = unit == "hourOfDay"
+                ? Enumerable.Range(0, 24).Select(i => Local(range.Start.AddHours(i), place).ToString(Format(unit), CultureInfo.InvariantCulture)).Order(StringComparer.Ordinal)
+                : hours.Select(hour => hour.ToString(Format(unit), CultureInfo.InvariantCulture)).Distinct();
             return new VisitsResponse(
-                Day(start), start.Hour, Day(end.AddHours(-1)), end.AddHours(-1).Hour + 1, unit,
-                // Every bar, so a quiet one shows as a gap instead of going missing.
-                unit switch
-                {
-                    "hour" => [.. Enumerable.Range(0, (int)length.TotalHours).Select(i => HourKey(start.AddHours(i)))],
-                    "hourOfDay" => [.. Enumerable.Range(0, 24).Select(HourOfDayKey)],
-                    "day" => [.. Enumerable.Range(0, Day(last).DayNumber - Day(start).DayNumber + 1).Select(i => DayKey(Day(start).AddDays(i)))],
-                    _ => [.. Enumerable.Range(0, (last.Year - start.Year) * 12 + last.Month - start.Month + 1).Select(i => start.Date.AddDays(1 - start.Day).AddMonths(i)).Select(month => MonthKey(month.Year, month.Month))],
-                },
-                rows, before, inOrder, hoursSince, Day(now), new(updater.HasKey, countries.FileDate, updater.CheckedAt, updater.Problem));
+                place.Id, range.From, range.FromHour, range.To, range.ToHour, unit, [.. bars], rows, before, inOrder,
+                hoursSince is { } since ? new DateTimeOffset(since, TimeSpan.Zero) : null, today, new(updater.HasKey, countries.FileDate, updater.CheckedAt, updater.Problem));
         });
 
         admin.MapGet("/visits/export", async (
-            DateOnly? from, int? fromHour, DateOnly? to, int? toHour, bool? downloads, string? countries, string? pages, string? devices, string? files,
+            DateOnly? from, int? fromHour, DateOnly? to, int? toHour, bool? downloads, string? countries, string? pages, string? devices, string? files, string? zone,
             ArkosDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
-            var (start, end) = Range(from, fromHour, to, toHour, ArmenianTime.Now(clock));
-            var counts = InRange(db, start, end);
+            var place = ZoneOf(zone);
+            var range = Range(from, fromHour, to, toHour, Day(Local(clock.GetUtcNow().UtcDateTime, place)), place);
+            var last = range.End.AddHours(-1);
+            var (firstDay, firstHour, lastDay, lastHour) = (Day(range.Start), range.Start.Hour, Day(last), last.Hour);
+            // A count without an hour belongs to its whole day, so it is in when that day was asked for.
+            var counts = db.VisitCounts.AsNoTracking().Where(count => count.Hour < 0
+                ? count.Day >= range.From && count.Day <= range.To
+                : count.Day >= firstDay && count.Day <= lastDay && (count.Day > firstDay || count.Hour >= firstHour) && (count.Day < lastDay || count.Hour <= lastHour));
             var (inCountries, inPages, inFiles) = (Ticked(countries), Ticked(pages), Ticked(files));
             var onDevices = Ticked(devices).Select(name => Enum.TryParse<Device>(name, out var device) ? device : (Device?)null).OfType<Device>().ToList();
             // With nothing ticked the file holds everything in the range, page views and downloads together. A tick narrows it to what the page shows.
             if (inCountries.Count + inPages.Count + inFiles.Count + onDevices.Count > 0)
             {
-                counts = OfKind(counts, downloads == true);
                 var whats = downloads == true ? inFiles.ConvertAll(file => VisitRecorder.DownloadPrefix + file) : inPages;
                 counts = counts.Where(count =>
-                    (inCountries.Count == 0 || inCountries.Contains(count.Country)) && (whats.Count == 0 || whats.Contains(count.What)) && (onDevices.Count == 0 || onDevices.Contains(count.Device)));
+                    count.What.StartsWith(VisitRecorder.DownloadPrefix) == (downloads == true)
+                    && (inCountries.Count == 0 || inCountries.Contains(count.Country)) && (whats.Count == 0 || whats.Contains(count.What)) && (onDevices.Count == 0 || onDevices.Contains(count.Device)));
             }
 
             // The UTF-8 mark makes spreadsheets read names such as Côte d'Ivoire properly.
-            var csv = new StringBuilder("\uFEFFDay,Hour (Armenian time),Page or download,Country,Device,Count\r\n");
+            // The file is always in UTC, as the counts are kept, so files made in different countries can be put side by side.
+            var csv = new StringBuilder("\uFEFFDay,Hour (UTC),Page or download,Country,Device,Count\r\n");
             foreach (var count in await counts.OrderBy(count => count.Day).ThenBy(count => count.Hour).ThenBy(count => count.What).ThenBy(count => count.Country).ThenBy(count => count.Device).ToListAsync(ct))
             {
-                var hour = count.Hour < 0 ? "" : HourOfDayKey(count.Hour) + ":00";
+                var hour = count.Hour < 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"{count.Hour:00}:00");
                 csv.Append(CultureInfo.InvariantCulture, $"{count.Day:yyyy-MM-dd},{hour},{count.What},{Quoted(CountryName(count.Country))},{count.Device},{count.Count}\r\n");
             }
 
-            return Results.File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", $"arkos-visits-{start:yyyy-MM-dd}-to-{end.AddHours(-1):yyyy-MM-dd}.csv");
+            return Results.File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", $"arkos-visits-{range.From:yyyy-MM-dd}-to-{range.To:yyyy-MM-dd}.csv");
         });
     }
 
     /// <summary>
-    /// The counts from <paramref name="start"/> up to, not including, <paramref name="end"/>, both on whole hours.
-    /// A count without an hour belongs to its whole day, so it is in when any hour of that day is.
+    /// The counts from <paramref name="start"/> up to, not including, <paramref name="end"/>, both whole hours in UTC, added up per bar of the
+    /// chart as <paramref name="zone"/> has it. A count without an hour belongs to its whole day: it is in when that day is one of the days
+    /// asked for, and it has a bar only where bars are days or months. Without a <paramref name="unit"/> everything is added up into one.
     /// </summary>
-    private static IQueryable<VisitCount> InRange(ArkosDbContext db, DateTime start, DateTime end)
+    private static Task<List<VisitRow>> CountsAsync(
+        ArkosDbContext db, string? unit, DateTime start, DateTime end, DateOnly firstDay, DateOnly lastDay, bool downloads, TimeZoneInfo zone, CancellationToken ct)
     {
-        var last = end.AddHours(-1);
-        var (firstDay, firstHour, lastDay, lastHour) = (Day(start), start.Hour, Day(last), last.Hour);
-        return db.VisitCounts.AsNoTracking().Where(count =>
-            count.Day >= firstDay && count.Day <= lastDay
-            && (count.Hour < 0 || ((count.Day > firstDay || count.Hour >= firstHour) && (count.Day < lastDay || count.Hour <= lastHour))));
+        var (format, dayFormat) = (unit is null ? null : PostgresFormat(unit), unit is "day" or "month" ? PostgresFormat(unit) : null);
+        var (firstUtcDay, lastUtcDay) = (Day(start), Day(end));
+        // The database takes a moment only when it says that it is in UTC.
+        var (from, until) = (DateTime.SpecifyKind(start, DateTimeKind.Utc), DateTime.SpecifyKind(end, DateTimeKind.Utc));
+        return db.Database.SqlQuery<VisitRow>(
+            $"""
+            SELECT CASE WHEN "Hour" < 0 THEN to_char("Day", {dayFormat}::text)
+                        ELSE to_char((("Day" + "Hour" * INTERVAL '1 hour') AT TIME ZONE 'UTC') AT TIME ZONE {zone.Id}::text, {format}::text) END AS "At",
+                   CASE WHEN "What" LIKE 'download:%' THEN substr("What", 10) ELSE "What" END AS "What", "Country", "Device", SUM("Count")::integer AS "Count"
+            FROM "VisitCounts"
+            WHERE (("Hour" < 0 AND "Day" >= {firstDay} AND "Day" <= {lastDay})
+                OR ("Hour" >= 0 AND "Day" >= {firstUtcDay} AND "Day" <= {lastUtcDay} AND ("Day" + "Hour" * INTERVAL '1 hour') AT TIME ZONE 'UTC' >= {from} AND ("Day" + "Hour" * INTERVAL '1 hour') AT TIME ZONE 'UTC' < {until}))
+                AND ("What" LIKE 'download:%') = {downloads}
+            GROUP BY 1, 2, "Country", "Device"
+            """).ToListAsync(ct);
     }
 
-    /// <summary>Page views or downloads. A download's name loses its prefix, which only tells the two apart in the table.</summary>
-    private static IQueryable<VisitCount> OfKind(IQueryable<VisitCount> counts, bool downloads) =>
-        counts.Where(count => count.What.StartsWith(VisitRecorder.DownloadPrefix) == downloads);
+    /// <summary>How a bar is named, for .NET. <see cref="PostgresFormat"/> must say the same.</summary>
+    private static string Format(string unit) => unit switch { "hour" => "yyyy-MM-dd'T'HH:mm", "hourOfDay" => "HH:mm", "day" => "yyyy-MM-dd", _ => "yyyy-MM" };
 
-    private static VisitRow Row(string? at, string what, string country, Device device, int count) =>
-        new(at, what.StartsWith(VisitRecorder.DownloadPrefix, StringComparison.Ordinal) ? what[VisitRecorder.DownloadPrefix.Length..] : what, country, device.ToString(), count);
+    private static string PostgresFormat(string unit) => unit switch { "hour" => "YYYY-MM-DD\"T\"HH24:MI", "hourOfDay" => "HH24:MI", "day" => "YYYY-MM-DD", _ => "YYYY-MM" };
+
+    /// <summary>The time zone the browser named, such as "Asia/Yerevan". Anything else counts as UTC.</summary>
+    private static TimeZoneInfo ZoneOf(string? id) => id is { Length: > 0 and <= 64 } && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId ? zone : TimeZoneInfo.Utc;
+
+    private static DateTime Local(DateTime utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+
+    /// <summary>The first whole hour in UTC at or after that time on the zone's clock. Some zones are half an hour off, and some hours don't exist when clocks go forward.</summary>
+    private static DateTime Utc(DateTime local, TimeZoneInfo zone)
+    {
+        while (zone.IsInvalidTime(local))
+        {
+            local = local.AddMinutes(30);
+        }
+
+        var utc = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone), DateTimeKind.Unspecified);
+        return utc == WholeHour(utc) ? utc : WholeHour(utc).AddHours(1);
+    }
+
+    private static DateTime WholeHour(DateTime time) => DateTime.SpecifyKind(time.Date.AddHours(time.Hour), DateTimeKind.Unspecified);
 
     private static DateOnly Day(DateTime time) => DateOnly.FromDateTime(time);
 
-    private static string HourKey(DateTime hour) => hour.ToString("yyyy-MM-dd'T'HH", CultureInfo.InvariantCulture);
-
-    private static string HourOfDayKey(int hour) => hour.ToString("00", CultureInfo.InvariantCulture);
-
-    private static string DayKey(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-    private static string MonthKey(int year, int month) => string.Create(CultureInfo.InvariantCulture, $"{year:0000}-{month:00}");
-
     private static DateTime Earlier(DateTime one, DateTime other) => one < other ? one : other;
+
+    private static DateOnly Earlier(DateOnly one, DateOnly other) => one < other ? one : other;
 
     private static DateTime Later(DateTime one, DateTime other) => one > other ? one : other;
 
@@ -202,12 +221,12 @@ public static class VisitEndpoints
     private static string Quoted(string value) => value.Contains(',', StringComparison.Ordinal) || value.Contains('"', StringComparison.Ordinal) ? $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : value;
 
     /// <summary>
-    /// Turns whatever was asked for into a sensible range in Armenian time, the last 30 days by default.
-    /// The first hour is 0 to 23; the last one is 1 to 24, the hour the range ends at.
+    /// Turns whatever was asked for into a sensible range, the last 30 days by default. The days and hours that are asked for are on the
+    /// zone's clock; the first hour is 0 to 23, the last one is 1 to 24, the hour the range ends at. Start and End are the same in UTC.
     /// </summary>
-    private static (DateTime Start, DateTime End) Range(DateOnly? from, int? fromHour, DateOnly? to, int? toHour, DateTime now)
+    private static (DateOnly From, int FromHour, DateOnly To, int ToHour, DateTime Start, DateTime End) Range(DateOnly? from, int? fromHour, DateOnly? to, int? toHour, DateOnly today, TimeZoneInfo zone)
     {
-        var last = to ?? Day(now);
+        var last = to ?? today;
         var first = from ?? last.AddDays(1 - DefaultDays);
         if (first > last)
         {
@@ -219,8 +238,9 @@ public static class VisitEndpoints
             first = last.AddDays(1 - LongestRange);
         }
 
-        var start = first.ToDateTime(default).AddHours(Math.Clamp(fromHour ?? 0, 0, 23));
-        var end = last.ToDateTime(default).AddHours(Math.Clamp(toHour ?? 24, 1, 24));
-        return (start, end > start ? end : start.AddHours(1));
+        var (firstHour, lastHour) = (Math.Clamp(fromHour ?? 0, 0, 23), Math.Clamp(toHour ?? 24, 1, 24));
+        var start = Utc(first.ToDateTime(default).AddHours(firstHour), zone);
+        var end = Utc(last.ToDateTime(default).AddHours(lastHour), zone);
+        return (first, firstHour, last, lastHour, start, end > start ? end : start.AddHours(1));
     }
 }
