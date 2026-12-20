@@ -11,7 +11,7 @@ public sealed partial class VisitRecorder(ArkosDbContext db, Countries countries
 
     public const string DownloadPrefix = "download:";
 
-    /// <summary>Adds one to today's count, unless it's the admin, or a machine. Takes what it needs from the request and forgets the rest.</summary>
+    /// <summary>Adds one to this hour's count, unless it's the admin, or a machine. Takes what it needs from the request and forgets the rest.</summary>
     public async Task RecordAsync(string what, HttpContext http, bool touchScreen, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(http);
@@ -21,14 +21,17 @@ public sealed partial class VisitRecorder(ArkosDbContext db, Countries countries
             return;
         }
 
-        var day = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        // In UTC. Whoever looks at the counts sees them in their own time zone.
+        var now = clock.GetUtcNow().UtcDateTime;
+        var day = DateOnly.FromDateTime(now);
+        var hour = (short)now.Hour;
         var country = countries.Find(http.Connection.RemoteIpAddress);
         var device = DeviceFor(browser, touchScreen).ToString();
         // In one step, so two visits at the same moment both count.
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO "VisitCounts" ("Day", "What", "Country", "Device", "Count") VALUES ({day}, {what}, {country}, {device}, 1)
-            ON CONFLICT ("Day", "What", "Country", "Device") DO UPDATE SET "Count" = "VisitCounts"."Count" + 1
+            INSERT INTO "VisitCounts" ("Day", "Hour", "What", "Country", "Device", "Count") VALUES ({day}, {hour}, {what}, {country}, {device}, 1)
+            ON CONFLICT ("Day", "Hour", "What", "Country", "Device") DO UPDATE SET "Count" = "VisitCounts"."Count" + 1
             """,
             ct);
     }

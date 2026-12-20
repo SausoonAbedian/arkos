@@ -76,7 +76,7 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
         });
         builder.Entity<VisitCount>(count =>
         {
-            count.HasKey(c => new { c.Day, c.What, c.Country, c.Device });
+            count.HasKey(c => new { c.Day, c.Hour, c.What, c.Country, c.Device });
             count.Property(c => c.What).HasMaxLength(40);
             count.Property(c => c.Country).HasMaxLength(2);
             count.Property(c => c.Device).HasConversion<string>().HasMaxLength(10);
