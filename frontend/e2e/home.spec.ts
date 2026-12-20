@@ -472,3 +472,10 @@ test("pages carry the security headers", async ({ request }) => {
   expect(headers["content-security-policy"]).not.toContain("unsafe-eval");
   expect(headers["x-powered-by"]).toBeUndefined();
 });
+
+test("pages and the API tell browsers to stay on https, for as long as the site's settings say", async ({ request }) => {
+  // compose.test.yaml sets one day. A browser takes no notice of it over plain http, as here.
+  for (const address of ["/", "/resume", "/api/status"]) {
+    expect((await request.get(address)).headers()["strict-transport-security"]).toBe("max-age=86400");
+  }
+});

@@ -28,6 +28,10 @@ param forwardedHeadersLimit int = 2
 @description('Keeps one copy of the website running, so the first visitor after a quiet hour doesn\'t wait.')
 param keepWebAwake bool = true
 
+@description('For how many seconds browsers are told to use only https for the site (HSTS). They remember it for that long, so it can\'t be taken back sooner. 0 sends nothing.')
+@minValue(0)
+param hstsSeconds int = 0
+
 @description('True once the secrets maxmind-account and maxmind-key are in Key Vault. Without them, visitors\' countries are unknown.')
 param countries bool = false
 
@@ -45,6 +49,18 @@ var roles = {
   vaultAdministrator: '00482a5a-887f-4fb3-b363-3b7fe8e74483'
   vaultCrypto: '12338af0-0e69-4776-bea7-57ae8d297424'
   vaultReader: '4633458b-17de-408a-b874-0445c86b69e6'
+}
+
+// ---- Nothing here is deleted by accident
+
+// Deleting the database server would also delete Azure's own backups of it. While this lock is on, nothing in the
+// group can be deleted, and no role can be taken away; to do either on purpose, remove the lock first.
+resource keep 'Microsoft.Authorization/locks@2020-05-01' = {
+  name: 'keep-arkos'
+  properties: {
+    level: 'CanNotDelete'
+    notes: 'Nothing in this group can be deleted while this lock is on. Deleting the database server would also delete its backups.'
+  }
 }
 
 // ---- Who the site is, and who may release it
@@ -330,7 +346,10 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'web'
           image: webImage
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: [{ name: 'BACKEND_URL', value: 'http://${api.name}' }]
+          env: [
+            { name: 'BACKEND_URL', value: 'http://${api.name}' }
+            { name: 'HSTS_SECONDS', value: string(hstsSeconds) }
+          ]
           probes: [
             { type: 'Startup', tcpSocket: { port: 3000 }, periodSeconds: 5, failureThreshold: 10 }
           ]
