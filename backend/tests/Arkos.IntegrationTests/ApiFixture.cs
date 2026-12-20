@@ -68,6 +68,14 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
 
     public async ValueTask DisposeAsync() => await Api.DisposeAsync();
 
+    /// <summary>Stops the API and starts it again on the same database, as a new version does.</summary>
+    public async Task RestartAsync()
+    {
+        await Api.DisposeAsync();
+        Api = Create(_connectionString, server.Blobs, internet, settings);
+        await WaitUntilReadyAsync(Api);
+    }
+
     public static WebApplicationFactory<Program> Create(
         string connectionString, string? blobs = null, HttpMessageHandler? internet = null, IReadOnlyDictionary<string, string>? settings = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host => host

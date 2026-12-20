@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Arkos.Api.Admin;
+using Arkos.Api.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Arkos.IntegrationTests;
@@ -179,6 +180,47 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_authenticator_secret_is_stored_encrypted()
+    {
+        var stored = await StoredSecretAsync();
+
+        Assert.NotEqual(_fixture.AuthenticatorKey, stored);
+        Assert.False(AuthenticatorSecret.IsUnprotected(stored));
+        Assert.DoesNotContain(_fixture.AuthenticatorKey, stored, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_secret_stored_by_an_older_version_is_encrypted_at_the_next_start_and_the_same_app_still_signs_in()
+    {
+        // As versions before 1.1.0 left it.
+        var key = _fixture.AuthenticatorKey;
+        await _fixture.WithDatabaseAsync(db => db.UserTokens.ExecuteUpdateAsync(set => set.SetProperty(token => token.Value, key), Ct));
+
+        await _fixture.RestartAsync();
+
+        Assert.False(AuthenticatorSecret.IsUnprotected(await StoredSecretAsync()));
+        using var client = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(client));
+        Assert.Equal(HttpStatusCode.NoContent, await EnterCodeAsync(client));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, Session));
+    }
+
+    [Fact]
+    public async Task A_secret_that_cannot_be_read_refuses_every_code_until_the_authenticator_is_reset()
+    {
+        await _fixture.WithDatabaseAsync(db => db.UserTokens.ExecuteUpdateAsync(set => set.SetProperty(token => token.Value, "not what the site stored"), Ct));
+        using var client = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(client));
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterCodeAsync(client));
+
+        var (exitCode, output) = await _fixture.RunCommandAsync(["reset-authenticator"], [], []);
+        Assert.True(exitCode == 0, output);
+
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(client));
+        Assert.Equal(HttpStatusCode.NoContent, await EnterCodeAsync(client));
+    }
+
+    [Fact]
     public async Task Short_or_mistyped_passwords_are_not_accepted()
     {
         var (tooShort, shortOutput) = await _fixture.RunCommandAsync(["reset-password"], [], ["short", "short"]);
@@ -207,6 +249,9 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
 
     private async Task<HttpStatusCode> EnterCodeAsync(HttpClient client, string? code = null) =>
         (await client.PostAsJsonAsync(Code, new CodeRequest(code ?? Authenticator.CodeFor(_fixture.AuthenticatorKey)), Ct)).StatusCode;
+
+    private async Task<string> StoredSecretAsync() =>
+        (await _fixture.WithDatabaseAsync(db => db.UserTokens.Select(token => token.Value).SingleAsync(Ct)))!;
 
     private static async Task<HttpStatusCode> StatusAsync(HttpClient client, Uri address) =>
         (await client.GetAsync(address, Ct)).StatusCode;

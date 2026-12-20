@@ -22,3 +22,23 @@ test("pages are asked for again each time, so changes show", () => {
   expect(response.headers.get("x-middleware-rewrite")).toBeNull();
   expect(response.headers.get("cache-control")).toBe("private, no-cache");
 });
+
+test("says nothing about https unless the site's settings ask for it", () => {
+  for (const address of ["/", "/api/status"]) {
+    expect(proxy(new NextRequest(`http://localhost:3000${address}`)).headers.get("strict-transport-security")).toBeNull();
+  }
+});
+
+test("tells browsers to stay on https for as long as the setting says, on pages and the API", () => {
+  vi.stubEnv("HSTS_SECONDS", "86400");
+  for (const address of ["/", "/resume", "/api/status"]) {
+    expect(proxy(new NextRequest(`http://localhost:3000${address}`)).headers.get("strict-transport-security")).toBe("max-age=86400");
+  }
+});
+
+test("a setting that is no whole number of seconds sends nothing", () => {
+  for (const value of ["", "0", "-5", "1.5", "a year"]) {
+    vi.stubEnv("HSTS_SECONDS", value);
+    expect(proxy(new NextRequest("http://localhost:3000/")).headers.get("strict-transport-security")).toBeNull();
+  }
+});
