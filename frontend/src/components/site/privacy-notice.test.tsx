@@ -6,7 +6,7 @@ const path = vi.hoisted(() => ({ current: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.current }));
 
 const root = document.documentElement;
-const notice = () => screen.queryByRole("complementary", { name: "We count visits, not people" });
+const notice = () => screen.queryByRole("complementary", { name: "Privacy notice" });
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 /** The page tells that its opening goes on, or has ended. Whoever watches for that hears of it a moment later. */
 const opening = (state: "play" | "done") =>

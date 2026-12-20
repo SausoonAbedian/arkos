@@ -477,7 +477,7 @@ async function expectStill(page: Page) {
 }
 
 /** The short notice about counting visits, in the corner over the footer. */
-const notice = (page: Page) => page.getByRole("complementary", { name: "We count visits, not people" });
+const notice = (page: Page) => page.getByRole("complementary", { name: "Privacy notice" });
 
 test.describe("the privacy notice", () => {
   test("comes only after the crest's opening, also after a refresh", async ({ page }) => {

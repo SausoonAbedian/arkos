@@ -103,7 +103,7 @@ export const en = {
   /** Fixed here, not edited in Admin: every sentence has to match what the code does. Change them together. */
   privacy: {
     title: "Privacy",
-    intro: "We count visits, not people.",
+    intro: "Full statement",
     parts: [
       {
         title: "What we count",
@@ -117,7 +117,7 @@ export const en = {
     ],
     questions: { title: "Questions", writeTo: "Write to" },
     notice: {
-      title: "We count visits, not people",
+      title: "Privacy notice",
       text: "Arkos keeps simple totals of its visits. Who you are and exactly where you are is never saved.",
       more: "How we handle privacy",
       close: "Got it",
