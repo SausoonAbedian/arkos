@@ -254,6 +254,11 @@ test("a photo in the resume needs a description before visitors see it", async (
 
 test("About is a short form with a preview of the card, and the footer has an icon for each way to get in touch", async ({ page, browser }) => {
   test.setTimeout(60_000);
+  // While there is no address, the privacy page has nobody to write to.
+  const early = await (await browser.newContext()).newPage();
+  await early.goto("/privacy");
+  await expect(early.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["What we count", "What we don't save", "On your device"]);
+  await early.context().close();
   await openAdmin(page, "contact");
   await page.getByLabel("Email address").fill("ani@example.test");
   await page.getByLabel("GitHub").fill("github.com/ani");
@@ -314,6 +319,12 @@ test("About is a short form with a preview of the card, and the footer has an ic
   await email("hello@example.test");
   await visitor.goto("/projects");
   await email("hello@example.test");
+  // The privacy page gives the same address for questions.
+  await visitor.goto("/privacy");
+  await expect(async () => {
+    await visitor.reload();
+    await expect(visitor.getByRole("main").getByRole("link", { name: "hello@example.test" })).toHaveAttribute("href", "mailto:hello@example.test", { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await visitor.context().close();
 });
 

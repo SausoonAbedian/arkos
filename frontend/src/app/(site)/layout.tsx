@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PrivacyNotice } from "@/components/site/privacy-notice";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { VisitCounter } from "@/components/site/visit-counter";
@@ -19,6 +20,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <SiteHeader changelog={changelog !== null} />
       {children}
       <SiteFooter />
+      <PrivacyNotice />
       <VisitCounter />
     </>
   );

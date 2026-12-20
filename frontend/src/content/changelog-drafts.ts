@@ -17,9 +17,10 @@ export const DRAFTED_NOTES: DraftedNote[] = [
   {
     number: "1.1.0",
     date: null,
-    summary: "A changelog, and a safer site.",
+    summary: "A changelog, a privacy page, and a safer site.",
     changes: [
       ["new", "Changelog", "This page, and a card on the homepage with the latest changes."],
+      ["new", "Privacy", "A page that says what Arkos counts about a visit and what it never saves, with a short notice when you arrive."],
       ["fixed", "Resume", "The golden line now follows you all the way down the page."],
       ["changed", "Security", "The whole site was reviewed for weak spots, and browsers now always use a secure connection to arkos.am."],
       ["changed", "Visit counts", "Visits are now counted by the hour, still without saving who you are."],

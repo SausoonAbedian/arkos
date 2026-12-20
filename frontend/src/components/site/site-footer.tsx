@@ -1,5 +1,6 @@
 import { Mail } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { en } from "@/content/en";
 import type { Contact } from "@/lib/content";
 import { getRemembered } from "@/lib/remembered";
@@ -64,7 +65,18 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl items-center justify-center gap-x-4 gap-y-1 px-5 py-3 text-sm text-ash max-sm:grid max-sm:grid-cols-[auto_1fr_auto] sm:flex sm:px-8 md:h-[calc(var(--footer)-1px)] md:py-0">
         <Image src="/arkos-mark.svg" alt="" width={28} height={28} unoptimized />
         <div className="max-sm:contents sm:space-y-1">
-          <p>{footer.copyright}</p>
+          <p>
+            {footer.copyright}{" "}
+            <span className="whitespace-nowrap">
+              <span aria-hidden className="opacity-50">
+                ·
+              </span>{" "}
+              {/* Larger to press than it looks, without making the footer taller. */}
+              <Link href="/privacy" className="relative underline underline-offset-2 after:absolute after:-inset-x-1.5 after:-inset-y-3 hover:text-amber">
+                {footer.privacy}
+              </Link>
+            </span>
+          </p>
           <p className="text-xs max-sm:col-span-3 max-sm:row-start-2">
             {footer.maxMind}{" "}
             <a href="https://www.maxmind.com" rel="noopener" className="underline underline-offset-2 hover:text-amber">
