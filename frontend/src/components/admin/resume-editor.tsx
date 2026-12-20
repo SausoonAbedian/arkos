@@ -145,7 +145,7 @@ export function ResumeEditor() {
           </div>
         </div>
       ) : (
-        <div className="grid gap-x-12 gap-y-8 pt-6 lg:grid-cols-[19rem_1fr]">
+        <div className="grid gap-x-8 gap-y-8 pt-6 lg:grid-cols-[17rem_1fr] xl:grid-cols-[19rem_1fr] xl:gap-x-12">
           <div className="lg:sticky lg:top-24 lg:max-h-[calc(100svh-8rem)] lg:self-start lg:overflow-y-auto">
             <Outline
               blocks={blocks}
