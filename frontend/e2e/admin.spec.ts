@@ -83,6 +83,33 @@ test("search engines are told to stay away from Admin", async ({ page, request }
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /admin");
 });
 
+test("the menu stands beside every area in two groups, stays in view, and folds behind a button in a narrow window", async ({ page }) => {
+  await openAdmin(page, "visits");
+  const menu = page.getByRole("navigation", { name: "Admin" });
+  await expect(menu.getByRole("heading")).toHaveText(["Site", "Running"]);
+  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Contact", "Visits", "Trackers"]);
+  await expect(menu.getByRole("link", { name: "Visits" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Visits");
+
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200);
+  await expect(menu.getByRole("link", { name: "Homepage" })).toBeInViewport();
+  // The next area starts at its top.
+  await menu.getByRole("link", { name: "Trackers" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Trackers");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  await page.setViewportSize({ width: 1000, height: 720 });
+  const button = page.getByRole("button", { name: "Menu" });
+  await expect(menu).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await menu.getByRole("link", { name: "Contact" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Contact");
+  await expect(menu).toBeHidden();
+});
+
 test("a resume is built from nested blocks, published, and downloaded", async ({ page, browser }) => {
   test.setTimeout(90_000);
   const visitor = await (await browser.newContext()).newPage();

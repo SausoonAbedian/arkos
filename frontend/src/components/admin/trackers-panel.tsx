@@ -29,13 +29,13 @@ export function TrackersPanel() {
   const { trackers, failed, load } = useTrackers();
   if (!trackers) {
     return (
-      <p role="status" className="pt-8">
+      <p role="status">
         {failed ? "The trackers can't be loaded. Reload the page to try again." : "Loading…"}
       </p>
     );
   }
   return (
-    <div className="max-w-2xl space-y-14 pt-8 pb-24">
+    <div className="max-w-2xl space-y-14 pb-24">
       <SettingsForm trackers={trackers} onSaved={load} />
       <div className="space-y-8">
         <h2 className="text-2xl font-medium">Last refresh</h2>

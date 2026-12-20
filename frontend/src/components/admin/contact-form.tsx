@@ -35,7 +35,7 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="max-w-xl space-y-6 pt-8">
+    <form onSubmit={submit} noValidate className="max-w-xl space-y-6">
       <p className="text-ash">Shown as three icons in the footer of every page. Leave one empty to hide its icon. These change at once, without publishing.</p>
       {contact &&
         FIELDS.map(({ name, ...field }) => (

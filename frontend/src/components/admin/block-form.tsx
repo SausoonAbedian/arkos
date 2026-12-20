@@ -70,9 +70,10 @@ export function BlockForm({ block, photos, problems, onChange, onPhoto }: BlockF
   const setText = (change: Partial<BlockText>) => onChange((current) => withText(current, change));
   const set = (change: Partial<Block>) => onChange((current) => ({ ...current, ...change }));
   return (
-    <div className="space-y-6">
+    // Fields stand side by side where the form itself is wide enough, whatever stands beside it.
+    <div className="@container space-y-6">
       <Field label="Title" value={text.title ?? ""} error={error("title")} onChange={(event) => setText({ title: value(event) })} />
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 @xl:grid-cols-2">
         <Field
           label="Second line"
           placeholder="Role, degree or type"
@@ -88,7 +89,7 @@ export function BlockForm({ block, photos, problems, onChange, onPhoto }: BlockF
           onChange={(event) => setText({ location: value(event) })}
         />
       </div>
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 @xl:grid-cols-2">
         <DateField label="From" date={block.start} error={error("start")} onChange={(start) => set({ start })} />
         <div>
           <DateField label="To" date={block.end} disabled={block.ongoing} error={error("end")} onChange={(end) => set({ end })} />

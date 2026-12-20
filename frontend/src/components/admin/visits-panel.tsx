@@ -43,7 +43,7 @@ export function VisitsPanel() {
 
   const total = visits?.days.reduce((sum, { count }) => sum + count, 0) ?? 0;
   return (
-    <div className="space-y-12 pt-8 pb-24">
+    <div className="space-y-12 pb-24">
       <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
         <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
           {RANGES.map(({ label, days }) => {
