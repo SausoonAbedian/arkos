@@ -92,6 +92,8 @@ test("the menu stands beside every area in two groups, stays in view, and folds 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Visits");
 
   await page.setViewportSize({ width: 1280, height: 400 });
+  // The page is short until its counts have arrived.
+  await page.getByRole("slider").waitFor();
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200);
   await expect(menu.getByRole("link", { name: "Homepage" })).toBeInViewport();
