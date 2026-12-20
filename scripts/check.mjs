@@ -10,6 +10,7 @@
 // Admin's whole-site tests build on each other and fill the site, so levels 2 to 4 always run all of those.
 //   level 4  shared parts, and every release: everything, the same as without a level
 //
+// The whole-site tests have their own copy of the site (arkos-check, port 3200), removed afterwards when they pass.
 // The result is kept in .checks, under the commit it belongs to. Needs Docker, .NET and Node, and gh to report.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -48,10 +49,13 @@ function report(commit) {
 }
 if (first === "report") process.exit(report(git("rev-parse", "HEAD")) ? 0 : 1);
 
+/** The tests' own copy of the site, so that they never touch staging, a preview or the local copy. */
+const COPY = { COMPOSE_PROJECT_NAME: "arkos-check", ARKOS_PORT: "3200", ARKOS_DB_PORT: "5434" };
+
 /** Runs one command and returns everything it wrote. Commands are fixed text, so nothing from outside gets into a shell. */
 function run(command, folder = ".") {
   // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
-  const child = spawn(command, { cwd: join(root, folder), shell: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" } });
+  const child = spawn(command, { cwd: join(root, folder), shell: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...COPY, FORCE_COLOR: "0", NO_COLOR: "1" } });
   return new Promise((resolve) => {
     let output = "";
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding("utf8").on("data", (text) => (output += text));
@@ -129,12 +133,15 @@ const checks = {
   site: {
     name: "Whole-site tests",
     covers: "The complete site in a real browser, at desktop and phone size",
-    // Starts from nothing: the test copy's own data is thrown away. It shares nothing with the dev site.
-    run: () =>
-      all(
+    // Starts from nothing. After a failure the copy stays, to look at what went wrong.
+    run: async () => {
+      const result = await all(
         [[`${site} down --volumes --remove-orphans`], [`${site} up --build --wait`], ["npx playwright install chromium", "frontend"], [`npm run e2e${filter}`, "frontend"]],
         (output) => `${output.match(/(\d+) passed/)?.[1]} tests passed${output.includes(" skipped") ? `, ${output.match(/(\d+) skipped/)[1]} skipped` : ""}`,
-      ),
+      );
+      if (result.ok) await run(`${site} down --volumes --remove-orphans`);
+      return result;
+    },
   },
 };
 

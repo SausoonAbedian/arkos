@@ -1,5 +1,6 @@
 # Builds and runs the whole site from this folder: docker compose up --build --wait
 # Site: http://localhost:3100   Database: localhost:5433
+# ARKOS_PORT and ARKOS_DB_PORT choose other ports, so that another copy can run beside it under its own project name.
 name: arkos-local
 
 services:
@@ -8,7 +9,7 @@ services:
       context: frontend
     environment:
       BACKEND_URL: http://api:8080
-    ports: ["127.0.0.1:3100:3000"]
+    ports: ["127.0.0.1:${ARKOS_PORT:-3100}:3000"]
     depends_on: [api]
 
   api:
@@ -35,7 +36,7 @@ services:
       POSTGRES_DB: arkos
       POSTGRES_USER: arkos
       POSTGRES_PASSWORD: local-only
-    ports: ["127.0.0.1:5433:5432"]
+    ports: ["127.0.0.1:${ARKOS_DB_PORT:-5433}:5432"]
     volumes: [db:/var/lib/postgresql/data]
     healthcheck:
       test: [CMD-SHELL, pg_isready -U arkos -d arkos]
