@@ -127,7 +127,7 @@ export function AdminApp() {
                           // The menu is in reach far down a long page too, and the next area starts at its top.
                           scrollTo({ top: 0, behavior: "instant" });
                         }}
-                        className="group flex h-10 items-center gap-3 border-l-2 border-transparent px-3 font-display font-medium text-ivory/85 -outline-offset-2 transition-colors hover:bg-white/4 hover:text-ivory aria-[current=page]:border-amber aria-[current=page]:bg-linear-to-r aria-[current=page]:from-amber/17 aria-[current=page]:to-amber/3 aria-[current=page]:text-ivory"
+                        className="group flex h-10 items-center gap-3 border-l-2 border-transparent px-3 font-display font-medium text-ivory/85 transition-colors hover:bg-white/4 hover:text-ivory aria-[current=page]:border-amber aria-[current=page]:bg-linear-to-r aria-[current=page]:from-amber/17 aria-[current=page]:to-amber/3 aria-[current=page]:text-ivory"
                       >
                         <Icon aria-hidden size={18} strokeWidth={1.75} className="shrink-0 text-ash group-aria-[current=page]:text-amber" />
                         {label}
