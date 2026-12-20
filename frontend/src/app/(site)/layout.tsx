@@ -3,8 +3,11 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { VisitCounter } from "@/components/site/visit-counter";
 import { en } from "@/content/en";
+import type { ChangelogPage } from "@/lib/changelog";
+import { getRemembered } from "@/lib/remembered";
 
-export default function SiteLayout({ children }: { children: ReactNode }) {
+export default async function SiteLayout({ children }: { children: ReactNode }) {
+  const changelog = await getRemembered<ChangelogPage | null>("changelog", null);
   return (
     <>
       <a
@@ -13,7 +16,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       >
         {en.nav.skipToContent}
       </a>
-      <SiteHeader />
+      <SiteHeader changelog={changelog !== null} />
       {children}
       <SiteFooter />
       <VisitCounter />

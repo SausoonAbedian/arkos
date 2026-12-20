@@ -7,7 +7,7 @@ namespace Arkos.Api.Visits;
 public sealed partial class VisitRecorder(ArkosDbContext db, Countries countries, TimeProvider clock)
 {
     /// <summary>The only pages that are counted. Anything else a visitor sends is ignored, so nothing made up gets stored.</summary>
-    public static readonly IReadOnlySet<string> Pages = new HashSet<string> { "/", "/about", "/resume", "/projects", "/leetcode", "/privacy", "/terms" };
+    public static readonly IReadOnlySet<string> Pages = new HashSet<string> { "/", "/about", "/resume", "/projects", "/leetcode", "/changelog", "/privacy", "/terms" };
 
     public const string DownloadPrefix = "download:";
 

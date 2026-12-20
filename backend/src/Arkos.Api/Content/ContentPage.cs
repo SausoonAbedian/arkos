@@ -5,8 +5,15 @@ public sealed class ContentPage
 {
     public const string Resume = "resume";
     public const string About = "about";
+    public const string Changelog = "changelog";
 
-    public static readonly IReadOnlySet<string> Keys = new HashSet<string> { Resume, About };
+    public static readonly IReadOnlySet<string> Keys = new HashSet<string> { Resume, About, Changelog };
+
+    /// <summary>
+    /// The pages whose published copy visitors get whole. The changelog isn't one of them: versions without a date
+    /// stay off the site, so it has its own address.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ShownWhole = new HashSet<string> { Resume, About };
 
     public required string Key { get; init; }
 

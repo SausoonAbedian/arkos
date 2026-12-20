@@ -14,6 +14,8 @@ export const en = {
       { name: "resume", href: "/resume", label: "Resume" },
       { name: "projects", href: "/projects", label: "Projects" },
       { name: "leetcode", href: "/leetcode", label: "LeetCode" },
+      // Only in the menu once a version is published.
+      { name: "changelog", href: "/changelog", label: "Changelog" },
     ],
   },
   hero: {
@@ -81,6 +83,22 @@ export const en = {
     failed: "The submissions can't be loaded right now. Close this and open it again to retry.",
     history: (title: string) => `Submissions to ${title}`,
     open: "Open the problem on LeetCode",
+  },
+  changelog: {
+    title: "Changelog",
+    intro: "What changed on arkos.am, version by version",
+    all: "All changes",
+    kinds: { new: "New", fixed: "Fixed", changed: "Changed" },
+    show: (count: number) => (count === 1 ? "Show 1 change" : `Show ${count} changes`),
+    hide: (count: number) => (count === 1 ? "Hide 1 change" : `Hide ${count} changes`),
+    more: (count: number) => `and ${count} more`,
+    pages: "Pages of versions",
+    newer: "Newer",
+    older: "Older",
+    page: (page: number) => `Page ${page}`,
+    /** Only in Admin's preview: visitors never see such a version. */
+    noDate: "No date yet: not on the site",
+    notReleased: "Not released",
   },
   missing: {
     title: "There's nothing here",

@@ -12,7 +12,7 @@ import { QuietButton } from "./ui";
 import { Swatch, VisitsChart } from "./visits-chart";
 import { PeriodPicker, TickList } from "./visits-filters";
 
-const PAGE_NAMES: Record<string, string> = { "/": "Home", "/about": "About", "/resume": "Resume", "/projects": "Projects", "/leetcode": "LeetCode", "/privacy": "Privacy policy", "/terms": "Terms" };
+const PAGE_NAMES: Record<string, string> = { "/": "Home", "/about": "About", "/resume": "Resume", "/projects": "Projects", "/leetcode": "LeetCode", "/changelog": "Changelog", "/privacy": "Privacy policy", "/terms": "Terms" };
 // Word and Markdown were offered once, and their counts are still there.
 const FORMAT_NAMES: Record<string, string> = { designed: "Designed PDF", pdf: "Plain PDF", docx: "Word", md: "Markdown" };
 const DEVICES = ["Desktop", "Phone", "Tablet"];

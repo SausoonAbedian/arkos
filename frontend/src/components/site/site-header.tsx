@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { en } from "@/content/en";
 
-export function SiteHeader() {
+/** The changelog is in the menu only once it has something to show. */
+export function SiteHeader({ changelog = false }: { changelog?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { nav } = en;
@@ -48,7 +49,7 @@ export function SiteHeader() {
           className={`${open ? "block" : "hidden"} absolute inset-x-0 top-full border-b border-gold/15 bg-ink px-5 py-3 md:static md:block md:border-0 md:bg-transparent md:p-0`}
         >
           <ul className="md:flex md:gap-8">
-            {nav.pages.map(({ href, label }) => {
+            {nav.pages.filter(({ name }) => changelog || name !== "changelog").map(({ href, label }) => {
               const current = pathname === href;
               return (
                 <li key={href}>

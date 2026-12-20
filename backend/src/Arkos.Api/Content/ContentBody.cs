@@ -1,7 +1,7 @@
 namespace Arkos.Api.Content;
 
 /// <summary>
-/// A page built from blocks: the resume or About. Its words are stored under "en", so the stored pages can stay as they
+/// A page built from blocks: the resume, About or the changelog. Its words are stored under "en", so the stored pages can stay as they
 /// are if there is ever more to tell apart.
 /// </summary>
 public sealed record ContentBody
@@ -40,7 +40,7 @@ public sealed record Block
 
     public IReadOnlyDictionary<string, BlockText> Text { get; init; } = new Dictionary<string, BlockText>();
 
-    /// <summary>"2021" or "2021-03".</summary>
+    /// <summary>"2021" or "2021-03". A version in the changelog has the exact day: "2026-12-19".</summary>
     public string? Start { get; init; }
 
     public string? End { get; init; }
@@ -52,6 +52,9 @@ public sealed record Block
     public IReadOnlyList<string> Tags { get; init; } = [];
 
     public Guid? PhotoId { get; init; }
+
+    /// <summary>Only in the changelog: what kind of change this is. See <see cref="Changelog.Kinds"/>.</summary>
+    public string? Kind { get; init; }
 
     public IReadOnlyList<Block> Blocks { get; init; } = [];
 
