@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Arkos.Api.Admin;
 using Arkos.Api.Backups;
 using Arkos.Api.Content;
 using Arkos.Api.Data;
@@ -46,7 +47,7 @@ public sealed class BackupTests(DatabaseServer server)
         await SeedAsync(fixture, Count("2026-12-20", 9, "/", 5), Count("2026-12-20", 10, "/", 5), Count("2026-12-20", 11, "/", 5));
 
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync(Address("/now"), null, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(key.Recipient, null), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(key.Recipient, fixture.NextCode()), Ct)).StatusCode);
         var since = (await StateAsync(admin)).Key.Since;
         var made = Assert.Single((await BackUpAsync(admin)).Backups);
         Assert.Equal((BackupBy.You, "1.1.0", 1), (made.By, made.Version, made.Photos));
@@ -129,7 +130,7 @@ public sealed class BackupTests(DatabaseServer server)
     {
         await using var fixture = await StartAsync();
         using var admin = await fixture.CreateSignedInClientAsync();
-        await SetKeyAsync(admin);
+        await SetKeyAsync(admin, fixture);
         await PublishAsync(admin, "Now", await AddPhotoAsync(admin), 0);
         await SeedAsync(fixture, Count("2026-12-18", VisitCount.NoHour, "/", 4), Count("2026-12-21", 7, "/", 1));
         var logBefore = (await LinesAsync(fixture)).Count;
@@ -177,7 +178,7 @@ public sealed class BackupTests(DatabaseServer server)
     {
         await using var fixture = await StartAsync();
         using var admin = await fixture.CreateSignedInClientAsync();
-        await SetKeyAsync(admin);
+        await SetKeyAsync(admin, fixture);
         await PublishAsync(admin, "Mine", await AddPhotoAsync(admin), 0);
         var good = await PlainAsync(fixture);
 
@@ -216,7 +217,7 @@ public sealed class BackupTests(DatabaseServer server)
         using var admin = await fixture.CreateSignedInClientAsync();
         var first = new TestBackupKey();
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest("age1pq1nonsense", null), Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(first.Recipient, null), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(first.Recipient, fixture.NextCode()), Ct)).StatusCode);
         await PublishAsync(admin, "Mine", await AddPhotoAsync(admin), 0);
         var old = Assert.Single((await BackUpAsync(admin)).Backups);
 
@@ -231,7 +232,7 @@ public sealed class BackupTests(DatabaseServer server)
         var second = new TestBackupKey();
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(second.Recipient, "000000"), Ct)).StatusCode);
         Assert.Null((await StateAsync(admin)).Working);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(second.Recipient, Authenticator.CodeFor(fixture.AuthenticatorKey)), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(second.Recipient, fixture.NextCode()), Ct)).StatusCode);
 
         // From now on the new key opens what is made, and the old key what was made before.
         var made = (await BackUpAsync(admin)).Backups[0];
@@ -247,11 +248,38 @@ public sealed class BackupTests(DatabaseServer server)
     }
 
     [Fact]
+    public async Task The_first_key_asks_for_a_code_too_and_no_code_is_taken_twice()
+    {
+        await using var fixture = await StartAsync();
+        using var admin = fixture.CreateClient();
+        var used = fixture.NextCode();
+        (await admin.PostAsJsonAsync("/api/admin/sign-in", new SignInRequest(ApiFixture.Email, ApiFixture.Password), Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/admin/sign-in/code", new CodeRequest(used), Ct)).EnsureSuccessStatusCode();
+        var key = new TestBackupKey();
+
+        // Being signed in is not enough to decide who opens the backups.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(key.Recipient, null), Ct)).StatusCode);
+        // Nor is the code that signed in: whoever saw it typed could use it.
+        var twice = await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(key.Recipient, used), Ct);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, twice.StatusCode);
+        Assert.Equal("That code was used already. Wait for the next one your authenticator app shows.", Assert.Single((await twice.Content.ReadFromJsonAsync<ProblemsResponse>(Ct))!.Problems).Message);
+        Assert.False((await StateAsync(admin)).Key.Set);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(key.Recipient, fixture.NextCode()), Ct)).StatusCode);
+        Assert.True((await StateAsync(admin)).Key.Set);
+
+        var lines = await LinesAsync(fixture);
+        Assert.Single(lines, line => line == "Warning|Backups|Wrong code for a restore or key change|first key");
+        Assert.Single(lines, line => line == "Warning|Backups|Wrong code for a restore or key change|first key, a code that was used before");
+        Assert.Single(lines, line => line == "Important|Backups|Backup key changed|first key");
+    }
+
+    [Fact]
     public async Task Wrong_codes_lock_the_account_so_that_being_signed_in_is_no_way_to_guess_the_code()
     {
         await using var fixture = await StartAsync();
         using var admin = await fixture.CreateSignedInClientAsync();
-        await SetKeyAsync(admin);
+        await SetKeyAsync(admin, fixture);
         await PublishAsync(admin, "Mine", await AddPhotoAsync(admin), 0);
         var id = await UploadAsync(admin, await PlainAsync(fixture));
 
@@ -269,7 +297,7 @@ public sealed class BackupTests(DatabaseServer server)
 
         Assert.Equal("Too many wrong codes. No code is taken for 15 minutes.", await TryAsync("000000"));
         // From here on even the right code is not taken, for the restore or for a new key.
-        var right = Authenticator.CodeFor(fixture.AuthenticatorKey);
+        var right = fixture.NextCode();
         Assert.Equal("Too many wrong codes. No code is taken for 15 minutes.", await TryAsync(right));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(new TestBackupKey().Recipient, right), Ct)).StatusCode);
         Assert.Null((await StateAsync(admin)).Working);
@@ -312,7 +340,7 @@ public sealed class BackupTests(DatabaseServer server)
         await service.LookAsync(Ct);
         Assert.Empty((await StateAsync(admin)).Backups);
 
-        await SetKeyAsync(admin);
+        await SetKeyAsync(admin, fixture);
         await service.LookAsync(Ct);
         await service.LookAsync(Ct);
         Assert.Equal(BackupBy.Daily, Assert.Single((await StateAsync(admin)).Backups).By);
@@ -342,7 +370,7 @@ public sealed class BackupTests(DatabaseServer server)
     {
         await using var fixture = await StartAsync();
         using var admin = await fixture.CreateSignedInClientAsync();
-        await SetKeyAsync(admin);
+        await SetKeyAsync(admin, fixture);
         var service = fixture.Api.Services.GetRequiredService<BackupService>();
 
         await fixture.SetDatabaseReachableAsync(false);
@@ -367,7 +395,7 @@ public sealed class BackupTests(DatabaseServer server)
     {
         await using var fixture = await StartAsync();
         using var admin = await fixture.CreateSignedInClientAsync();
-        await SetKeyAsync(admin);
+        await SetKeyAsync(admin, fixture);
         var made = Assert.Single((await BackUpAsync(admin)).Backups);
         using var visitor = fixture.CreateClient();
 
@@ -406,8 +434,8 @@ public sealed class BackupTests(DatabaseServer server)
         throw new TimeoutException("The backup or the restore didn't end.");
     }
 
-    private static async Task SetKeyAsync(HttpClient admin) =>
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(new TestBackupKey().Recipient, null), Ct)).StatusCode);
+    private static async Task SetKeyAsync(HttpClient admin, ApiFixture fixture) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(new TestBackupKey().Recipient, fixture.NextCode()), Ct)).StatusCode);
 
     private static async Task<BackupsResponse> BackUpAsync(HttpClient admin)
     {
@@ -434,7 +462,7 @@ public sealed class BackupTests(DatabaseServer server)
 
     private static async Task<RestoreOutcome> ReplaceAsync(HttpClient admin, ApiFixture fixture, string id, bool fromList)
     {
-        var started = await admin.PostAsJsonAsync($"{Backups}/restore/{id}/replace", new ReplaceRequest(Authenticator.CodeFor(fixture.AuthenticatorKey), fromList), Ct);
+        var started = await admin.PostAsJsonAsync($"{Backups}/restore/{id}/replace", new ReplaceRequest(fixture.NextCode(), fromList), Ct);
         Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
         return (await IdleAsync(admin)).LastRestore!;
     }

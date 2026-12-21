@@ -77,7 +77,8 @@ const BUSY = "A backup or a restore is going on. Try again when it has ended.";
 
 /**
  * Makes the backup key and has the user prove it is saved. The key is made here in the browser; the server only ever
- * gets the half that locks. With `replacing`, a key exists already, and the server asks for the authenticator code.
+ * gets the half that locks. The server asks for the authenticator code, for the first key too: being signed in is not
+ * enough to decide who can open the backups. With `replacing`, a key exists already.
  */
 export function KeyBox({ replacing, onClose, onDone }: { replacing: boolean; onClose: () => void; onDone: () => void }) {
   const [made, setMade] = useState<{ key: string; lock: string }>();
@@ -105,7 +106,7 @@ export function KeyBox({ replacing, onClose, onDone }: { replacing: boolean; onC
     if (!made) return;
     setSending(true);
     try {
-      await adminFetch("/backups/key", { json: { recipient: made.lock, code: replacing ? code : null } });
+      await adminFetch("/backups/key", { json: { recipient: made.lock, code } });
       onDone();
     } catch (error) {
       setProblem(wrongCode(error) ? { code: wrongCode(error) } : { other: "The key couldn't be saved. Try again." });
@@ -152,11 +153,9 @@ export function KeyBox({ replacing, onClose, onDone }: { replacing: boolean; onC
         onChange={(event) => setPasted(event.target.value)}
         error={pasted.trim() && !same ? "That isn't the key above." : undefined}
       />
-      {replacing && (
-        <div className="mt-4">
-          <CodeField value={code} onChange={setCode} error={problem.code} />
-        </div>
-      )}
+      <div className="mt-4">
+        <CodeField value={code} onChange={setCode} error={problem.code} />
+      </div>
       {problem.other && (
         <p role="alert" className="mt-3 text-sm text-red-300">
           {problem.other}
@@ -164,7 +163,7 @@ export function KeyBox({ replacing, onClose, onDone }: { replacing: boolean; onC
       )}
       <Ends>
         <QuietButton onClick={onClose}>Cancel</QuietButton>
-        <PrimaryButton disabled={!same || sending || (replacing && code.length !== 6)} onClick={send}>
+        <PrimaryButton disabled={!same || sending || code.length !== 6} onClick={send}>
           {replacing ? "Use the new key" : "Start the backups"}
         </PrimaryButton>
       </Ends>

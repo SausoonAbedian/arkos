@@ -54,8 +54,9 @@ public static class BackupEndpoints
                 (int)BackupStore.KeptFor.TotalDays, RestoreUploads.PieceBytes, uploads.MostBytes);
         });
 
-        // The browser makes the key and sends only the half that locks. Replacing a key asks for the authenticator code again.
-        backups.MapPost("/key", async (NewKeyRequest request, BackupStore store, EventLog log, HttpContext http, UserManager<AdminUser> users, TimeProvider clock, CancellationToken ct) =>
+        // The browser makes the key and sends only the half that locks. Every key asks for the authenticator code again, the
+        // first one too: otherwise a stolen session could decide who opens the backups of a site that has no key yet.
+        backups.MapPost("/key", async (NewKeyRequest request, BackupStore store, EventLog log, HttpContext http, UserManager<AdminUser> users, UsedCodes used, TimeProvider clock, CancellationToken ct) =>
         {
             if (BackupLock.Parse(request.Recipient) is not { } key)
             {
@@ -63,7 +64,7 @@ public static class BackupEndpoints
             }
 
             var first = await store.KeyAsync(ct) is null;
-            if (!first && await CodeProblemAsync(request.Code, "key change", http, users, log) is { } wrong)
+            if (await CodeProblemAsync(request.Code, first ? "first key" : "key change", http, users, used, log) is { } wrong)
             {
                 return wrong;
             }
@@ -116,14 +117,14 @@ public static class BackupEndpoints
         });
 
         backups.MapPost("/restore/{id}/replace", async (
-            string id, ReplaceRequest request, RestoreUploads uploads, BackupStore store, BackupService service, EventLog log, HttpContext http, UserManager<AdminUser> users, CancellationToken ct) =>
+            string id, ReplaceRequest request, RestoreUploads uploads, BackupStore store, BackupService service, EventLog log, HttpContext http, UserManager<AdminUser> users, UsedCodes used, CancellationToken ct) =>
         {
             if (uploads.PathOf(id) is not { } path)
             {
                 return Results.NotFound();
             }
 
-            if (await CodeProblemAsync(request.Code, "restore", http, users, log) is { } wrong)
+            if (await CodeProblemAsync(request.Code, "restore", http, users, used, log) is { } wrong)
             {
                 return wrong;
             }
@@ -140,9 +141,10 @@ public static class BackupEndpoints
     /// <summary>
     /// Checks the code the authenticator app shows now; null when it is right. Wrong ones count like wrong tries at the
     /// sign-in: after a few the account locks for a while, and no code is taken until then, so being signed in is no way
-    /// to guess the code. Each wrong one is logged, at most ten times an hour.
+    /// to guess the code. Each wrong one is logged, at most ten times an hour. A code that was taken once, here or at the
+    /// sign-in, is not taken again: whoever saw it being typed can't use it.
     /// </summary>
-    private static async Task<IResult?> CodeProblemAsync(string? code, string what, HttpContext http, UserManager<AdminUser> users, EventLog log)
+    private static async Task<IResult?> CodeProblemAsync(string? code, string what, HttpContext http, UserManager<AdminUser> users, UsedCodes used, EventLog log)
     {
         var rule = users.Options.Lockout;
         var minutes = (int)rule.DefaultLockoutTimeSpan.TotalMinutes;
@@ -158,6 +160,13 @@ public static class BackupEndpoints
         }
 
         var digits = string.Concat((code ?? "").Where(char.IsAsciiDigit));
+        if (used.WasUsed(user.Id, digits))
+        {
+            // No wrong try is counted: this code can never work again, so it is no way to guess.
+            await log.WrongBackupCodeAsync($"{what}, a code that was used before", CancellationToken.None);
+            return Problem("code", "That code was used already. Wait for the next one your authenticator app shows.");
+        }
+
         if (digits.Length == 6 && await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, digits))
         {
             await users.ResetAccessFailedCountAsync(user);
