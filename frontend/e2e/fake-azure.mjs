@@ -14,8 +14,12 @@ const stamp = (time) => new Date(time).toISOString().replace(".000Z", "Z");
 /**
  * The made-up site: quiet, with one busy minute 90 minutes ago in which some requests failed, and six minutes without numbers.
  * The busy minute is the same on every run: 412 requests to the website, 21 not found, 24 failed, answered in 2,356 ms.
+ * It is counted from the minute this file started, not from each question, so that it stays the same minute while the clock
+ * moves on: a page that asks twice, just before and just after a minute's edge, must find it in the same place.
  */
 const BUSY = 90;
+const STARTED = Math.floor(Date.now() / MINUTE) * MINUTE;
+const KINDS = ["total", "average", "maximum", "minimum"];
 function noise(minute, salt) {
   let x = Math.imul(minute + salt * 7919, 2654435761) >>> 0;
   x ^= x >>> 15;
@@ -23,10 +27,10 @@ function noise(minute, salt) {
   return ((x ^ (x >>> 13)) >>> 0) / 4294967296;
 }
 function madeUp(resource, name, part, time, now) {
-  const [minute, ago] = [time / MINUTE, (now - time) / MINUTE];
+  const [minute, ago, sinceBusy] = [time / MINUTE, (now - time) / MINUTE, (time - STARTED) / MINUTE + BUSY];
   // Azure writes a 0 for the requests of any minute, also of one it never measured.
   if (name === "Requests") {
-    const peak = ago === BUSY ? 1 : ago === BUSY - 1 ? 0.4 : 0;
+    const peak = sinceBusy === 0 ? 1 : sinceBusy === 1 ? 0.4 : 0;
     const usual = noise(minute, 1) < 0.6 ? 0 : Math.ceil(noise(minute, 2) * 6);
     const all = peak === 1 ? (resource === "web" ? 412 : 290) : resource === "web" ? usual + Math.round(peak * 400) : Math.ceil(usual / 2) + Math.round(peak * 288);
     const counts = { "2xx": all, "3xx": 0, "4xx": 0, "0xx": 0, "5xx": 0 };
@@ -38,7 +42,7 @@ function madeUp(resource, name, part, time, now) {
   }
   // The newest two minutes haven't arrived yet, six minutes were lost, and three days ago the site didn't exist.
   if (ago < 2 || (ago >= 200 && ago < 206) || ago > 3 * 1440) return {};
-  const busy = ago === BUSY ? 1 : ago === BUSY - 1 ? 0.4 : 0;
+  const busy = sinceBusy === 0 ? 1 : sinceBusy === 1 ? 0.4 : 0;
   const value = (number) => ({ total: number, average: number, maximum: number, minimum: number });
   if (name === "ResponseTime") {
     const asked = madeUp(resource, "Requests", null, time, now).total > 0;
@@ -49,7 +53,7 @@ function madeUp(resource, name, part, time, now) {
   if (name === "WorkingSetBytes") return value(Math.round((busy === 1 ? (resource === "web" ? 0.61 : 0.49) : (resource === "web" ? 0.42 : 0.37) + noise(minute, 5) * 0.01 + busy * 0.18) * 0.5 * 1024 ** 3));
   if (name === "cpu_percent") return value(busy === 1 ? 40 : 6 + noise(minute, 6) * 3 + busy * 31);
   if (name === "memory_percent") return value(busy === 1 ? 51 : 47 + noise(minute, 7) + busy * 4);
-  if (name === "cpu_credits_remaining") return ago < 8 ? {} : value(busy === 1 ? 287 : 300 - (ago < BUSY ? 12 : 0));
+  if (name === "cpu_credits_remaining") return ago < 8 ? {} : value(busy === 1 ? 287 : 300 - (sinceBusy > 0 ? 12 : 0));
   return undefined;
 }
 
@@ -106,7 +110,9 @@ export function azure(url, now = Math.floor(Date.now() / MINUTE) * MINUTE) {
   const [resource, query] = [asked[1], url.searchParams];
   const length = STRETCHES[query.get("interval")];
   const [from, to] = (query.get("timespan") ?? "").split("/").map((moment) => Date.parse(moment));
-  const kinds = (query.get("aggregation") ?? "average").split(",");
+  // Only the four kinds Azure knows, by their own names: never a word from the address as a property's name.
+  const wanted = (query.get("aggregation") ?? "average").split(",");
+  const kinds = KINDS.filter((kind) => wanted.includes(kind));
   const part = query.get("$filter")?.match(/^statusCodeCategory eq '(\*|\dxx)'$/)?.[1];
   if (!length || !(from < to) || (query.get("$filter") && !part)) return refuse("The question can't be read.");
   if (to < now - 93 * DAY) return refuse(`Query endTime: ${stamp(to)} is out of the Max metrics retention period: 93.00:00:00`);
