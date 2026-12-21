@@ -181,6 +181,16 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
+// The site's own backups lie here, in a private container the API makes for itself. A file that was removed or
+// overwritten, by a mistake or by someone who got in, can be brought back for 14 days.
+resource storedFiles 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    deleteRetentionPolicy: { enabled: true, days: 14 }
+  }
+}
+
 // ---- Database
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {

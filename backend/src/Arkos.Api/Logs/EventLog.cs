@@ -33,6 +33,9 @@ public sealed class EventLog(ArkosDbContext db, TimeProvider clock, LogKeeper ke
     /// <summary>A failed sign-in, of which at most ten an hour get a line of their own.</summary>
     public Task SignInFailedAsync(string name, string details, CancellationToken ct) => keeper.SignInFailedAsync(name, details, ct);
 
+    /// <summary>A wrong code for a restore or a new backup key, of which at most ten an hour get a line of their own.</summary>
+    public Task WrongBackupCodeAsync(string details, CancellationToken ct) => keeper.WrongBackupCodeAsync(details, ct);
+
     /// <summary>
     /// Notes how an update that runs by itself went, to be saved by the caller. A failure gets a line once, and again only when
     /// its reason changes, or every try of a broken LeetCode session would add one. Its first success afterwards gets a line too.

@@ -93,7 +93,20 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
         Assert.True(exitCode == 0, output);
     }
 
-    public async ValueTask DisposeAsync() => await Api.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await Api.DisposeAsync();
+        if (Directory.Exists(UploadFolder(_connectionString)))
+        {
+            Directory.Delete(UploadFolder(_connectionString), recursive: true);
+        }
+    }
+
+    /// <summary>The test's own database, for a test that looks into it or makes a backup of it by hand.</summary>
+    public string ConnectionString => _connectionString;
+
+    private static string UploadFolder(string connectionString) =>
+        Path.Combine(Path.GetTempPath(), $"arkos-restore-{new NpgsqlConnectionStringBuilder(connectionString).Database}");
 
     /// <summary>Stops the API and starts it again on the same database, as a new version does.</summary>
     /// <param name="version">The version it then says it is, when that matters.</param>
@@ -141,6 +154,11 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
             // Tests run side by side on one storage, and each keeps its own waiting log entries.
             .UseSetting("Logs:Container", $"logs-{new NpgsqlConnectionStringBuilder(connectionString).Database?.Replace('_', '-')}")
             .UseSetting("Trackers:LeetCodePauseMilliseconds", "0")
+            // Each test has its own backups and its own place for an upload. The daily backup comes when a test asks, not by itself.
+            .UseSetting("Backups:Container", $"backups-{new NpgsqlConnectionStringBuilder(connectionString).Database?.Replace('_', '-')}")
+            .UseSetting("Backups:UploadFolder", UploadFolder(connectionString))
+            .UseSetting("Backups:LookEverySeconds", "86400")
+            .UseSetting("Backups:SecondsBetweenTries", "0")
             .ConfigureAppConfiguration(config => config.AddInMemoryCollection((settings ?? new Dictionary<string, string>()).Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value))))
             .ConfigureLogging(logging => logging.ClearProviders())
             .ConfigureTestServices(services =>

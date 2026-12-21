@@ -55,6 +55,13 @@ public sealed class PhotoStorage(IConfiguration config)
         await Blob(id, "small").UploadAsync(new BinaryData(picture.Small), ct);
     }
 
+    /// <summary>Stores one size of a picture as it is, for a photo that comes back from a backup.</summary>
+    public async Task PutAsync(Guid id, string size, Stream picture, CancellationToken ct)
+    {
+        await _container.Value.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: ct);
+        await Blob(id, size).UploadAsync(picture, overwrite: true, ct);
+    }
+
     public async Task<Stream?> OpenAsync(Guid id, string size, CancellationToken ct)
     {
         try

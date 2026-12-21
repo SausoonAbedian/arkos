@@ -24,6 +24,7 @@ export const DRAFTED_NOTES: DraftedNote[] = [
       ["fixed", "Resume", "The golden line now follows you all the way down the page."],
       ["changed", "Security", "The whole site was reviewed for weak spots, and browsers now always use a secure connection to arkos.am."],
       ["changed", "Visit counts", "Visits are now counted by the hour, still without saving who you are."],
+      ["new", "Backups", "Everything on the site is now backed up every day, locked so that only its owner can open it."],
     ],
   },
   {

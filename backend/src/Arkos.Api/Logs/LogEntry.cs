@@ -57,6 +57,7 @@ public static class LogWords
     public const string Visits = "Visits";
     public const string Logs = "Logs";
     public const string Server = "Server";
+    public const string Backups = "Backups";
 
     public const string SignedIn = "Signed in";
     public const string SignedOut = "Signed out";
@@ -75,6 +76,15 @@ public static class LogWords
     public const string UpdateWorksAgain = "Update works again";
     public const string DatabaseUnreachable = "Database was unreachable";
     public const string OldestRemoved = "Oldest entries removed";
+    public const string BackupMade = "Backup made";
+    public const string BackupMadeAutomatically = "Backup made automatically";
+    public const string BackupDownloaded = "Backup downloaded";
+    public const string BackupFailed = "Backup failed";
+    public const string BackupKeyChanged = "Backup key changed";
+    public const string ContentReplaced = "Content replaced";
+    public const string RestoreFailed = "Restore failed";
+    public const string WrongBackupCode = "Wrong code for a restore or key change";
+    public const string MoreWrongBackupCodes = "More wrong codes for a restore or key change";
 
     /// <summary>"5 hours 10 minutes", as a person would say it.</summary>
     public static string Lasting(TimeSpan time)
