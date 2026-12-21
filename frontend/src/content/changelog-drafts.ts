@@ -11,7 +11,8 @@ export type DraftedNote = {
 
 /**
  * The drafted notes, the newest first. A release adds its note here, so that it reaches Admin on every copy of the
- * site without anyone typing it twice. Notes are for visitors: what they can see or use, in plain words.
+ * site without anyone typing it twice. What a visitor can see or use comes first, in plain words (the homepage shows
+ * the first four changes). After that come Admin and the parts nobody sees, because Arkos is a public project.
  */
 export const DRAFTED_NOTES: DraftedNote[] = [
   {
@@ -24,13 +25,18 @@ export const DRAFTED_NOTES: DraftedNote[] = [
       ["fixed", "Resume", "The golden line now follows you all the way down the page."],
       ["changed", "Security", "The whole site was reviewed for weak spots, and browsers now always use a secure connection to arkos.am."],
       ["changed", "Visit counts", "Visits are now counted by the hour, still without saving who you are."],
-      ["new", "Backups", "Everything on the site is now backed up every day, locked so that only its owner can open it."],
+      ["new", "Backups", "Everything on the site is now backed up every day, locked so that only its owner can open it. Admin has a tab to make, download and restore backups."],
+      ["changed", "Admin", "The menu moved to the left side, in two groups: Site and Running. A new Changelog tab writes and publishes these notes."],
+      ["changed", "Admin: Visits", "Visits by the hour in your own time zone, with countries, filters and a file to download."],
+      ["new", "Admin: Logs", "A long-term log of events on the site, kept even while the database is away. It holds no visitors' addresses."],
+      ["new", "Admin: Performance", "Minute by minute: how many requests came, and how the website, the API and the database coped."],
+      ["changed", "Admin sign-in", "The authenticator secret is now stored encrypted."],
     ],
   },
   {
     number: "1.0.0",
     date: "2026-12-19",
-    summary: "The first release of arkos.am",
+    summary: "The first release of arkos.am.",
     changes: [
       ["new", "Homepage", "An opening animation of the Arkos crest, then cards for About, Projects and LeetCode. Works on computers and phones."],
       ["new", "About", "What Arkos is and who is behind it."],
@@ -38,6 +44,11 @@ export const DRAFTED_NOTES: DraftedNote[] = [
       ["new", "Projects", "Selected GitHub projects, kept up to date automatically."],
       ["new", "LeetCode", "Solved problems with a difficulty chart, the history of every try, and sorting and filters."],
       ["new", "Privacy", "Visits are counted anonymously, and nothing about your visit is stored on your device."],
+      ["new", "Contact", "Email, LinkedIn and GitHub, in the footer of every page."],
+      ["new", "Admin", "A private area where the owner edits the homepage, About, the resume, the projects and the contact details. Changes show on the site at once."],
+      ["new", "Admin sign-in", "A password and a code from an authenticator app. Admin opens on computers only."],
+      ["new", "Admin: Visits", "Anonymous visit counts by page and country."],
+      ["new", "Admin: Trackers", "Sets the GitHub and LeetCode names and how often they are refreshed, and shows how the last refresh went."],
     ],
   },
 ];
