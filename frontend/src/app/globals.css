@@ -407,11 +407,12 @@ p {
   scale: 1 0;
 }
 
+/* A stop that starts with a larger line of text moves its pad down with --pad, to that line's middle. */
 .circuit-stop::before {
   content: "";
   position: absolute;
   z-index: 1;
-  top: 0.15rem;
+  top: var(--pad, 0.15rem);
   left: 0;
   width: 16px;
   height: 16px;
@@ -423,11 +424,18 @@ p {
 .circuit-stop::after {
   content: "";
   position: absolute;
-  top: calc(0.15rem + 7px);
+  top: calc(var(--pad, 0.15rem) + 7px);
   left: 16px;
   width: 1rem;
   height: 2px;
   background: rgb(212 162 76 / 0.5);
+}
+
+/* The newest version's pad is lit. */
+.circuit-stop[data-newest]::before {
+  border-color: var(--color-amber);
+  background: var(--color-amber);
+  box-shadow: 0 0 12px rgb(255 201 104 / 0.7);
 }
 
 /* --- Opening animation ---
@@ -507,10 +515,14 @@ p {
 /* --- Section transitions: tied to scrolling, and skipped where unsupported or unwanted --- */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .circuit-rail::after {
-      animation: light-up linear both;
-      animation-timeline: view();
-      animation-range: cover 25% cover 75%;
+    /* The gold's tip follows a line 6rem above the footer, whatever the wire's length.
+       Keep that under the bottom padding of the page (7rem), or a wire that ends a page can never fill. */
+    @supports (animation-range: entry-crossing 0% entry-crossing 100%) {
+      .circuit-rail::after {
+        animation: light-up linear both;
+        animation-timeline: view(0% calc(var(--footer) + 6rem));
+        animation-range: entry-crossing 0% entry-crossing 100%;
+      }
     }
 
     .rise-on-scroll {
@@ -539,6 +551,12 @@ p {
       & .rise-on-scroll {
         animation: none;
         transition: opacity 0.2s, translate 0.2s;
+      }
+
+      /* A card doesn't scroll through the window, so its golden line can't follow the scrolling as the resume's does. */
+      & .circuit-rail::after {
+        animation: none;
+        transition: scale 0.2s;
       }
 
       & .build-ring {
@@ -582,6 +600,12 @@ p {
       /* The chart is drawn once around, and each difficulty shows up when the ring gets to its part. */
       & .build-ring {
         animation: draw 1.1s 0.3s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+      }
+
+      /* The changelog's golden line fills once, from its pad down. */
+      & .circuit-rail::after {
+        scale: 1 1;
+        transition: scale 1.2s 0.35s cubic-bezier(0.4, 0, 0.2, 1);
       }
 
       & .build-row {
@@ -641,6 +665,17 @@ p {
 
 @keyframes rise {
   from { opacity: 0; translate: 0 48px; }
+}
+
+/* The privacy notice comes up quietly, after the crest. */
+@media (prefers-reduced-motion: no-preference) {
+  .privacy-notice {
+    animation: notice-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes notice-in {
+  from { opacity: 0; translate: 0 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

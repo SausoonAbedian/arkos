@@ -1,10 +1,11 @@
 using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Arkos.Api.Photos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Arkos.Api.Content;
 
-public sealed class ContentService(ArkosDbContext db, TimeProvider clock)
+public sealed class ContentService(ArkosDbContext db, TimeProvider clock, EventLog log)
 {
     public async Task<ContentPage> GetAsync(string key, CancellationToken ct) =>
         await db.ContentPages.AsNoTracking().SingleOrDefaultAsync(page => page.Key == key, ct) ?? new ContentPage { Key = key };
@@ -50,6 +51,7 @@ public sealed class ContentService(ArkosDbContext db, TimeProvider clock)
         page.Published = page.Draft;
         page.PublishedVersion = page.DraftVersion;
         page.PublishedAt = clock.GetUtcNow();
+        log.Add(EntryLevel.Important, LogWords.Content, LogWords.Published, $"{char.ToUpperInvariant(key[0])}{key[1..]}, version {page.PublishedVersion}");
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -68,6 +70,7 @@ public sealed class ContentService(ArkosDbContext db, TimeProvider clock)
         }
 
         (saved.Email, saved.LinkedIn, saved.GitHub) = (Clean(contact.Email), Clean(contact.LinkedIn), Clean(contact.GitHub));
+        log.AddIfChanged(EntryLevel.Important, LogWords.Content, LogWords.SettingsSaved, "Contact changed");
         await db.SaveChangesAsync(ct);
     }
 

@@ -14,6 +14,8 @@ export const en = {
       { name: "resume", href: "/resume", label: "Resume" },
       { name: "projects", href: "/projects", label: "Projects" },
       { name: "leetcode", href: "/leetcode", label: "LeetCode" },
+      // Only in the menu once a version is published.
+      { name: "changelog", href: "/changelog", label: "Changelog" },
     ],
   },
   hero: {
@@ -82,6 +84,45 @@ export const en = {
     history: (title: string) => `Submissions to ${title}`,
     open: "Open the problem on LeetCode",
   },
+  changelog: {
+    title: "Changelog",
+    intro: "What changed on arkos.am, version by version",
+    all: "All changes",
+    kinds: { new: "New", fixed: "Fixed", changed: "Changed" },
+    show: (count: number) => (count === 1 ? "Show 1 change" : `Show ${count} changes`),
+    hide: (count: number) => (count === 1 ? "Hide 1 change" : `Hide ${count} changes`),
+    more: (count: number) => `and ${count} more`,
+    pages: "Pages of versions",
+    newer: "Newer",
+    older: "Older",
+    page: (page: number) => `Page ${page}`,
+    /** Only in Admin's preview: visitors never see such a version. */
+    noDate: "No date yet: not on the site",
+    notReleased: "Not released",
+  },
+  /** Fixed here, not edited in Admin: every sentence has to match what the code does. Change them together. */
+  privacy: {
+    title: "Privacy",
+    intro: "Full statement",
+    parts: [
+      {
+        title: "What we count",
+        text: "Which page was opened or which resume was downloaded, the day and the hour, the country, and whether it was a phone, a tablet or a computer. We keep one total per hour, not a list of visitors.",
+      },
+      {
+        title: "What we don't save",
+        text: "Your name, your IP address or your precise location. Your IP address is used for a moment to find the country and to stop floods of requests. It isn't saved, neither with the counts nor in the site's logs.",
+      },
+      { title: "On your device", text: "Nothing is stored. No cookies, no tracking." },
+    ],
+    questions: { title: "Questions", writeTo: "Write to" },
+    notice: {
+      title: "Privacy notice",
+      text: "Arkos keeps simple totals of its visits. Who you are and exactly where you are is never saved.",
+      more: "How we handle privacy",
+      close: "Got it",
+    },
+  },
   missing: {
     title: "There's nothing here",
     text: "This address doesn't lead to a page. It may have been mistyped, or the page has moved.",
@@ -90,6 +131,7 @@ export const en = {
   error: { title: "This page can't load right now", retry: "Try again" },
   footer: {
     copyright: "© 2026 Sausoon Abedian. All rights reserved.",
+    privacy: "Privacy",
     contact: "Get in touch",
     email: "Email",
     linkedIn: "LinkedIn",

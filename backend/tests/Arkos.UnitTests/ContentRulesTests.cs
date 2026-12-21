@@ -48,7 +48,7 @@ public class ContentRulesTests
     public void An_unfinished_block_can_be_saved_but_not_published()
     {
         var page = Page(new Block { Id = Guid.NewGuid() });
-        Assert.Empty(ContentRules.CheckDraft(page));
+        Assert.Empty(ContentRules.CheckDraft(ContentPage.Resume, page));
         Assert.Equal(page.Blocks[0].Id, Assert.Single(ContentRules.CheckForPublishing(ContentPage.Resume, page)).BlockId);
     }
 

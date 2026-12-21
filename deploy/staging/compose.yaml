@@ -1,9 +1,9 @@
-# The dev site: images built on this machine from the dev branch. Built and started by install.ps1.
-name: arkos-dev
+# Staging: images built on this machine from the dev branch. Built and started by install.ps1.
+name: arkos-staging
 
 services:
   web:
-    image: arkos-web:dev
+    image: arkos-web:staging
     pull_policy: never
     restart: unless-stopped
     environment:
@@ -12,7 +12,7 @@ services:
     depends_on: [api]
 
   api:
-    image: arkos-api:dev
+    image: arkos-api:staging
     pull_policy: never
     restart: unless-stopped
     environment:
@@ -47,6 +47,12 @@ services:
     command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck --silent
     volumes: [blobs:/data]
 
+# The real content. Staging used to be called arkos-dev, and its data stays where it always was. "external" means that
+# Compose never creates or deletes it.
 volumes:
   db:
+    name: arkos-dev_db
+    external: true
   blobs:
+    name: arkos-dev_blobs
+    external: true

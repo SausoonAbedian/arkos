@@ -69,7 +69,8 @@ export function Field({ label, hint, error, ...props }: ComponentProps<"input"> 
   );
 }
 
-export function TextArea({ label, hint, error, ...props }: ComponentProps<"textarea"> & Labelled) {
+/** `className` sets its smallest height, for a field that holds a sentence rather than a text. */
+export function TextArea({ label, hint, error, className = "min-h-32", ...props }: ComponentProps<"textarea"> & Labelled) {
   const id = useId();
   return (
     <Labels {...{ id, label, hint, error }}>
@@ -79,7 +80,7 @@ export function TextArea({ label, hint, error, ...props }: ComponentProps<"texta
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note`}
-        className={`${fieldStyle} field-sizing-content min-h-32 leading-relaxed`}
+        className={`${fieldStyle} field-sizing-content leading-relaxed ${className}`}
       />
     </Labels>
   );

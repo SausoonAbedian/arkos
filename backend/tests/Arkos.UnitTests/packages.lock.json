@@ -517,6 +517,7 @@
           "Azure.Extensions.AspNetCore.DataProtection.Keys": "[1.6.5, )",
           "Azure.Identity": "[1.21.0, )",
           "Azure.Storage.Blobs": "[12.30.2, )",
+          "BouncyCastle.Cryptography": "[2.7.0, )",
           "MaxMind.Db": "[5.3.0, )",
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[10.0.16, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.16, )",
@@ -557,6 +558,12 @@
           "Azure.Core": "1.60.0",
           "Azure.Storage.Common": "12.29.1"
         }
+      },
+      "BouncyCastle.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[2.7.0, )",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
       },
       "MaxMind.Db": {
         "type": "CentralTransitive",

@@ -1,37 +1,48 @@
 "use client";
 
+import { Download, ListFilter } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
 import { adminFetch, downloadFile } from "@/lib/admin-api";
-import { countryName, dayFromToday, toBars, type CountryFile, type NamedCount, type Visits } from "@/lib/visits";
-import { DayChart } from "./day-chart";
-import { fieldStyle, QuietButton } from "./ui";
+import {
+  change, countryColors, countryName, deviceZone, exportPath, listCounts, passes, presets, rangeText, sum, todayIn, toStacks, UNIT_TEXT, visitsPath,
+  type CountryFile, type Range, type Ticks, type Visits,
+} from "@/lib/visits";
+import { QuietButton } from "./ui";
+import { Swatch, VisitsChart } from "./visits-chart";
+import { PeriodPicker, TickList } from "./visits-filters";
 
-const RANGES = [
-  { label: "7 days", days: 7 },
-  { label: "30 days", days: 30 },
-  { label: "90 days", days: 90 },
-  { label: "12 months", days: 365 },
-];
-
-const PAGE_NAMES: Record<string, string> = { "/": "Home", "/about": "About", "/resume": "Resume", "/projects": "Projects", "/leetcode": "LeetCode", "/privacy": "Privacy policy", "/terms": "Terms" };
+const PAGE_NAMES: Record<string, string> = { "/": "Home", "/about": "About", "/resume": "Resume", "/projects": "Projects", "/leetcode": "LeetCode", "/changelog": "Changelog", "/privacy": "Privacy policy", "/terms": "Terms" };
 // Word and Markdown were offered once, and their counts are still there.
 const FORMAT_NAMES: Record<string, string> = { designed: "Designed PDF", pdf: "Plain PDF", docx: "Word", md: "Markdown" };
+const DEVICES = ["Desktop", "Phone", "Tablet"];
+/** In a narrow window the countries can't all stand above the chart. */
+const IN_LEGEND = 6;
+
+type List = "country" | "page" | "file" | "device";
+const NOTHING: Record<List, ReadonlySet<string>> = { country: new Set(), page: new Set(), file: new Set(), device: new Set() };
 
 export function VisitsPanel() {
-  const [range, setRange] = useState(() => ({ from: dayFromToday(-29), to: dayFromToday(0) }));
-  const [visits, setVisits] = useState<Visits>();
+  // The counts are kept in UTC and shown on the clock of the device, wherever it is.
+  const [zone] = useState(deviceZone);
+  const [range, setRange] = useState<Range>(() => presets(todayIn(zone))[1].range);
+  const [downloads, setDownloads] = useState(false);
+  const [busiest, setBusiest] = useState(false);
+  const [ticked, setTicked] = useState(NOTHING);
+  /** Only matters in a window up to 760 px, where the filters fold away behind a button. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [lit, setLit] = useState<string>();
+  /** The counts, with what they were asked for, so the lists never show one kind under the other's name. */
+  const [loaded, setLoaded] = useState<{ visits: Visits; downloads: boolean }>();
   const [problem, setProblem] = useState<string>();
 
-  const complete = range.from !== "" && range.to !== "";
   useEffect(() => {
-    if (!complete) return;
     let current = true;
-    adminFetch<Visits>(`/visits?from=${range.from}&to=${range.to}`).then(
-      (loaded) => {
+    adminFetch<Visits>(visitsPath(range, zone, downloads, busiest)).then(
+      (visits) => {
         // An earlier, slower answer must not replace a newer one.
         if (!current) return;
-        setVisits(loaded);
+        setLoaded({ visits, downloads });
         setProblem(undefined);
       },
       () => current && setProblem("The counts can't be loaded. Reload the page to try again."),
@@ -39,97 +50,136 @@ export function VisitsPanel() {
     return () => {
       current = false;
     };
-  }, [range, complete]);
+  }, [range, zone, downloads, busiest]);
 
-  const total = visits?.days.reduce((sum, { count }) => sum + count, 0) ?? 0;
+  if (!loaded) return problem ? <p role="alert" className="text-red-300">{problem}</p> : <p role="status">Loading…</p>;
+
+  const { visits } = loaded;
+  const files = loaded.downloads;
+  const ticks: Ticks = { country: ticked.country, what: files ? ticked.file : ticked.page, device: ticked.device };
+  const toggle = (list: List) => (name: string) => {
+    const next = new Set(ticked[list]);
+    if (!next.delete(name)) next.add(name);
+    setTicked({ ...ticked, [list]: next });
+  };
+  const tickCount = ticks.country.size + ticks.what.size + ticks.device.size;
+
+  const rows = visits.rows.filter((row) => passes(row, ticks));
+  const total = sum(rows);
+  const withoutHour = sum(rows.filter(({ at }) => at === null));
+  const against = change(total, sum(visits.before.filter((row) => passes(row, ticks))));
+  const colorOf = countryColors(visits.countries);
+  const stacks = toStacks(visits, rows);
+  const countries = listCounts(visits.rows, ticks, "country");
+  // The largest first, as in the list.
+  const inChart = countries.filter(({ name, count }) => count > 0 && (ticks.country.size === 0 || ticks.country.has(name))).map(({ name }) => name);
+  const things = files ? "resume downloads" : "page views";
+  const thing = files ? "resume download" : "page view";
+  const empty = files ? "No downloads in this period." : "No page views in this period.";
+
   return (
-    <div className="space-y-12 pt-8 pb-24">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-        <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
-          {RANGES.map(({ label, days }) => {
-            const from = dayFromToday(1 - days);
-            return (
-              <QuietButton
-                key={label}
-                aria-pressed={range.from === from && range.to === dayFromToday(0)}
-                onClick={() => setRange({ from, to: dayFromToday(0) })}
-                className="aria-pressed:border-amber aria-pressed:text-amber"
-              >
-                {label}
-              </QuietButton>
-            );
-          })}
-        </div>
-        {(["from", "to"] as const).map((end) => (
-          <label key={end} className="text-sm">
-            <span className="mb-1.5 block text-ivory/85">{end === "from" ? "From" : "To"}</span>
-            <input type="date" value={range[end]} onChange={(event) => setRange({ ...range, [end]: event.target.value })} className={`${fieldStyle} w-44! scheme-dark`} />
-          </label>
-        ))}
+    <div className="grid items-start gap-5 pb-24 min-[761px]:grid-cols-[292px_minmax(0,1fr)] min-[761px]:gap-8.5">
+      <div>
         <QuietButton
-          disabled={!complete}
-          onClick={() => downloadFile(`/visits/export?from=${range.from}&to=${range.to}`).catch(() => setProblem("The file couldn't be made. Try again."))}
+          aria-expanded={filtersOpen}
+          aria-controls="visit-filters"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+          className="inline-flex h-9.5 items-center gap-2 aria-expanded:border-gold min-[761px]:hidden"
         >
-          Download as CSV
+          <ListFilter aria-hidden size={16} />
+          Filters{tickCount > 0 && ` (${tickCount})`}
         </QuietButton>
+        <aside id="visit-filters" aria-label="Filters" className={`border border-gold/25 bg-board p-4 max-[760px]:mt-2.5 ${filtersOpen ? "" : "max-[760px]:hidden"}`}>
+          <PeriodPicker range={range} today={visits.today} onChange={setRange} />
+          <TickList title="Countries" counts={countries} ticked={ticks.country} name={countryName} empty={empty} onToggle={toggle("country")} colorOf={colorOf} onPoint={setLit} find="Find a country" />
+          {files ? (
+            <TickList title="File" counts={listCounts(visits.rows, ticks, "what")} ticked={ticks.what} name={(format) => FORMAT_NAMES[format] ?? format} empty={empty} onToggle={toggle("file")} />
+          ) : (
+            <TickList title="Pages" counts={listCounts(visits.rows, ticks, "what")} ticked={ticks.what} name={(page) => PAGE_NAMES[page] ?? page} empty={empty} onToggle={toggle("page")} />
+          )}
+          <TickList title="Devices" counts={listCounts(visits.rows, ticks, "device", DEVICES)} ticked={ticks.device} name={(device) => device} empty={empty} onToggle={toggle("device")} />
+          {tickCount > 0 && (
+            <button type="button" onClick={() => setTicked(NOTHING)} className="mt-3 p-2 text-sm text-ash underline underline-offset-3 outline-offset-0 hover:text-ivory">
+              Clear filters
+            </button>
+          )}
+        </aside>
       </div>
 
-      {problem && <p role="alert" className="text-red-300">{problem}</p>}
-      {visits && (
-        <>
-          <DayChart bars={toBars(visits.days)} />
-          <div className="grid gap-x-16 gap-y-12 md:grid-cols-2">
-            <Breakdown title="Pages" counts={visits.pages} name={(page) => PAGE_NAMES[page] ?? page} empty="No page views in this period." />
-            <Breakdown title="Countries" counts={visits.countries} name={countryName} empty="No page views in this period." />
-            <Breakdown title="Devices" counts={visits.devices} name={(device) => device} empty="No page views in this period." />
-            <Breakdown title="Resume downloads" counts={visits.downloads} name={(format) => FORMAT_NAMES[format] ?? format} empty="No downloads in this period." />
+      <div>
+        {/* The switches and the file stay together when the row gets too narrow for the period beside them. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <p className="text-[1.0625rem] font-medium">{rangeText(range)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Choice label="What is counted" options={[["Page views", !downloads, () => setDownloads(false)], ["Resume downloads", downloads, () => setDownloads(true)]]} />
+            <Choice label="What a bar is" options={[["Day by day", !busiest, () => setBusiest(false)], ["Busiest hours", busiest, () => setBusiest(true)]]} />
+            <QuietButton
+              aria-label="Download as CSV"
+              title={tickCount > 0 ? `The ${things} that match the filters` : "Everything in this period, page views and downloads"}
+              onClick={() => downloadFile(exportPath(range, zone, downloads, ticks)).catch(() => setProblem("The file couldn't be made. Try again."))}
+              className="inline-flex h-9.5 items-center gap-2 bg-board"
+            >
+              <Download aria-hidden size={16} />
+              CSV
+            </QuietButton>
           </div>
-          <div className="max-w-2xl space-y-2 border-t border-gold/25 pt-6 text-sm text-ash">
-            <p>
-              Only totals are kept: how often a page was opened per day, country and device. {total > 0 && "One person can count more than once. "}
-              Days are in UTC. Your own visits while signed in here aren&apos;t counted.
+        </div>
+        {problem && <p role="alert" className="mt-4 text-red-300">{problem}</p>}
+
+        <section aria-label={files ? "Resume downloads" : "Page views"} className="mt-7.5">
+          <p aria-live="polite" className="flex flex-wrap items-baseline gap-x-3">
+            <span className="whitespace-nowrap">
+              <span className="mr-2 font-display text-[2.375rem] leading-[1.1]">{total.toLocaleString("en")}</span>
+              <span className="text-ash">{total === 1 ? thing : things}</span>
+            </span>
+            {against && <span className="whitespace-nowrap">{against} against the period before</span>}
+          </p>
+          <p className="mt-2 mb-4.5 text-sm text-ash">
+            {UNIT_TEXT[visits.unit]}
+            {withoutHour > 0 && ` ${withoutHour.toLocaleString("en")} of these ${things} ${withoutHour === 1 ? "was" : "were"} counted before hours were kept, so ${withoutHour === 1 ? "it is" : "they are"} in the total, not in the bars.`}
+          </p>
+          {inChart.length > 0 && (
+            <p className="mb-3.5 flex flex-wrap gap-x-4.5 gap-y-1.5 text-sm min-[761px]:hidden">
+              {inChart.slice(0, IN_LEGEND).map((country) => (
+                <span key={country}>
+                  <Swatch color={colorOf(country)} />
+                  {countryName(country)}
+                </span>
+              ))}
+              {inChart.length > IN_LEGEND && <span className="text-ash">and {inChart.length - IN_LEGEND} more under Filters</span>}
             </p>
-            <CountryFileNote file={visits.countryFile} />
-          </div>
-        </>
-      )}
+          )}
+          <VisitsChart stacks={stacks} colorOf={colorOf} lit={lit} what={files ? "Resume downloads" : "Page views"} />
+        </section>
+
+        <div className="mt-12 max-w-2xl space-y-2 border-t border-gold/25 pt-6 text-sm text-ash">
+          <p>
+            Only totals are kept: how often a page was opened per hour, country and device. One person can count more than once. Hours are saved in UTC and shown in this device&apos;s time ({visits.zone}).
+            {visits.hoursSince && (
+              <>
+                {" "}
+                Hours are counted since <LocalTime at={visits.hoursSince} />; earlier days are whole days in UTC.
+              </>
+            )}{" "}
+            Your own visits while signed in here aren&apos;t counted.
+          </p>
+          <CountryFileNote file={visits.countryFile} />
+        </div>
+      </div>
     </div>
   );
 }
 
-const AT_FIRST = 8;
-
-function Breakdown({ title, counts, name, empty }: { title: string; counts: NamedCount[]; name: (name: string) => string; empty: string }) {
-  const [all, setAll] = useState(false);
-  const most = Math.max(1, ...counts.map(({ count }) => count));
-  const total = counts.reduce((sum, { count }) => sum + count, 0);
+/** Two things to choose between, side by side. */
+function Choice({ label, options }: { label: string; options: [text: string, on: boolean, choose: () => void][] }) {
   return (
-    <section>
-      <h2 className="text-xl font-medium">{title}</h2>
-      {counts.length === 0 && <p className="mt-3 text-ash">{empty}</p>}
-      <table className="mt-3 w-full tabular-nums">
-        <caption className="sr-only">{title}</caption>
-        <tbody>
-          {counts.slice(0, all ? undefined : AT_FIRST).map(({ name: key, count }) => (
-            <tr key={key}>
-              <th scope="row" className="w-36 py-1.5 pr-4 text-left font-normal">
-                {name(key)}
-              </th>
-              <td className="py-1.5">
-                <div className="h-2.5 rounded-r-[4px]" style={{ width: `${(count / most) * 100}%`, background: "#d4902f" }} />
-              </td>
-              <td className="w-14 py-1.5 pl-4 text-right">{count.toLocaleString("en")}</td>
-              <td className="w-14 py-1.5 pl-2 text-right text-ash">{Math.round((count / total) * 100)}%</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {counts.length > AT_FIRST && (
-        <QuietButton className="mt-3" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${counts.length}`}
-        </QuietButton>
-      )}
-    </section>
+    <div role="group" aria-label={label} className="inline-flex h-9.5 border border-gold/35 bg-board p-[3px]">
+      {options.map(([text, on, choose]) => (
+        <button key={text} type="button" aria-pressed={on} onClick={choose} className="px-3 text-sm whitespace-nowrap text-ash outline-offset-2 transition-colors hover:text-ivory aria-pressed:bg-[#2a251a] aria-pressed:text-amber">
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }
 

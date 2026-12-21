@@ -28,6 +28,10 @@ param forwardedHeadersLimit int = 2
 @description('Keeps one copy of the website running, so the first visitor after a quiet hour doesn\'t wait.')
 param keepWebAwake bool = true
 
+@description('For how many seconds browsers are told to use only https for the site (HSTS). They remember it for that long, so it can\'t be taken back sooner. 0 sends nothing.')
+@minValue(0)
+param hstsSeconds int = 0
+
 @description('True once the secrets maxmind-account and maxmind-key are in Key Vault. Without them, visitors\' countries are unknown.')
 param countries bool = false
 
@@ -42,9 +46,22 @@ var unique = uniqueString(resourceGroup().id)
 var roles = {
   contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c'
   identityOperator: 'f1a07417-d97a-45cb-824c-7a7467783830'
+  monitoringReader: '43d0d8ad-25c7-4714-9337-8ba259a9fe05'
   vaultAdministrator: '00482a5a-887f-4fb3-b363-3b7fe8e74483'
   vaultCrypto: '12338af0-0e69-4776-bea7-57ae8d297424'
   vaultReader: '4633458b-17de-408a-b874-0445c86b69e6'
+}
+
+// ---- Nothing here is deleted by accident
+
+// Deleting the database server would also delete Azure's own backups of it. While this lock is on, nothing in the
+// group can be deleted, and no role can be taken away; to do either on purpose, remove the lock first.
+resource keep 'Microsoft.Authorization/locks@2020-05-01' = {
+  name: 'keep-arkos'
+  properties: {
+    level: 'CanNotDelete'
+    notes: 'Nothing in this group can be deleted while this lock is on. Deleting the database server would also delete its backups.'
+  }
 }
 
 // ---- Who the site is, and who may release it
@@ -165,6 +182,16 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
+// The site's own backups lie here, in a private container the API makes for itself. A file that was removed or
+// overwritten, by a mistake or by someone who got in, can be brought back for 14 days.
+resource storedFiles 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    deleteRetentionPolicy: { enabled: true, days: 14 }
+  }
+}
+
 // ---- Database
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
@@ -190,6 +217,14 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
     name: 'azure-services'
     properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
   }
+
+  // Makes an address that keeps sending wrong passwords wait longer each time.
+  resource throttle 'configurations' = {
+    name: 'connection_throttle.enable'
+    properties: { value: 'on', source: 'user-override' }
+    // The server takes one change at a time.
+    dependsOn: [arkos, azure]
+  }
 }
 
 // ---- The two apps
@@ -207,6 +242,9 @@ resource apps 'Microsoft.App/managedEnvironments@2024-03-01' = {
     }
   }
 }
+
+// What each of the two apps may use. Admin's Performance page shows the processor and the memory in % of it.
+var appSize = { cores: '0.25', gigabytes: '0.5' }
 
 var vaultSecrets = concat(
   [
@@ -229,6 +267,13 @@ var apiSettings = concat(
     // Which identity the API uses to open Key Vault.
     { name: 'AZURE_CLIENT_ID', value: site.properties.clientId }
     { name: 'ForwardedHeaders__Limit', value: string(forwardedHeadersLimit) }
+    // Where Azure measures the site, for Admin's Performance page. The two apps are named here, not referenced, because
+    // these settings are part of one of them.
+    { name: 'Performance__Website', value: resourceId('Microsoft.App/containerApps', 'arkos-web') }
+    { name: 'Performance__Api', value: resourceId('Microsoft.App/containerApps', 'arkos-api') }
+    { name: 'Performance__Database', value: postgres.id }
+    { name: 'Performance__Cores', value: appSize.cores }
+    { name: 'Performance__MemoryGigabytes', value: appSize.gigabytes }
   ],
   countries
     ? [
@@ -265,7 +310,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: 'api'
           image: apiImage
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+          resources: { cpu: json(appSize.cores), memory: '${appSize.gigabytes}Gi' }
           env: apiSettings
           probes: [
             // It brings the database up to date as it starts, which can take a while the first time.
@@ -321,15 +366,50 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: 'web'
           image: webImage
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: [{ name: 'BACKEND_URL', value: 'http://${api.name}' }]
+          resources: { cpu: json(appSize.cores), memory: '${appSize.gigabytes}Gi' }
+          env: [
+            { name: 'BACKEND_URL', value: 'http://${api.name}' }
+            { name: 'HSTS_SECONDS', value: string(hstsSeconds) }
+          ]
           probes: [
             { type: 'Startup', tcpSocket: { port: 3000 }, periodSeconds: 5, failureThreshold: 10 }
           ]
         }
       ]
-      scale: { minReplicas: keepWebAwake ? 1 : 0, maxReplicas: 2 }
+      scale: { minReplicas: keepWebAwake ? 1 : 0, maxReplicas: 1 }
     }
+  }
+}
+
+// ---- The API reads how the site is doing, for Admin's Performance page: the numbers of these three, and nothing else
+
+resource siteMeasuresApi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: api
+  name: guid(api.id, site.id, roles.monitoringReader)
+  properties: {
+    principalId: site.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
+  }
+}
+
+resource siteMeasuresWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: web
+  name: guid(web.id, site.id, roles.monitoringReader)
+  properties: {
+    principalId: site.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
+  }
+}
+
+resource siteMeasuresDatabase 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: postgres
+  name: guid(postgres.id, site.id, roles.monitoringReader)
+  properties: {
+    principalId: site.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
   }
 }
 

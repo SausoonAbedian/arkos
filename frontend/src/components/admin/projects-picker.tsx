@@ -20,10 +20,10 @@ export function ProjectsPicker() {
   const updatedAt = trackers?.gitHub.updatedAt;
   useEffect(() => void load(), [load, updatedAt]);
 
-  if (!repositories || !trackers) return <p role="status" className="pt-8">{notice?.text ?? "Loading…"}</p>;
+  if (!repositories || !trackers) return <p role="status">{notice?.text ?? "Loading…"}</p>;
   if (!trackers.gitHubUser) {
     return (
-      <p className="pt-8">
+      <p>
         Enter your GitHub username under{" "}
         <a href="#trackers" className="text-amber underline underline-offset-4">
           Trackers
@@ -57,8 +57,8 @@ export function ProjectsPicker() {
   };
 
   return (
-    <div className="max-w-3xl space-y-12 pt-8 pb-24">
-      <p role="status" className={`min-h-5 text-sm ${notice?.bad ? "text-red-300" : "text-amber"}`}>
+    <div className="max-w-3xl space-y-12 pb-24">
+      <p role="status" className={`mb-3 min-h-5 text-sm ${notice?.bad ? "text-red-300" : "text-amber"}`}>
         {notice?.text}
       </p>
       <section>

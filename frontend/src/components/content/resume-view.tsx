@@ -22,7 +22,8 @@ export function ResumeView({ page, preview = false }: { page: PublicPage; previe
   const tags = tagsIn(page.body.blocks.flatMap((section) => section.blocks.filter(isDated)));
 
   return (
-    <main id="content" className="relative flex-1 overflow-x-clip pb-28">
+    // Admin has no footer under its preview, so the golden line doesn't keep room for one there.
+    <main id="content" className={`relative flex-1 overflow-x-clip pb-28 ${preview ? "[--footer:0px]" : ""}`}>
       <div
         aria-hidden
         className="absolute inset-x-0 top-0 h-[36rem] bg-[url(/traces.svg)] bg-[position:78%_30%] bg-no-repeat opacity-35 mask-[radial-gradient(60%_75%_at_80%_25%,black,transparent)]"

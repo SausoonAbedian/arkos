@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Arkos.Api.Security;
 
@@ -54,7 +55,12 @@ public static class SecuritySetup
             })
             .AddEntityFrameworkStores<ArkosDbContext>()
             .AddSignInManager()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            // In place of the usual check of an authenticator code: the same check, but each code works once.
+            .AddTokenProvider<OnceOnlyAuthenticator>(TokenOptions.DefaultAuthenticatorProvider);
+        services.AddSingleton<UsedCodes>();
+        services.AddSingleton<AuthenticatorSecret>();
+        services.Replace(ServiceDescriptor.Scoped<IUserStore<AdminUser>, AdminUserStore>());
 
         // Resetting the password or authenticator changes the stamp, which ends every session within a minute.
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));

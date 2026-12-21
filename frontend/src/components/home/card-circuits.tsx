@@ -78,8 +78,9 @@ export function CardCircuits({ name }: { name: CircuitName }) {
     for (const part of [canvas, ...card.querySelectorAll("[data-circuits-start]")]) sizes.observe(part);
 
     const view = new IntersectionObserver(
-      ([entry]) => {
-        inView = entry.isIntersecting;
+      (entries) => {
+        // The newest word counts. Two can arrive together, "out of view" and then "in view", when the page is busy.
+        inView = entries.at(-1)!.isIntersecting;
         if (inView && !frame) {
           last = performance.now();
           frame = requestAnimationFrame(step);

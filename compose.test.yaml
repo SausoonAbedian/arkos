@@ -1,5 +1,10 @@
-# Added to compose.yaml for the browser tests: a made-up GitHub and LeetCode instead of the real ones.
+# Added to compose.yaml for the browser tests: a made-up GitHub, LeetCode and Azure Monitor instead of the real ones.
 services:
+  web:
+    environment:
+      # One day, so the tests can see the header. Real settings: infra/production.env.
+      HSTS_SECONDS: "86400"
+
   api:
     environment:
       Trackers__GitHubAddress: http://internet:8080/
@@ -8,11 +13,18 @@ services:
       Countries__PretendCountry: AM
       # Every test visitor has the same address.
       Limits__VisitsPerMinute: "10000"
+      # Azure measures only the live site. Here its numbers are made up, so that Admin's Performance page has some to show.
+      Performance__AzureAddress: http://internet:8080/azure/
+      Performance__Website: /web
+      Performance__Api: /api
+      Performance__Database: /database
     depends_on:
       internet: { condition: service_started }
 
   internet:
     image: node:26-alpine
     command: [node, /fake-internet.mjs]
-    volumes: [./frontend/e2e/fake-internet.mjs:/fake-internet.mjs:ro]
+    volumes:
+      - ./frontend/e2e/fake-internet.mjs:/fake-internet.mjs:ro
+      - ./frontend/e2e/fake-azure.mjs:/fake-azure.mjs:ro
     init: true

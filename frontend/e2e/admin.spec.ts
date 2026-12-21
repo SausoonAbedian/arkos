@@ -1,5 +1,6 @@
 import { devices, type Cookie } from "@playwright/test";
-import { createAccount, signIn, type Account } from "./admin-account";
+import { codeFor, createAccount, freshCode, signIn, type Account } from "./admin-account";
+import { DRAFTED_NOTES } from "../src/content/changelog-drafts";
 import { expect, test, type Page } from "./browser";
 
 // These create an account and change content, so they only ever run against the local test copy of the site.
@@ -81,6 +82,35 @@ test("search engines are told to stay away from Admin", async ({ page, request }
   await page.goto("/admin");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /admin");
+});
+
+test("the menu stands beside every area in two groups, stays in view, and folds behind a button in a narrow window", async ({ page }) => {
+  await openAdmin(page, "visits");
+  const menu = page.getByRole("navigation", { name: "Admin" });
+  await expect(menu.getByRole("heading")).toHaveText(["Site", "Running"]);
+  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Performance", "Trackers", "Logs", "Backups"]);
+  await expect(menu.getByRole("link", { name: "Visits" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Visits");
+
+  await page.setViewportSize({ width: 1280, height: 400 });
+  // The page is short until its counts have arrived.
+  await page.getByRole("slider").waitFor();
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200);
+  await expect(menu.getByRole("link", { name: "Homepage" })).toBeInViewport();
+  // The next area starts at its top.
+  await menu.getByRole("link", { name: "Trackers" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Trackers");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  await page.setViewportSize({ width: 1000, height: 720 });
+  const button = page.getByRole("button", { name: "Menu" });
+  await expect(menu).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await menu.getByRole("link", { name: "Contact" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Contact");
+  await expect(menu).toBeHidden();
 });
 
 test("a resume is built from nested blocks, published, and downloaded", async ({ page, browser }) => {
@@ -225,6 +255,11 @@ test("a photo in the resume needs a description before visitors see it", async (
 
 test("About is a short form with a preview of the card, and the footer has an icon for each way to get in touch", async ({ page, browser }) => {
   test.setTimeout(60_000);
+  // While there is no address, the privacy page has nobody to write to.
+  const early = await (await browser.newContext()).newPage();
+  await early.goto("/privacy");
+  await expect(early.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["What we count", "What we don't save", "On your device"]);
+  await early.context().close();
   await openAdmin(page, "contact");
   await page.getByLabel("Email address").fill("ani@example.test");
   await page.getByLabel("GitHub").fill("github.com/ani");
@@ -285,6 +320,12 @@ test("About is a short form with a preview of the card, and the footer has an ic
   await email("hello@example.test");
   await visitor.goto("/projects");
   await email("hello@example.test");
+  // The privacy page gives the same address for questions.
+  await visitor.goto("/privacy");
+  await expect(async () => {
+    await visitor.reload();
+    await expect(visitor.getByRole("main").getByRole("link", { name: "hello@example.test" })).toHaveAttribute("href", "mailto:hello@example.test", { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await visitor.context().close();
 });
 
@@ -399,7 +440,7 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await visitor.context().close();
 });
 
-test("visits and downloads are counted, and can be exported", async ({ page, browser }) => {
+test("visits and downloads are counted by the hour, narrowed in the filter panel, and exported", async ({ page, browser }) => {
   const visitor = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
   await visitor.goto("/projects");
   await visitor.getByRole("button", { name: "Menu" }).click();
@@ -413,15 +454,205 @@ test("visits and downloads are counted, and can be exported", async ({ page, bro
 
   await openAdmin(page);
   await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Visits" }).click();
-  const row = (table: string, name: string) => page.getByRole("table", { name: table }).getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
-  await expect(row("Pages", "Projects")).toBeVisible();
-  await expect(row("Countries", "Armenia")).toBeVisible();
-  await expect(row("Devices", "Phone")).toBeVisible();
-  await expect(row("Resume downloads", "Plain PDF")).toBeVisible();
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  const line = (list: string, name: string) => filters.getByRole("group", { name: list }).getByRole("checkbox").filter({ hasText: name });
+  const chart = page.getByRole("region", { name: "Page views" });
+  await expect(line("Pages", "Projects")).toBeVisible();
+  await expect(line("Countries", "Armenia")).toBeVisible();
+  await expect(line("Devices", "Phone")).toBeVisible();
+  await expect(chart.getByText("One bar is one day.")).toBeVisible();
 
-  const csv = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download as CSV" }).click();
-  expect((await csv).suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
+  // One day shows its hours, and the phone's two pages are in this one.
+  await filters.getByRole("button", { name: "Today" }).click();
+  await expect(chart.getByText("One bar is one hour.")).toBeVisible();
+  await line("Devices", "Phone").click();
+  await expect(line("Devices", "Phone")).toBeChecked();
+  await expect(chart.getByText("2", { exact: true })).toBeVisible();
+  // A list isn't narrowed by its own ticks, so the other devices stay to be ticked.
+  await expect(line("Devices", "Desktop")).toBeVisible();
+  await line("Pages", "Projects").click();
+  await expect(chart.getByText("1", { exact: true })).toBeVisible();
+  await chart.getByRole("slider").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(chart.getByRole("slider")).toHaveAttribute("aria-valuetext", /:\d\d: 1, Armenia 1$/);
+
+  const file = async () => {
+    const csv = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download as CSV" }).click();
+    const saved = await csv;
+    expect(saved.suggestedFilename()).toMatch(/^arkos-visits-.*\.csv$/);
+    return (await (await saved.createReadStream()).toArray()).join("");
+  };
+  // The file follows the ticks.
+  expect((await file()).trim().split("\r\n").slice(1)).toEqual([expect.stringMatching(/^\d{4}-\d\d-\d\d,\d\d:\d\d,\/projects,Armenia,Phone,1$/)]);
+  await filters.getByRole("button", { name: "Clear filters" }).click();
+  await expect(line("Devices", "Phone")).not.toBeChecked();
+  // With nothing ticked it holds everything, downloads too.
+  expect(await file()).toContain(",download:pdf,Armenia,Phone,1\r\n");
+
+  await page.getByRole("button", { name: "Resume downloads" }).click();
+  await expect(line("File", "Plain PDF")).toBeVisible();
+  await expect(filters.getByRole("group", { name: "Pages" })).toBeHidden();
+  await page.getByRole("button", { name: "Busiest hours" }).click();
+  await expect(page.getByRole("region", { name: "Resume downloads" }).getByText("One bar is one hour of the day, with all chosen days added up.")).toBeVisible();
+
+  // In a narrow window the filters fold away behind a button.
+  await page.setViewportSize({ width: 740, height: 800 });
+  await expect(filters).toBeHidden();
+  await page.getByRole("button", { name: "Filters" }).click();
+  await expect(line("File", "Plain PDF")).toBeVisible();
+});
+
+test("a note written in Admin shows on the changelog's page, the homepage card and the menu, and nothing shows before that", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const visitor = await (await browser.newContext()).newPage();
+  const menu = visitor.getByRole("navigation", { name: "Main" }).getByRole("link");
+  const versions = visitor.getByRole("main").getByRole("heading", { level: 3 });
+
+  // Without a published version there is no card, no entry in the menu and no page.
+  await visitor.goto("/");
+  await expect(visitor.locator("#leetcode")).toBeAttached();
+  await expect(visitor.locator("#changelog")).toHaveCount(0);
+  await expect(menu).toHaveText(["Resume", "Projects", "LeetCode"]);
+  await visitor.goto("/changelog");
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("There's nothing here");
+  await expect(visitor.getByRole("banner")).toHaveCount(1);
+  await expect(visitor.getByRole("contentinfo")).toHaveCount(1);
+
+  await openAdmin(page, "changelog");
+  await expect(page.getByText("No versions yet.")).toBeVisible();
+  // A note drafted for a release is one click away, and then it is the owner's to correct.
+  await page.getByRole("button", { name: "Add the drafted note for 1.0.0" }).click();
+  await expect(page.getByLabel("Version number")).toHaveValue("1.0.0");
+  await expect(page.getByLabel("Date it went live")).toHaveValue("2026-12-19");
+  // As many changes as the note was drafted with, however many that is by now.
+  const drafted = DRAFTED_NOTES.find(({ number }) => number === "1.0.0")!.changes.length;
+  await expect(page.getByLabel("What it is about")).toHaveCount(drafted);
+  await expect(page.getByRole("button", { name: "Add the drafted note for 1.0.0" })).toHaveCount(0);
+
+  // One written by hand. Without a date it stays off the site, whatever is published.
+  await page.getByRole("button", { name: "Add a version" }).click();
+  await page.getByLabel("Version number").fill("1.0");
+  await page.getByLabel("One sentence about it").fill("A small fix on the resume.");
+  await page.getByRole("button", { name: "Add a change" }).click();
+  await page.getByRole("group", { name: "Kind of change" }).getByRole("button", { name: "Fixed" }).click();
+  await page.getByLabel("What it is about").fill("Resume");
+  await page.getByLabel("What changed").fill("The golden line now follows you all the way down the page.");
+  const list = page.getByRole("navigation", { name: "Versions" }).getByRole("button");
+  await expect(list).toHaveText([/^1\.0\s*No date: not on the site$/, /^1\.0\.0\s*19 December 2026$/]);
+  // Publishing asks for a whole version number.
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Give the version three numbers, like 1.2.0.").first()).toBeVisible();
+  await page.getByLabel("Version number").fill("1.0.1");
+  await saved(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+  await visitor.goto("/changelog");
+  await expect(versions).toHaveText(["1.0.0"]);
+
+  // Its date is the day it goes live. The preview shows the page as it will be.
+  await page.getByLabel("Date it went live").fill("2026-12-28");
+  await page.getByRole("button", { name: "Preview page" }).click();
+  await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText(["1.0.1", "1.0.0"]);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByText("Published. Visitors see it now.")).toBeVisible();
+  // A reload keeps what was written.
+  await page.reload();
+  await expect(page.getByLabel("Version number")).toHaveValue("1.0.1");
+  await expect(page.getByRole("group", { name: "Kind of change" }).getByRole("button", { name: "Fixed" })).toHaveAttribute("aria-pressed", "true");
+
+  // The page: the newest version open, the older one closed, under their year.
+  await visitor.goto("/changelog");
+  await expect(visitor).toHaveTitle("Changelog · Arkos");
+  await expect(versions).toHaveText(["1.0.1", "1.0.0"]);
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["2026"]);
+  await expect(visitor.getByRole("main").getByText("28 December 2026")).toBeVisible();
+  await expect(visitor.getByRole("main").getByText("Fixed", { exact: true })).toBeVisible();
+  await expect(visitor.getByRole("main").getByText("The golden line now follows you all the way down the page.")).toBeVisible();
+  const homepage = visitor.getByRole("main").getByRole("heading", { level: 4, name: "Homepage" });
+  await expect(homepage).toBeHidden();
+  await visitor.getByRole("button", { name: `Show ${drafted} changes` }).click();
+  await expect(homepage).toBeVisible();
+  await visitor.getByRole("button", { name: "Hide 1 change" }).click();
+  await expect(visitor.getByRole("main").getByText("The golden line now follows you all the way down the page.")).toBeHidden();
+  // Two versions fit on one page, so there are no page numbers.
+  await expect(visitor.getByRole("navigation", { name: "Pages of versions" })).toHaveCount(0);
+
+  // The menu and the homepage's card have it too. A page keeps its header for a few seconds.
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(menu).toHaveText(["Resume", "Projects", "LeetCode", "Changelog"], { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  const card = visitor.locator("#changelog");
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Changelog");
+  // Only the newest version, never filled up with older ones.
+  await expect(card.getByRole("heading", { level: 3 })).toHaveText(["1.0.1"]);
+  await expect(card.getByRole("heading", { level: 4 })).toHaveText(["Resume"]);
+  await expect(card.getByText(/and \d+ more/)).toHaveCount(0);
+  await card.getByRole("link", { name: "All changes" }).click();
+  await expect(visitor).toHaveURL(/\/changelog$/);
+  await visitor.context().close();
+});
+
+test("ten versions make a page of the changelog, and the homepage card shows four changes of the newest", async ({ page, browser }) => {
+  // Twelve versions are too many to type. They go in the way Admin saves them.
+  await openAdmin(page, "changelog");
+  const headers = { "X-Arkos-Admin": "1" };
+  const draft = await (await page.request.get("/api/admin/content/changelog", { headers })).json();
+  const block = (title: string, more: object = {}) => ({ id: crypto.randomUUID(), text: { en: { title } }, ongoing: false, tags: [], blocks: [], ...more });
+  const kinds = ["new", "fixed", "changed", "new", "fixed", "changed"];
+  const added = [
+    block("2.0.0", {
+      start: "2027-03-02",
+      text: { en: { title: "2.0.0", subtitle: "A big step" } },
+      blocks: kinds.map((kind, i) => block(`Change ${i + 1}`, { kind, text: { en: { title: `Change ${i + 1}`, body: "What is different now." } } })),
+    }),
+    ...Array.from({ length: 9 }, (_, i) => block(`1.${i + 1}.0`, { start: `2027-01-0${i + 1}` })),
+    // Still being written.
+    block("3.0.0"),
+  ];
+  const save = await page.request.put("/api/admin/content/changelog", { headers, data: { body: { ...draft.body, blocks: [...draft.body.blocks, ...added] }, version: draft.version } });
+  expect(save.status()).toBe(200);
+  expect((await page.request.post("/api/admin/content/changelog/publish", { headers, data: await save.json() })).status()).toBe(204);
+  expect((await page.request.post("/admin/refresh", { headers })).ok()).toBe(true);
+  // Admin lists what has no date first, then the newest.
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Versions" }).getByRole("button")).toHaveCount(13);
+  await expect(page.getByRole("navigation", { name: "Versions" }).getByRole("button").first()).toContainText("3.0.0");
+
+  const visitor = await (await browser.newContext()).newPage();
+  const versions = visitor.getByRole("main").getByRole("heading", { level: 3 });
+  const pages = visitor.getByRole("navigation", { name: "Pages of versions" });
+  await visitor.goto("/changelog");
+  await expect(versions).toHaveText(["2.0.0", "1.9.0", "1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0"]);
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["2027"]);
+  await expect(pages.getByRole("link")).toHaveText(["1", "2", "Older"]);
+  await expect(pages.getByRole("link", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+  await pages.getByRole("link", { name: "Older" }).click();
+  await expect(visitor).toHaveURL(/\/changelog\?page=2$/);
+  await expect(versions).toHaveText(["1.0.1", "1.0.0"]);
+  await expect(visitor.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["2026"]);
+  // Only the very newest version starts open.
+  await expect(visitor.getByRole("button", { name: "Show 1 change" })).toBeVisible();
+  await expect(pages.getByRole("link")).toHaveText(["Newer", "1", "2"]);
+  await pages.getByRole("link", { name: "Newer" }).click();
+  await expect(visitor).toHaveURL(/\/changelog$/);
+  await expect(versions.first()).toHaveText("2.0.0");
+  // A page past the last one, or one that isn't a number, leads nowhere.
+  for (const address of ["/changelog?page=3", "/changelog?page=0", "/changelog?page=two"]) {
+    await visitor.goto(address);
+    await expect(visitor.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("There's nothing here");
+  }
+
+  await expect(async () => {
+    await visitor.goto("/");
+    await expect(visitor.locator("#changelog").getByRole("heading", { level: 3 })).toHaveText(["2.0.0"], { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  const card = visitor.locator("#changelog");
+  await expect(card.getByRole("heading", { level: 4 })).toHaveText(["Change 1", "Change 2", "Change 3", "Change 4"]);
+  await expect(card.getByText("and 2 more")).toBeVisible();
+  await expect(card.getByText("2 March 2027")).toBeVisible();
+  await visitor.context().close();
 });
 
 test("the headline and the subheadline are changed in Admin, and can't be empty", async ({ page, browser }) => {
@@ -500,4 +731,285 @@ test("two windows can't overwrite each other", async ({ page, context }) => {
   await expect(page.getByText("this page was changed in another window")).toBeVisible();
   await page.getByRole("button", { name: "Load the newer version" }).click();
   await expect(page.getByLabel("What you do")).toHaveValue("Changed in the other window");
+});
+
+test("the Performance page draws what Azure measured, shows one minute in full, looks closer and back, and hands the minutes over as a file", async ({ page }) => {
+  await openAdmin(page, "performance");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Performance");
+  await expect(page.getByRole("button", { name: "6 hours" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Every minute is one point. Click a minute to see it in full.")).toBeVisible();
+
+  // The made-up Azure has one busy minute, 90 minutes ago. The box starts with it, in full.
+  const box = page.getByRole("region", { name: "One minute" });
+  const row = (name: string) => box.getByRole("row").filter({ hasText: name });
+  await expect(box.getByText("the busiest minute of this period")).toBeVisible();
+  await expect(row("Website")).toHaveText(/Website\s*412\s*21\s*24\s*2,356 ms\s*98%\s*61%/);
+  await expect(row("API")).toHaveText(/API\s*290\s*0\s*8\s*1,512 ms\s*66%\s*49%/);
+  await expect(row("Database")).toHaveText(/Database\s*40%\s*51%/);
+  await expect(box.getByText("The database has 287 processor credits left.")).toBeVisible();
+  await expect(box.getByText("Nothing was logged.")).toBeVisible();
+
+  // Five charts on one time line, each with the highest point of what is ticked.
+  const chart = (name: string) => page.getByRole("region", { name, exact: true }).getByRole("img");
+  await expect(page.getByRole("img")).toHaveCount(5);
+  await expect(chart("Requests")).toHaveAccessibleName("Requests, per minute. Highest: Website 412, API 290.");
+  await expect(chart("Failed requests")).toHaveAccessibleName(/Highest: Website 24, API 8\.$/);
+  await expect(chart("Processor")).toHaveAccessibleName(/Highest: Website 98%, API 66%, Database 40%\.$/);
+  await page.getByRole("checkbox", { name: "Database" }).click();
+  await expect(chart("Processor")).toHaveAccessibleName(/Highest: Website 98%, API 66%\.$/);
+  await page.getByRole("checkbox", { name: "API" }).click();
+  // The last part stays ticked: charts of nothing say nothing.
+  await page.getByRole("checkbox", { name: "Website" }).click();
+  await expect(page.getByRole("checkbox", { name: "Website" })).toBeChecked();
+  await expect(chart("Requests")).toHaveAccessibleName(/Highest: Website 412\.$/);
+  await page.getByRole("checkbox", { name: "API" }).click();
+  await page.getByRole("checkbox", { name: "Database" }).click();
+
+  // Another minute, with the arrows, and back to the busiest.
+  await box.getByRole("button", { name: "Minute before" }).click();
+  await expect(box.getByText("the minute you picked")).toBeVisible();
+  await expect(row("Website")).not.toHaveText(/Website\s*412/);
+  await box.getByRole("button", { name: "Busiest minute" }).click();
+  await expect(row("Website")).toHaveText(/Website\s*412/);
+
+  // A long range shows the highest minute of each stretch, and the busiest minute is still found.
+  await page.getByRole("button", { name: "7 days" }).click();
+  await expect(page.getByText("One point is the highest minute of 15 minutes. Drag across a chart to look closer.")).toBeVisible();
+  await expect(chart("Requests")).toHaveAccessibleName(/Highest: Website 412, API 290\.$/);
+  await expect(row("Website")).toHaveText(/Website\s*412\s*21\s*24/);
+  await page.getByRole("button", { name: "93 days" }).click();
+  await expect(page.getByText("One point is the highest minute of 6 hours. Drag across a chart to look closer.")).toBeVisible();
+  await expect(chart("Requests")).toHaveAccessibleName(/Highest: Website 412, API 290\.$/);
+
+  // Dragging across a chart looks closer, and Back returns.
+  const period = page.locator("main p.font-display").first();
+  const wide = (await period.textContent())!;
+  const area = (await chart("Requests").boundingBox())!;
+  await page.mouse.move(area.x + area.width * 0.5, area.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.8, area.y + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(period).not.toHaveText(wide);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(period).toHaveText(wide);
+  await expect(page.getByRole("button", { name: "Back" })).toBeHidden();
+
+  // The file has a row for every minute, with the busy one in it.
+  await page.getByRole("button", { name: "6 hours" }).click();
+  await expect(page.getByText("Every minute is one point.")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download as CSV" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^arkos-performance-\d{4}-\d\d-\d\d-\d{4}-to-\d{4}-\d\d-\d\d-\d{4}\.csv$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  const lines = Buffer.concat(chunks).toString("utf8").trimEnd().split("\r\n");
+  expect(lines).toHaveLength(361);
+  expect(lines[0]).toContain("Time,UTC offset,Website requests,Website not found,Website failed,");
+  expect(lines.filter((line) => line.endsWith(",412,21,24,2356,98,61,290,0,8,1512,66,49,40,51,287"))).toHaveLength(1);
+  // Six of the minutes had no numbers: their cells are empty, not zero.
+  expect(lines.filter((line) => /^[\d: -]+,[+-]\d\d:\d\d,{15}$/.test(line)).length).toBeGreaterThanOrEqual(6);
+
+  // In a narrow window the filters fold away, and the box turns its numbers the other way round.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(page.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-expanded", "false");
+  await expect(row("Requests")).toHaveText(/Requests\s*412\s*290/);
+  await expect(row("Processor")).toHaveText(/Processor\s*98%\s*66%\s*40%/);
+});
+
+test("the log lists what happened with the newest first, for a range down to the second, and hands it over as a file", async ({ page }) => {
+  await openAdmin(page, "logs");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Logs");
+  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
+  const rows = page.getByRole("table").getByRole("row");
+  const row = (event: string) => rows.filter({ hasText: event });
+  const total = page.getByText(/^[\d,]+ entr(y|ies)$/);
+  const file = page.getByRole("button", { name: "Download as CSV" });
+
+  // Fifty at a time, until everything the tests before this one did is on the page.
+  const count = Number((await total.textContent())!.replace(/\D/g, ""));
+  for (let shown = 50; shown < count; shown += 50) {
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(rows).toHaveCount(Math.min(shown + 50, count) + 1);
+  }
+  await expect(rows).toHaveCount(count + 1);
+  await expect(page.getByRole("button", { name: "Show more" })).toBeHidden();
+  await expect(row("Account command on the server").last()).toContainText("account created");
+  await expect(row("Sign-in failed").last()).toContainText("Warning");
+  await expect(row("Sign-in failed").last()).toContainText("wrong password");
+  await expect(row("Signed in").last()).toContainText("Important");
+  await expect(row("Signed out").last()).toBeVisible();
+  await expect(row("Content published").last()).toContainText(/(Resume|About|Changelog), version \d+/);
+  await expect(row("Settings saved").last()).toBeVisible();
+  const times = await page.getByRole("table").locator("time").evaluateAll((all) => all.map((time) => time.getAttribute("datetime")!));
+  expect(times).toEqual([...times].sort().reverse());
+
+  // A range with nothing in it says so, and has no file.
+  await page.getByLabel("From").fill("2020-01-01T00:00:01");
+  await page.getByLabel("To").fill("2020-01-02T00:00:01");
+  await expect(page.getByText("No entries in this range.")).toBeVisible();
+  await expect(total).toHaveText("0 entries");
+  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "false");
+  await expect(file).toBeDisabled();
+  await page.getByLabel("From").fill("2020-01-03T00:00:01");
+  await expect(page.getByRole("alert").filter({ hasText: "From is later than To." })).toBeVisible();
+  await expect(file).toBeDisabled();
+
+  // The whole log has no start.
+  await page.getByRole("button", { name: "Everything" }).click();
+  await expect(page.getByLabel("From")).toHaveValue("");
+  await expect(total).toHaveText(`${count} entries`);
+  const download = page.waitForEvent("download");
+  await file.click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toMatch(/^arkos-log-up-to-\d{4}-\d\d-\d\d\.csv$/);
+  const lines = (await (await saved.createReadStream()).toArray()).join("").split("\r\n");
+  expect(lines[0]).toBe("\uFEFFTime,UTC offset,Level,Area,Event,Details");
+  // Every entry, not only the fifty on the page, each with how far its time is from UTC.
+  expect(lines).toHaveLength(count + 2);
+  expect(lines).toContainEqual(expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,[+-]\d\d:\d\d,Warning,Sign-in,Sign-in failed,wrong password$/));
+  expect(lines).toContainEqual(expect.stringMatching(/,Important,Sign-in,Account command on the server,account created$/));
+
+  // The download is in the log itself from then on.
+  await page.reload();
+  await expect(rows.nth(1)).toContainText("Log file downloaded");
+
+  // Admin isn't made for phones: in a window under 800 px the table keeps its columns and scrolls sideways by itself.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(rows.nth(1)).toBeVisible();
+  const table = page.getByRole("table");
+  expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a backup is made, downloaded, opened with its key and put back, and nothing is replaced without the key and the code", async ({ page }) => {
+  test.slow();
+  await openAdmin(page, "backups");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Backups");
+  const box = page.getByRole("dialog");
+  const rows = page.getByRole("table").getByRole("row");
+  const contact = () => page.evaluate(async () => ((await (await fetch("/api/contact")).json()) as { email: string | null }).email);
+  const bytes = async (download: Promise<import("@playwright/test").Download>) => {
+    const saved = await download;
+    return { name: saved.suggestedFilename(), content: Buffer.concat((await (await saved.createReadStream()).toArray()) as Buffer[]) };
+  };
+
+  // Backups start with a key. It is made in the browser, shown once, and has to be pasted back before anything starts.
+  await expect(page.getByRole("heading", { name: "Backups start with a backup key" })).toBeVisible();
+  await page.getByRole("button", { name: "Create the backup key" }).click();
+  await expect(box.getByTestId("backup-key")).toHaveText(/^AGE-SECRET-KEY-PQ-1[A-Z0-9]{58}$/);
+  const key = (await box.getByTestId("backup-key").textContent())!;
+  const startBackups = box.getByRole("button", { name: "Start the backups" });
+  await expect(startBackups).toBeDisabled();
+  await box.getByLabel("Paste the key here, to show that it is saved").fill("AGE-SECRET-KEY-PQ-1NOTTHEKEY");
+  await expect(box.getByText("That isn't the key above.")).toBeVisible();
+  await expect(startBackups).toBeDisabled();
+  await box.getByLabel("Paste the key here, to show that it is saved").fill(key);
+  // The first key asks for the authenticator's code too, and a wrong one starts nothing.
+  await expect(startBackups).toBeDisabled();
+  await box.getByLabel("Code from your authenticator app").fill("000000");
+  await startBackups.click();
+  await expect(box.getByText(/^That code isn't right\./)).toBeVisible();
+  await box.getByLabel("Code from your authenticator app").fill(await freshCode(account.key));
+  await startBackups.click();
+  await expect(box).toBeHidden();
+  await expect(page.getByText("No backup yet")).toBeVisible();
+  await expect(page.getByText("Backups will be listed here.")).toBeVisible();
+
+  // One press makes a backup, which then stands in the list.
+  await page.getByRole("button", { name: "Back up now" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByText(/^Last good backup: today, \d\d:\d\d$/)).toBeVisible();
+  await expect(rows.nth(1)).toContainText("You");
+  await expect(rows.nth(1)).toContainText(/\d (KB|MB)/);
+
+  // The stored file is locked: it shows nothing of what it holds. The key opens it, here in the browser, and a wrong key doesn't.
+  await rows.nth(1).getByRole("button", { name: /^Download the backup of/ }).click();
+  const locked = await bytes((async () => {
+    const download = page.waitForEvent("download");
+    await box.getByRole("button", { name: "Download the locked file" }).click();
+    return download;
+  })());
+  expect(locked.name).toMatch(/^arkos-backup-\d{8}-\d{6}\.zip\.age$/);
+  expect(locked.content.subarray(0, 21).toString()).toBe("age-encryption.org/v1");
+  expect(locked.content.includes("ContentPages")).toBe(false);
+  const openedZip = box.getByRole("button", { name: "Download the opened zip" });
+  await expect(openedZip).toBeDisabled();
+  await box.getByLabel("Backup key").fill(`AGE-SECRET-KEY-PQ-1${"Q".repeat(58)}`);
+  await openedZip.click();
+  await expect(box.getByText("This key doesn't open this backup.")).toBeVisible();
+  await box.getByLabel("Backup key").fill(key);
+  const zip = await bytes((async () => {
+    const download = page.waitForEvent("download");
+    await openedZip.click();
+    return download;
+  })());
+  expect(zip.name).toBe(locked.name.replace(/\.age$/, ""));
+  expect(zip.content.subarray(0, 2).toString()).toBe("PK");
+  expect(zip.content.includes("tables/ContentPages.csv")).toBe(true);
+  expect(zip.content.includes("backup.json")).toBe(true);
+  // The account and the keys that sign it in are never in a backup.
+  expect(zip.content.includes("AspNet")).toBe(false);
+  expect(zip.content.includes("DataProtection")).toBe(false);
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toBeHidden();
+
+  // The site changes after the backup.
+  const before = await contact();
+  await page.evaluate(() =>
+    fetch("/api/admin/contact", { method: "PUT", headers: { "X-Arkos-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify({ email: "changed@example.test", linkedIn: null, gitHub: null }) }),
+  );
+  expect(await contact()).toBe("changed@example.test");
+
+  // A restore needs the key, to open the backup, and the authenticator's code, asked again. A wrong code replaces nothing.
+  await rows.nth(1).getByRole("button", { name: /^Restore the backup of/ }).click();
+  const replaceContent = box.getByRole("button", { name: "Replace the site's content" });
+  await expect(box.getByText("A backup of the site as it is now is made, so this can be taken back.")).toBeVisible();
+  await expect(replaceContent).toBeDisabled();
+  await box.getByLabel("Code from your authenticator app").fill(codeFor(account.key));
+  await expect(replaceContent).toBeDisabled();
+  await box.getByLabel("Backup key").fill(key);
+  await expect(box.getByText(/^Made on .+ by version .+, with \d+ photos?\./)).toBeVisible({ timeout: 20_000 });
+  await box.getByLabel("Code from your authenticator app").fill("000000");
+  await replaceContent.click();
+  await expect(box.getByText(/^That code isn't right\./)).toBeVisible();
+  expect(await contact()).toBe("changed@example.test");
+  await box.getByLabel("Code from your authenticator app").fill(await freshCode(account.key));
+  await replaceContent.click();
+  await expect(box).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "The site's content was replaced with the backup of" })).toBeVisible({ timeout: 30_000 });
+  expect(await contact()).toBe(before);
+  // The site as it was before the restore is kept too, and the admin is still signed in.
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("Before a restore");
+  await page.reload();
+  await expect(rows).toHaveCount(3);
+
+  // A file from the computer: an opened zip needs no key, and anything else is not taken.
+  await page.getByRole("button", { name: "Restore from a file" }).click();
+  await box.locator("input[type=file]").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a backup") });
+  await expect(box.getByRole("alert").filter({ hasText: "This is not a backup file." })).toBeVisible();
+  await box.locator("input[type=file]").setInputFiles({ name: zip.name, mimeType: "application/zip", buffer: zip.content });
+  await expect(box.getByText("This file is opened already, so it needs no key.")).toBeVisible();
+  await expect(box.getByText(/^Made on .+ by version .+, with \d+ photos?\./)).toBeVisible({ timeout: 20_000 });
+  await expect(box.getByLabel("Backup key")).toBeHidden();
+  await box.getByRole("button", { name: "Cancel" }).click();
+  await expect(box).toBeHidden();
+
+  // In a window under 800 px the table keeps its columns and scrolls sideways by itself.
+  await page.setViewportSize({ width: 600, height: 800 });
+  const table = page.getByRole("table");
+  expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // All of it is in the log, and the key itself never is.
+  await page.goto("/admin#logs");
+  const log = page.getByRole("table");
+  for (const line of ["Backup key changed", "Backup made", "Backup downloaded", "Wrong code for a restore or key change", "Backup made automatically", "Content replaced"]) {
+    await expect(log.getByRole("row").filter({ hasText: line }).first()).toBeVisible();
+  }
+  await expect(log.getByRole("row").filter({ hasText: "Content replaced" })).toContainText(/backup of \d{4}-\d\d-\d\d \d\d:\d\d UTC, version .+, from the list; \d+ log entr(y|ies) added/);
+  await expect(log).not.toContainText("AGE-SECRET-KEY");
 });

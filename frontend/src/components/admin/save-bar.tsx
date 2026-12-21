@@ -20,7 +20,7 @@ export function SaveBar({ draft, state, publishing, onLoad, onPublish, children 
   const upToDate = state === "saved" && draft.version === draft.publishedVersion;
   const publicState = draft.publishedVersion === 0 ? "Not published yet" : upToDate ? "Visitors see this version" : "Visitors see an older version";
   return (
-    <div className="sticky top-0 z-20 -mx-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gold/15 bg-ink/95 px-5 py-3 sm:-mx-8 sm:px-8">
+    <div className="sticky top-0 z-20 -mx-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gold/15 bg-ink/95 px-5 py-3 sm:-mx-7 sm:px-7">
       <p role="status" className="min-w-56 flex-1 text-sm">
         <span className={["refused", "outdated", "offline", "signed-out"].includes(state) ? "text-red-300" : ""}>{STATE_TEXT[state]}</span>
         <span className="text-ash"> · {publicState}</span>
@@ -37,7 +37,7 @@ export function SaveBar({ draft, state, publishing, onLoad, onPublish, children 
 /** Shown until the draft is there. */
 export function LoadingDraft({ state, onLoad }: { state: SaveState; onLoad: () => void }) {
   return (
-    <div className="flex items-center gap-4 py-10" role="status">
+    <div className="flex items-center gap-4 pb-10" role="status">
       {state === "loading" ? "Loading…" : "This page can't be loaded."}
       {state !== "loading" && <QuietButton onClick={onLoad}>Try again</QuietButton>}
     </div>

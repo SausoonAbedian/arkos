@@ -53,9 +53,9 @@ export function HomeForm() {
     }
   }
 
-  if (!saved) return <p role="status" className="pt-8">{notice?.text ?? "Loading…"}</p>;
+  if (!saved) return <p role="status">{notice?.text ?? "Loading…"}</p>;
   return (
-    <form onSubmit={submit} noValidate className="max-w-xl space-y-14 pt-8">
+    <form onSubmit={submit} noValidate className="max-w-xl space-y-14">
       <section className="space-y-6">
         <h2 className="text-2xl font-medium">Top of the page</h2>
         <Field
