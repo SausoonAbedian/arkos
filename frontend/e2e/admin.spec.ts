@@ -747,7 +747,7 @@ test("the Performance page draws what Azure measured, shows one minute in full, 
   await expect(box.getByText("Nothing was logged.")).toBeVisible();
 
   // Five charts on one time line, each with the highest point of what is ticked.
-  const chart = (name: string) => page.getByRole("img", { name: new RegExp(`^${name}, `) });
+  const chart = (name: string) => page.getByRole("region", { name, exact: true }).getByRole("img");
   await expect(page.getByRole("img")).toHaveCount(5);
   await expect(chart("Requests")).toHaveAccessibleName("Requests, per minute. Highest: Website 412, API 290.");
   await expect(chart("Failed requests")).toHaveAccessibleName(/Highest: Website 24, API 8\.$/);
