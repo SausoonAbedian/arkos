@@ -87,7 +87,7 @@ test("the menu stands beside every area in two groups, stays in view, and folds 
   await openAdmin(page, "visits");
   const menu = page.getByRole("navigation", { name: "Admin" });
   await expect(menu.getByRole("heading")).toHaveText(["Site", "Running"]);
-  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Trackers", "Logs", "Backups"]);
+  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Performance", "Trackers", "Logs", "Backups"]);
   await expect(menu.getByRole("link", { name: "Visits" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Visits");
 
@@ -728,6 +728,91 @@ test("two windows can't overwrite each other", async ({ page, context }) => {
   await expect(page.getByText("this page was changed in another window")).toBeVisible();
   await page.getByRole("button", { name: "Load the newer version" }).click();
   await expect(page.getByLabel("What you do")).toHaveValue("Changed in the other window");
+});
+
+test("the Performance page draws what Azure measured, shows one minute in full, looks closer and back, and hands the minutes over as a file", async ({ page }) => {
+  await openAdmin(page, "performance");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Performance");
+  await expect(page.getByRole("button", { name: "6 hours" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Every minute is one point. Click a minute to see it in full.")).toBeVisible();
+
+  // The made-up Azure has one busy minute, 90 minutes ago. The box starts with it, in full.
+  const box = page.getByRole("region", { name: "One minute" });
+  const row = (name: string) => box.getByRole("row").filter({ hasText: name });
+  await expect(box.getByText("the busiest minute of this period")).toBeVisible();
+  await expect(row("Website")).toHaveText(/Website\s*412\s*21\s*24\s*2,356 ms\s*98%\s*61%/);
+  await expect(row("API")).toHaveText(/API\s*290\s*0\s*8\s*1,512 ms\s*66%\s*49%/);
+  await expect(row("Database")).toHaveText(/Database\s*40%\s*51%/);
+  await expect(box.getByText("The database has 287 processor credits left.")).toBeVisible();
+  await expect(box.getByText("Nothing was logged.")).toBeVisible();
+
+  // Five charts on one time line, each with the highest point of what is ticked.
+  const chart = (name: string) => page.getByRole("img", { name: new RegExp(`^${name}, `) });
+  await expect(page.getByRole("img")).toHaveCount(5);
+  await expect(chart("Requests")).toHaveAccessibleName("Requests, per minute. Highest: Website 412, API 290.");
+  await expect(chart("Failed requests")).toHaveAccessibleName(/Highest: Website 24, API 8\.$/);
+  await expect(chart("Processor")).toHaveAccessibleName(/Highest: Website 98%, API 66%, Database 40%\.$/);
+  await page.getByRole("checkbox", { name: "Database" }).click();
+  await expect(chart("Processor")).toHaveAccessibleName(/Highest: Website 98%, API 66%\.$/);
+  await page.getByRole("checkbox", { name: "API" }).click();
+  // The last part stays ticked: charts of nothing say nothing.
+  await page.getByRole("checkbox", { name: "Website" }).click();
+  await expect(page.getByRole("checkbox", { name: "Website" })).toBeChecked();
+  await expect(chart("Requests")).toHaveAccessibleName(/Highest: Website 412\.$/);
+  await page.getByRole("checkbox", { name: "API" }).click();
+  await page.getByRole("checkbox", { name: "Database" }).click();
+
+  // Another minute, with the arrows, and back to the busiest.
+  await box.getByRole("button", { name: "Minute before" }).click();
+  await expect(box.getByText("the minute you picked")).toBeVisible();
+  await expect(row("Website")).not.toHaveText(/Website\s*412/);
+  await box.getByRole("button", { name: "Busiest minute" }).click();
+  await expect(row("Website")).toHaveText(/Website\s*412/);
+
+  // A long range shows the highest minute of each stretch, and the busiest minute is still found.
+  await page.getByRole("button", { name: "7 days" }).click();
+  await expect(page.getByText("One point is the highest minute of 15 minutes. Drag across a chart to look closer.")).toBeVisible();
+  await expect(chart("Requests")).toHaveAccessibleName(/Highest: Website 412, API 290\.$/);
+  await expect(row("Website")).toHaveText(/Website\s*412\s*21\s*24/);
+  await page.getByRole("button", { name: "93 days" }).click();
+  await expect(page.getByText("One point is the highest minute of 6 hours. Drag across a chart to look closer.")).toBeVisible();
+  await expect(chart("Requests")).toHaveAccessibleName(/Highest: Website 412, API 290\.$/);
+
+  // Dragging across a chart looks closer, and Back returns.
+  const period = page.locator("main p.font-display").first();
+  const wide = (await period.textContent())!;
+  const area = (await chart("Requests").boundingBox())!;
+  await page.mouse.move(area.x + area.width * 0.5, area.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.8, area.y + 30, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(period).not.toHaveText(wide);
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(period).toHaveText(wide);
+  await expect(page.getByRole("button", { name: "Back" })).toBeHidden();
+
+  // The file has a row for every minute, with the busy one in it.
+  await page.getByRole("button", { name: "6 hours" }).click();
+  await expect(page.getByText("Every minute is one point.")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download as CSV" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^arkos-performance-\d{4}-\d\d-\d\d-\d{4}-to-\d{4}-\d\d-\d\d-\d{4}\.csv$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  const lines = Buffer.concat(chunks).toString("utf8").trimEnd().split("\r\n");
+  expect(lines).toHaveLength(361);
+  expect(lines[0]).toContain("Time,UTC offset,Website requests,Website not found,Website failed,");
+  expect(lines.filter((line) => line.endsWith(",412,21,24,2356,98,61,290,0,8,1512,66,49,40,51,287"))).toHaveLength(1);
+  // Six of the minutes had no numbers: their cells are empty, not zero.
+  expect(lines.filter((line) => /^[\d: -]+,[+-]\d\d:\d\d,{15}$/.test(line)).length).toBeGreaterThanOrEqual(6);
+
+  // In a narrow window the filters fold away, and the box turns its numbers the other way round.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(page.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-expanded", "false");
+  await expect(row("Requests")).toHaveText(/Requests\s*412\s*290/);
+  await expect(row("Processor")).toHaveText(/Processor\s*98%\s*66%\s*40%/);
 });
 
 test("the log lists what happened with the newest first, for a range down to the second, and hands it over as a file", async ({ page }) => {
