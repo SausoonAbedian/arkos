@@ -1,5 +1,5 @@
 import { devices, type Cookie } from "@playwright/test";
-import { codeFor, createAccount, signIn, type Account } from "./admin-account";
+import { codeFor, createAccount, freshCode, signIn, type Account } from "./admin-account";
 import { expect, test, type Page } from "./browser";
 
 // These create an account and change content, so they only ever run against the local test copy of the site.
@@ -903,6 +903,12 @@ test("a backup is made, downloaded, opened with its key and put back, and nothin
   await expect(box.getByText("That isn't the key above.")).toBeVisible();
   await expect(startBackups).toBeDisabled();
   await box.getByLabel("Paste the key here, to show that it is saved").fill(key);
+  // The first key asks for the authenticator's code too, and a wrong one starts nothing.
+  await expect(startBackups).toBeDisabled();
+  await box.getByLabel("Code from your authenticator app").fill("000000");
+  await startBackups.click();
+  await expect(box.getByText(/^That code isn't right\./)).toBeVisible();
+  await box.getByLabel("Code from your authenticator app").fill(await freshCode(account.key));
   await startBackups.click();
   await expect(box).toBeHidden();
   await expect(page.getByText("No backup yet")).toBeVisible();
@@ -966,7 +972,7 @@ test("a backup is made, downloaded, opened with its key and put back, and nothin
   await replaceContent.click();
   await expect(box.getByText(/^That code isn't right\./)).toBeVisible();
   expect(await contact()).toBe("changed@example.test");
-  await box.getByLabel("Code from your authenticator app").fill(codeFor(account.key));
+  await box.getByLabel("Code from your authenticator app").fill(await freshCode(account.key));
   await replaceContent.click();
   await expect(box).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "The site's content was replaced with the backup of" })).toBeVisible({ timeout: 30_000 });

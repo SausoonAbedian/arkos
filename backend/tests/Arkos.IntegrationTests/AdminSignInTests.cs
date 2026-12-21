@@ -124,7 +124,7 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
     {
         using var client = _fixture.CreateClient();
         await EnterPasswordAsync(client);
-        var response = await client.PostAsJsonAsync(Code, new CodeRequest(Authenticator.CodeFor(_fixture.AuthenticatorKey)), Ct);
+        var response = await client.PostAsJsonAsync(Code, new CodeRequest(_fixture.NextCode()), Ct);
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), value => value.StartsWith("__Host-arkos-admin=", StringComparison.Ordinal));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
@@ -240,6 +240,30 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_code_signs_in_once_so_whoever_saw_it_typed_cannot_use_it()
+    {
+        using var owner = _fixture.CreateClient();
+        var code = _fixture.NextCode();
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(owner));
+        Assert.Equal(HttpStatusCode.NoContent, await EnterCodeAsync(owner, code));
+
+        // Someone who knows the password and saw the code a moment ago.
+        using var watcher = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(watcher));
+        Assert.Equal(HttpStatusCode.Unauthorized, await EnterCodeAsync(watcher, code));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await watcher.GetAsync(Session, Ct)).StatusCode);
+
+        // It counts as no wrong try, so it can't lock the owner out either.
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, await EnterCodeAsync(watcher, code));
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, await EnterCodeAsync(watcher));
+        Assert.Contains(await _fixture.LogAsync(), entry => entry.Details == "a code that was used before");
+    }
+
+    [Fact]
     public async Task The_database_model_has_no_change_without_a_migration() =>
         Assert.False(await _fixture.WithDatabaseAsync(db => Task.FromResult(db.Database.HasPendingModelChanges())));
 
@@ -248,7 +272,7 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
         (await client.PostAsJsonAsync(Password, new SignInRequest(email, password), Ct)).StatusCode;
 
     private async Task<HttpStatusCode> EnterCodeAsync(HttpClient client, string? code = null) =>
-        (await client.PostAsJsonAsync(Code, new CodeRequest(code ?? Authenticator.CodeFor(_fixture.AuthenticatorKey)), Ct)).StatusCode;
+        (await client.PostAsJsonAsync(Code, new CodeRequest(code ?? _fixture.NextCode()), Ct)).StatusCode;
 
     private async Task<string> StoredSecretAsync() =>
         (await _fixture.WithDatabaseAsync(db => db.UserTokens.Select(token => token.Value).SingleAsync(Ct)))!;

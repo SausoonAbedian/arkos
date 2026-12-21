@@ -79,7 +79,7 @@ public static class AdminEndpoints
         return Refused();
     }
 
-    private static async Task<IResult> EnterCodeAsync(CodeRequest request, SignInManager<AdminUser> signIn, EventLog log)
+    private static async Task<IResult> EnterCodeAsync(CodeRequest request, SignInManager<AdminUser> signIn, UsedCodes used, EventLog log)
     {
         var code = string.Concat((request.Code ?? "").Where(char.IsAsciiDigit));
         if (code.Length != 6)
@@ -90,6 +90,12 @@ public static class AdminEndpoints
         if (await signIn.GetTwoFactorAuthenticationUserAsync() is not { } user)
         {
             return await RefusedAsync(log, "a code without the password before it");
+        }
+
+        // No wrong try is counted: this code can never work again, so it is no way to guess.
+        if (used.WasUsed(user.Id, code))
+        {
+            return await RefusedAsync(log, "a code that was used before");
         }
 
         var wasLocked = await signIn.UserManager.IsLockedOutAsync(user);

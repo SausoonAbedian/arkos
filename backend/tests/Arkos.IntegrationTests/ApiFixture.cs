@@ -3,6 +3,7 @@ using Arkos.Api.Admin;
 using Arkos.Api.Data;
 using Arkos.Api.Logs;
 using Arkos.Api.Performance;
+using Arkos.Api.Security;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
 using Arkos.IntegrationTests;
@@ -221,12 +222,22 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
         return client;
     }
 
+    /// <summary>
+    /// The code the authenticator app shows, as if it were its next one: a code works once, and no test waits half a
+    /// minute for the app to show another.
+    /// </summary>
+    public string NextCode()
+    {
+        Api.Services.GetRequiredService<UsedCodes>().Forget();
+        return Authenticator.CodeFor(AuthenticatorKey);
+    }
+
     public async Task<HttpClient> CreateSignedInClientAsync()
     {
         var client = CreateClient();
         var ct = TestContext.Current.CancellationToken;
         (await client.PostAsJsonAsync("/api/admin/sign-in", new SignInRequest(Email, Password), ct)).EnsureSuccessStatusCode();
-        (await client.PostAsJsonAsync("/api/admin/sign-in/code", new CodeRequest(Authenticator.CodeFor(AuthenticatorKey)), ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/admin/sign-in/code", new CodeRequest(NextCode()), ct)).EnsureSuccessStatusCode();
         return client;
     }
 
