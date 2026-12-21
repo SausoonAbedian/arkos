@@ -526,7 +526,8 @@ test("a note written in Admin shows on the changelog's page, the homepage card a
   await expect(page.getByLabel("Version number")).toHaveValue("1.0.0");
   await expect(page.getByLabel("Date it went live")).toHaveValue("2026-12-19");
   // As many changes as the note was drafted with, however many that is by now.
-  await expect(page.getByLabel("What it is about")).toHaveCount(DRAFTED_NOTES.find(({ number }) => number === "1.0.0")!.changes.length);
+  const drafted = DRAFTED_NOTES.find(({ number }) => number === "1.0.0")!.changes.length;
+  await expect(page.getByLabel("What it is about")).toHaveCount(drafted);
   await expect(page.getByRole("button", { name: "Add the drafted note for 1.0.0" })).toHaveCount(0);
 
   // One written by hand. Without a date it stays off the site, whatever is published.
@@ -570,7 +571,7 @@ test("a note written in Admin shows on the changelog's page, the homepage card a
   await expect(visitor.getByRole("main").getByText("The golden line now follows you all the way down the page.")).toBeVisible();
   const homepage = visitor.getByRole("main").getByRole("heading", { level: 4, name: "Homepage" });
   await expect(homepage).toBeHidden();
-  await visitor.getByRole("button", { name: "Show 6 changes" }).click();
+  await visitor.getByRole("button", { name: `Show ${drafted} changes` }).click();
   await expect(homepage).toBeVisible();
   await visitor.getByRole("button", { name: "Hide 1 change" }).click();
   await expect(visitor.getByRole("main").getByText("The golden line now follows you all the way down the page.")).toBeHidden();
