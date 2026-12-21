@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Microsoft.EntityFrameworkCore;
 
 namespace Arkos.Api.Texts;
@@ -16,7 +17,7 @@ public static partial class TextEndpoints
         admin.MapGet("/text", GetAsync);
 
         // An empty text puts the original back.
-        admin.MapPut("/text", async (Dictionary<string, string?> changes, ArkosDbContext db, CancellationToken ct) =>
+        admin.MapPut("/text", async (Dictionary<string, string?> changes, ArkosDbContext db, EventLog log, CancellationToken ct) =>
         {
             if (changes.Count > MostTexts || changes.Any(change => !Key().IsMatch(change.Key) || change.Value?.Length > LongestText))
             {
@@ -52,6 +53,8 @@ public static partial class TextEndpoints
                 return Results.BadRequest();
             }
 
+            // These texts are the homepage's, the only page that has any.
+            log.AddIfChanged(EntryLevel.Important, LogWords.Content, LogWords.SettingsSaved, "Homepage changed");
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });

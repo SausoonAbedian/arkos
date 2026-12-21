@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Arkos.Api.Content;
 using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Microsoft.EntityFrameworkCore;
 
 namespace Arkos.Api.Trackers;
@@ -98,7 +99,7 @@ public static partial class TrackerEndpoints
         admin.MapPut("/trackers", SaveSettingsAsync);
 
         admin.MapPut("/trackers/leetcode-session", async (
-            SessionRequest request, ArkosDbContext db, SessionProtector protector, TrackerScheduler scheduler, CancellationToken ct) =>
+            SessionRequest request, ArkosDbContext db, SessionProtector protector, TrackerScheduler scheduler, EventLog log, CancellationToken ct) =>
         {
             if (SessionProtector.Clean(request.Session) is not { } session)
             {
@@ -107,14 +108,17 @@ public static partial class TrackerEndpoints
 
             var settings = await OwnSettingsAsync(db, ct);
             settings.ProtectedLeetCodeSession = protector.Protect(session);
+            // That it was saved, never the session itself.
+            log.Add(EntryLevel.Important, LogWords.Content, LogWords.SettingsSaved, "LeetCode session saved");
             await db.SaveChangesAsync(ct);
             scheduler.RefreshNow(TrackerKind.LeetCode);
             return Results.NoContent();
         });
 
-        admin.MapDelete("/trackers/leetcode-session", async (ArkosDbContext db, CancellationToken ct) =>
+        admin.MapDelete("/trackers/leetcode-session", async (ArkosDbContext db, EventLog log, CancellationToken ct) =>
         {
             (await OwnSettingsAsync(db, ct)).ProtectedLeetCodeSession = null;
+            log.AddIfChanged(EntryLevel.Important, LogWords.Content, LogWords.SettingsSaved, "LeetCode session removed");
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });
@@ -140,7 +144,7 @@ public static partial class TrackerEndpoints
         admin.MapPut("/projects", SaveProjectsAsync);
     }
 
-    private static async Task<IResult> SaveSettingsAsync(SaveTrackersRequest request, ArkosDbContext db, TrackerScheduler scheduler, CancellationToken ct)
+    private static async Task<IResult> SaveSettingsAsync(SaveTrackersRequest request, ArkosDbContext db, TrackerScheduler scheduler, EventLog log, CancellationToken ct)
     {
         var gitHubUser = UserName(request.GitHubUser);
         var leetCodeUser = UserName(request.LeetCodeUser);
@@ -161,6 +165,8 @@ public static partial class TrackerEndpoints
 
         var settings = await OwnSettingsAsync(db, ct);
         var (newGitHub, newLeetCode) = (Differ(settings.GitHubUser, gitHubUser), Differ(settings.LeetCodeUser, leetCodeUser));
+        // Only someone who was followed before can have left anything to remove.
+        var (hadGitHub, hadLeetCode) = (settings.GitHubUser is not null, settings.LeetCodeUser is not null);
         (settings.GitHubUser, settings.LeetCodeUser, settings.IntervalMinutes) = (gitHubUser, leetCodeUser, request.IntervalMinutes);
         await using var all = await db.Database.BeginTransactionAsync(ct);
         // Someone else's work must not stay on the page, nor someone else's session be kept.
@@ -173,6 +179,12 @@ public static partial class TrackerEndpoints
         {
             settings.ProtectedLeetCodeSession = null;
             await db.ForgetTrackedAsync(TrackerKind.LeetCode, ct);
+        }
+
+        log.AddIfChanged(EntryLevel.Important, LogWords.Content, LogWords.SettingsSaved, "Trackers changed");
+        foreach (var name in new[] { newGitHub && hadGitHub ? nameof(TrackerKind.GitHub) : null, newLeetCode && hadLeetCode ? nameof(TrackerKind.LeetCode) : null }.OfType<string>())
+        {
+            log.Add(EntryLevel.Important, LogWords.Trackers, LogWords.DataRemoved, $"{name}, the username changed");
         }
 
         await db.SaveChangesAsync(ct);
@@ -190,7 +202,7 @@ public static partial class TrackerEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> SaveProjectsAsync(SaveProjectsRequest request, ArkosDbContext db, TrackerScheduler scheduler, CancellationToken ct)
+    private static async Task<IResult> SaveProjectsAsync(SaveProjectsRequest request, ArkosDbContext db, TrackerScheduler scheduler, EventLog log, CancellationToken ct)
     {
         if (request.Ids.Count > MostProjects)
         {
@@ -204,6 +216,7 @@ public static partial class TrackerEndpoints
             repository.Position = order.TryGetValue(repository.Id, out var position) ? position : null;
         }
 
+        log.AddIfChanged(EntryLevel.Important, LogWords.Content, LogWords.SettingsSaved, "Projects changed");
         await db.SaveChangesAsync(ct);
         if (repositories.Any(repository => repository.Position is not null && repository.LanguagesAt is null))
         {

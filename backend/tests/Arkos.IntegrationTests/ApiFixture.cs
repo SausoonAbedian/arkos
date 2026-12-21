@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Arkos.Api.Admin;
 using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
 using Arkos.IntegrationTests;
@@ -12,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Testcontainers.Azurite;
 using Testcontainers.PostgreSql;
 
@@ -42,12 +44,37 @@ public sealed class DatabaseServer : IAsyncLifetime
 
     public string NewDatabase() =>
         _container.GetConnectionString().Replace("Database=postgres", $"Database=test_{Guid.NewGuid():N}", StringComparison.Ordinal);
+
+    /// <summary>Makes one test's database refuse everyone, as if it were away, or takes that back. The others don't notice.</summary>
+    public async Task SetReachableAsync(string connectionString, bool reachable)
+    {
+        var name = new NpgsqlConnectionStringBuilder(connectionString).Database!;
+        Assert.Matches("^test_[0-9a-f]{32}$", name);
+        await using var connection = new NpgsqlConnection(_container.GetConnectionString());
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // The name was checked above, and a database's name can't be a parameter.
+        command.CommandText = reachable
+            ? $"""ALTER DATABASE "{name}" WITH ALLOW_CONNECTIONS true"""
+            : $"""ALTER DATABASE "{name}" WITH ALLOW_CONNECTIONS false; SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'""";
+#pragma warning restore CA2100
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+}
+
+/// <summary>The real clock, which a test can set ahead to get past an hour or a day.</summary>
+public sealed class MovableClock : TimeProvider
+{
+    public TimeSpan Ahead { get; set; }
+
+    public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
 }
 
 /// <param name="server">The shared servers.</param>
 /// <param name="internet">Stands in for GitHub and LeetCode. Tests never call the real ones.</param>
 /// <param name="settings">Extra settings, for tests that need them.</param>
-public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? internet = null, IReadOnlyDictionary<string, string>? settings = null) : IAsyncLifetime
+/// <param name="clock">A clock of the test's own, for tests that move it.</param>
+public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? internet = null, IReadOnlyDictionary<string, string>? settings = null, TimeProvider? clock = null) : IAsyncLifetime
 {
     public const string Email = "admin@example.test";
     public const string Password = "correct horse battery staple";
@@ -60,7 +87,7 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
 
     public async ValueTask InitializeAsync()
     {
-        Api = Create(_connectionString, server.Blobs, internet, settings);
+        Api = Create(_connectionString, server.Blobs, internet, settings, clock);
         await WaitUntilReadyAsync(Api);
         var (exitCode, output) = await RunCommandAsync(["create"], [Email], [Password, Password]);
         Assert.True(exitCode == 0, output);
@@ -69,18 +96,50 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
     public async ValueTask DisposeAsync() => await Api.DisposeAsync();
 
     /// <summary>Stops the API and starts it again on the same database, as a new version does.</summary>
-    public async Task RestartAsync()
+    /// <param name="version">The version it then says it is, when that matters.</param>
+    /// <param name="wait">False to go on while it isn't ready, as when its database is away.</param>
+    public async Task RestartAsync(string? version = null, bool wait = true)
     {
         await Api.DisposeAsync();
-        Api = Create(_connectionString, server.Blobs, internet, settings);
-        await WaitUntilReadyAsync(Api);
+        var all = new Dictionary<string, string>(settings ?? new Dictionary<string, string>());
+        if (version is not null)
+        {
+            all["ARKOS_VERSION"] = version;
+        }
+
+        Api = Create(_connectionString, server.Blobs, internet, all, clock);
+        if (wait)
+        {
+            await WaitUntilReadyAsync(Api);
+        }
+        else
+        {
+            // Starting is all that is asked of it.
+            _ = Api.Services;
+        }
+    }
+
+    /// <summary>The database stops answering, or answers again.</summary>
+    public Task SetDatabaseReachableAsync(bool reachable) => server.SetReachableAsync(_connectionString, reachable);
+
+    public Task WaitUntilReadyAsync() => WaitUntilReadyAsync(Api);
+
+    public LogKeeper LogKeeper => Api.Services.GetRequiredService<LogKeeper>();
+
+    /// <summary>The whole long-term log from the oldest entry on, after the keeper had a look.</summary>
+    public async Task<List<LogEntry>> LogAsync()
+    {
+        await LogKeeper.LookAsync(TestContext.Current.CancellationToken);
+        return await WithDatabaseAsync(db => db.LogEntries.AsNoTracking().OrderBy(entry => entry.At).ThenBy(entry => entry.Id).ToListAsync(TestContext.Current.CancellationToken));
     }
 
     public static WebApplicationFactory<Program> Create(
-        string connectionString, string? blobs = null, HttpMessageHandler? internet = null, IReadOnlyDictionary<string, string>? settings = null) =>
+        string connectionString, string? blobs = null, HttpMessageHandler? internet = null, IReadOnlyDictionary<string, string>? settings = null, TimeProvider? clock = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
             .UseSetting("ConnectionStrings:Arkos", connectionString)
             .UseSetting("ConnectionStrings:Blobs", blobs)
+            // Tests run side by side on one storage, and each keeps its own waiting log entries.
+            .UseSetting("Logs:Container", $"logs-{new NpgsqlConnectionStringBuilder(connectionString).Database?.Replace('_', '-')}")
             .UseSetting("Trackers:LeetCodePauseMilliseconds", "0")
             .ConfigureAppConfiguration(config => config.AddInMemoryCollection((settings ?? new Dictionary<string, string>()).Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value))))
             .ConfigureLogging(logging => logging.ClearProviders())
@@ -90,6 +149,10 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
                 services.AddHttpClient<GitHubClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 services.AddHttpClient(CountryFileUpdater.ClientName).ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 services.AddHttpClient<LeetCodeClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
+                if (clock is not null)
+                {
+                    services.AddSingleton(clock);
+                }
             }));
 
     /// <summary>Hands every request to the stand-in, and fails without one.</summary>
@@ -156,7 +219,7 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
         var secretQueue = new Queue<string>(secrets);
         using var input = new Person(new Queue<string>(answers), output, wrongCodes, key => AuthenticatorKey = key);
         var commands = new AdminCommands(
-            scope.ServiceProvider.GetRequiredService<UserManager<AdminUser>>(), input, output, secretQueue.Dequeue);
+            scope.ServiceProvider.GetRequiredService<UserManager<AdminUser>>(), scope.ServiceProvider.GetRequiredService<EventLog>(), input, output, secretQueue.Dequeue);
         return (await commands.RunAsync(command), output.ToString());
     }
 

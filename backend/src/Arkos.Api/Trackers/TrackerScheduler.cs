@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Microsoft.EntityFrameworkCore;
 
 namespace Arkos.Api.Trackers;
@@ -122,8 +123,19 @@ public sealed partial class TrackerScheduler(
         status.LastTriedAt = started;
         status.Problem = problem;
         status.UpdatedAt = updated ? clock.GetUtcNow() : status.UpdatedAt;
+        await after.ServiceProvider.GetRequiredService<EventLog>().NoteUpdateAsync(LogWords.Trackers, kind.ToString(), problem is { } reason ? InWords(reason) : null, ct);
         await fresh.SaveChangesAsync(ct);
     }
+
+    private static string InWords(TrackerProblem problem) => problem switch
+    {
+        TrackerProblem.UserNotFound => "the username wasn't found",
+        TrackerProblem.RateLimited => "too many requests",
+        TrackerProblem.Blocked => "stopped by the check for robots",
+        TrackerProblem.SessionExpired => "the session expired",
+        TrackerProblem.SessionOfAnotherUser => "the session belongs to another user",
+        _ => "not reachable",
+    };
 
     private sealed class Note(Action<string> write) : IProgress<string>
     {

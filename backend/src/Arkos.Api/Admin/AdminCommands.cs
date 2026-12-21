@@ -1,4 +1,5 @@
 using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
@@ -9,7 +10,7 @@ namespace Arkos.Api.Admin;
 /// "admin create", "admin reset-password" and "admin reset-authenticator", run on the server's command line.
 /// Passwords are typed at a prompt, never passed as arguments, so they don't end up in any history or log.
 /// </summary>
-public sealed class AdminCommands(UserManager<AdminUser> users, TextReader input, TextWriter output, Func<string> readSecret)
+public sealed class AdminCommands(UserManager<AdminUser> users, EventLog log, TextReader input, TextWriter output, Func<string> readSecret)
 {
     private const int CodeAttempts = 5;
 
@@ -18,7 +19,7 @@ public sealed class AdminCommands(UserManager<AdminUser> users, TextReader input
         await DatabaseMigrator.MigrateAsync(services.GetRequiredService<IServiceScopeFactory>(), CancellationToken.None);
         await using var scope = services.CreateAsyncScope();
         var commands = new AdminCommands(
-            scope.ServiceProvider.GetRequiredService<UserManager<AdminUser>>(), Console.In, Console.Out, ReadSecretFromConsole);
+            scope.ServiceProvider.GetRequiredService<UserManager<AdminUser>>(), scope.ServiceProvider.GetRequiredService<EventLog>(), Console.In, Console.Out, ReadSecretFromConsole);
         return await commands.RunAsync(command);
     }
 
@@ -62,6 +63,7 @@ public sealed class AdminCommands(UserManager<AdminUser> users, TextReader input
         }
 
         await users.SetTwoFactorEnabledAsync(user, true);
+        await NoteAsync("account created");
         await output.WriteLineAsync("Done. Sign in at /admin.");
         return true;
     }
@@ -80,6 +82,7 @@ public sealed class AdminCommands(UserManager<AdminUser> users, TextReader input
         }
 
         await UnlockAsync(user);
+        await NoteAsync("password reset");
         await output.WriteLineAsync("Password changed. Everyone who was signed in is signed out.");
         return true;
     }
@@ -93,10 +96,12 @@ public sealed class AdminCommands(UserManager<AdminUser> users, TextReader input
 
         if (!await SetUpAuthenticatorAsync(user))
         {
+            await NoteAsync("authenticator removed, the new one wasn't confirmed");
             return await SayAsync("The new authenticator wasn't confirmed, and the old one no longer works. Run this again.");
         }
 
         await UnlockAsync(user);
+        await NoteAsync("authenticator reset");
         await output.WriteLineAsync("Authenticator changed. Everyone who was signed in is signed out.");
         return true;
     }
@@ -156,6 +161,8 @@ public sealed class AdminCommands(UserManager<AdminUser> users, TextReader input
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
     }
+
+    private Task NoteAsync(string what) => log.WriteAsync(EntryLevel.Important, LogWords.SignIn, LogWords.AccountCommand, what, CancellationToken.None);
 
     private async Task<string> AskAsync(string question)
     {

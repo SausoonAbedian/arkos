@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Arkos.Api.Content;
+using Arkos.Api.Logs;
 using Arkos.Api.Photos;
 using Arkos.Api.Texts;
 using Arkos.Api.Trackers;
@@ -39,6 +40,9 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
     public DbSet<LeetCodeProblem> LeetCodeProblems => Set<LeetCodeProblem>();
 
     public DbSet<LeetCodeSubmission> LeetCodeSubmissions => Set<LeetCodeSubmission>();
+
+    /// <summary>The long-term log. Entries are only ever added, and the oldest removed when there are too many.</summary>
+    public DbSet<LogEntry> LogEntries => Set<LogEntry>();
 
     /// <summary>Removes everything one tracker has collected, for when it's about to follow someone else.</summary>
     public async Task ForgetTrackedAsync(TrackerKind kind, CancellationToken ct)
@@ -102,6 +106,17 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
             problem.HasMany(p => p.Submissions).WithOne().HasForeignKey(submission => submission.ProblemSlug);
         });
         builder.Entity<LeetCodeSubmission>().Property(submission => submission.Id).ValueGeneratedNever();
+        builder.Entity<LogEntry>(entry =>
+        {
+            entry.Property(e => e.Id).ValueGeneratedNever();
+            entry.Property(e => e.Level).HasConversion<string>().HasMaxLength(10);
+            entry.Property(e => e.Area).HasMaxLength(LogEntry.LongestArea);
+            entry.Property(e => e.Event).HasMaxLength(LogEntry.LongestEvent);
+            entry.Property(e => e.Details).HasMaxLength(LogEntry.LongestDetails);
+            // For a range of time, and for the last entry of one kind.
+            entry.HasIndex(e => e.At);
+            entry.HasIndex(e => new { e.Area, e.At });
+        });
     }
 
     /// <summary>A page is always read and saved whole, so its blocks are one document rather than many rows.</summary>

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Arkos.Api.Admin;
 using Arkos.Api.Content;
 using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Arkos.Api.Photos;
 using Arkos.Api.Resume;
 using Arkos.Api.Security;
@@ -31,6 +32,7 @@ builder.Services.AddHealthChecks()
 builder.Services.AddArkosSecurity(builder.Configuration);
 builder.Services.AddTrackers(builder.Configuration);
 builder.Services.AddVisits();
+builder.Services.AddEventLog();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -68,6 +70,7 @@ admin.MapAdminResume();
 admin.MapAdminTrackers();
 admin.MapAdminVisits();
 admin.MapAdminTexts();
+admin.MapAdminLogs();
 
 await app.RunAsync();
 return 0;

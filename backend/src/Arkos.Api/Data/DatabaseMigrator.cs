@@ -8,7 +8,7 @@ namespace Arkos.Api.Data;
 /// Brings the database up to date when the API starts, and keeps trying while the database is unreachable.
 /// The API reports itself as not ready until this is done.
 /// </summary>
-public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, ILogger<DatabaseMigrator> logger)
+public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, TimeProvider clock, ILogger<DatabaseMigrator> logger)
     : BackgroundService, IHealthCheck
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
@@ -17,6 +17,9 @@ public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, ILogge
     /// <summary>Completes once the database is up to date, for anything in the background that needs its tables.</summary>
     public Task Done => _done.Task;
 
+    /// <summary>Since when updating has failed, which at a start means that the database can't be reached. Null while all is well.</summary>
+    public DateTimeOffset? FailingSince { get; private set; }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -24,6 +27,7 @@ public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, ILogge
             try
             {
                 await MigrateAsync(scopes, stoppingToken);
+                FailingSince = null;
                 _done.TrySetResult();
                 return;
             }
@@ -31,6 +35,7 @@ public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, ILogge
             catch (Exception exception) when (exception is not OperationCanceledException)
 #pragma warning restore CA1031
             {
+                FailingSince ??= clock.GetUtcNow();
                 LogRetry(logger, exception);
                 await Task.Delay(RetryDelay, stoppingToken);
             }
