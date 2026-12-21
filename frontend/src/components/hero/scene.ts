@@ -236,8 +236,9 @@ export async function createHeroScene(options: Options): Promise<HeroScene> {
   }
 
   const resize = new ResizeObserver(layout);
-  const visibility = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
+  const visibility = new IntersectionObserver((entries) => {
+    // The newest word counts: two can arrive together when the page is busy.
+    onScreen = entries.at(-1)!.isIntersecting;
     // Scrolled away during the intro: the rest of the page shouldn't wait for it.
     if (!onScreen) options.onText();
     run();
