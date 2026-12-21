@@ -221,7 +221,7 @@ public sealed class BackupTests(DatabaseServer server)
         var old = Assert.Single((await BackUpAsync(admin)).Backups);
 
         var id = await UploadAsync(admin, await PlainAsync(fixture));
-        foreach (var code in new[] { null, "", "000000", "12345" })
+        foreach (var code in new[] { null, "000000", "12345" })
         {
             var refused = await admin.PostAsJsonAsync($"{Backups}/restore/{id}/replace", new ReplaceRequest(code, false), Ct);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
@@ -240,10 +240,47 @@ public sealed class BackupTests(DatabaseServer server)
         Assert.NotEmpty(first.Open(await admin.GetByteArrayAsync(Address($"/files/{old.Name}"), Ct)));
 
         var lines = await LinesAsync(fixture);
-        Assert.Equal(4, lines.Count(line => line == "Warning|Backups|Wrong code for a restore or key change|restore"));
+        Assert.Equal(3, lines.Count(line => line == "Warning|Backups|Wrong code for a restore or key change|restore"));
         Assert.Single(lines, line => line == "Warning|Backups|Wrong code for a restore or key change|key change");
         Assert.Single(lines, line => line == "Important|Backups|Backup key changed|replaced; older backups need the old key");
         Assert.DoesNotContain(lines, line => line.Contains(LogWords.ContentReplaced, StringComparison.Ordinal) || line.Contains("age1pq", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Wrong_codes_lock_the_account_so_that_being_signed_in_is_no_way_to_guess_the_code()
+    {
+        await using var fixture = await StartAsync();
+        using var admin = await fixture.CreateSignedInClientAsync();
+        await SetKeyAsync(admin);
+        await PublishAsync(admin, "Mine", await AddPhotoAsync(admin), 0);
+        var id = await UploadAsync(admin, await PlainAsync(fixture));
+
+        async Task<string> TryAsync(string code)
+        {
+            var refused = await admin.PostAsJsonAsync($"{Backups}/restore/{id}/replace", new ReplaceRequest(code, false), Ct);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            return Assert.Single((await refused.Content.ReadFromJsonAsync<ProblemsResponse>(Ct))!.Problems).Message;
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal("That code isn't right. Type the one your authenticator app shows now.", await TryAsync("000000"));
+        }
+
+        Assert.Equal("Too many wrong codes. No code is taken for 15 minutes.", await TryAsync("000000"));
+        // From here on even the right code is not taken, for the restore or for a new key.
+        var right = Authenticator.CodeFor(fixture.AuthenticatorKey);
+        Assert.Equal("Too many wrong codes. No code is taken for 15 minutes.", await TryAsync(right));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PostAsJsonAsync($"{Backups}/key", new NewKeyRequest(new TestBackupKey().Recipient, right), Ct)).StatusCode);
+        Assert.Null((await StateAsync(admin)).Working);
+        Assert.Equal("Mine", await TitleAsync(admin));
+
+        var lines = await LinesAsync(fixture);
+        Assert.Equal(5, lines.Count(line => line == "Warning|Backups|Wrong code for a restore or key change|restore"));
+        Assert.Single(lines, line => line == "Warning|Sign-in|Account locked|15 minutes, after 5 wrong tries");
+        Assert.Single(lines, line => line == "Warning|Backups|Wrong code for a restore or key change|restore, the account is locked");
+        Assert.Single(lines, line => line == "Warning|Backups|Wrong code for a restore or key change|key change, the account is locked");
+        Assert.DoesNotContain(lines, line => line.Contains(LogWords.ContentReplaced, StringComparison.Ordinal) || line.Contains("replaced; older backups", StringComparison.Ordinal));
     }
 
     [Fact]

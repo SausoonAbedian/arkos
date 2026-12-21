@@ -63,9 +63,9 @@ public static class BackupEndpoints
             }
 
             var first = await store.KeyAsync(ct) is null;
-            if (!first && !await CodeIsRightAsync(request.Code, "key change", http, users, log))
+            if (!first && await CodeProblemAsync(request.Code, "key change", http, users, log) is { } wrong)
             {
-                return WrongCode();
+                return wrong;
             }
 
             await store.SetKeyAsync(new BackupKey(key.Recipient, clock.GetUtcNow()), ct);
@@ -123,9 +123,9 @@ public static class BackupEndpoints
                 return Results.NotFound();
             }
 
-            if (!await CodeIsRightAsync(request.Code, "restore", http, users, log))
+            if (await CodeProblemAsync(request.Code, "restore", http, users, log) is { } wrong)
             {
-                return WrongCode();
+                return wrong;
             }
 
             if (await store.KeyAsync(ct) is null)
@@ -137,21 +137,43 @@ public static class BackupEndpoints
         }).RequireRateLimiting(SecuritySetup.SignInLimit);
     }
 
-    /// <summary>Checks the code the authenticator app shows now. A wrong one is logged, at most ten times an hour.</summary>
-    private static async Task<bool> CodeIsRightAsync(string? code, string what, HttpContext http, UserManager<AdminUser> users, EventLog log)
+    /// <summary>
+    /// Checks the code the authenticator app shows now; null when it is right. Wrong ones count like wrong tries at the
+    /// sign-in: after a few the account locks for a while, and no code is taken until then, so being signed in is no way
+    /// to guess the code. Each wrong one is logged, at most ten times an hour.
+    /// </summary>
+    private static async Task<IResult?> CodeProblemAsync(string? code, string what, HttpContext http, UserManager<AdminUser> users, EventLog log)
     {
-        var digits = string.Concat((code ?? "").Where(char.IsAsciiDigit));
-        if (digits.Length == 6 && await users.GetUserAsync(http.User) is { } user
-            && await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, digits))
+        var rule = users.Options.Lockout;
+        var minutes = (int)rule.DefaultLockoutTimeSpan.TotalMinutes;
+        if (await users.GetUserAsync(http.User) is not { } user)
         {
-            return true;
+            return Results.Unauthorized();
         }
 
-        await log.WrongBackupCodeAsync(what, CancellationToken.None);
-        return false;
-    }
+        if (await users.IsLockedOutAsync(user))
+        {
+            await log.WrongBackupCodeAsync($"{what}, the account is locked", CancellationToken.None);
+            return Problem("code", $"Too many wrong codes. No code is taken for {minutes} minutes.");
+        }
 
-    private static IResult WrongCode() => Problem("code", "That code isn't right. Type the one your authenticator app shows now.");
+        var digits = string.Concat((code ?? "").Where(char.IsAsciiDigit));
+        if (digits.Length == 6 && await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, digits))
+        {
+            await users.ResetAccessFailedCountAsync(user);
+            return null;
+        }
+
+        await users.AccessFailedAsync(user);
+        await log.WrongBackupCodeAsync(what, CancellationToken.None);
+        if (await users.IsLockedOutAsync(user))
+        {
+            await log.WriteAsync(EntryLevel.Warning, LogWords.SignIn, LogWords.AccountLocked, $"{minutes} minutes, after {rule.MaxFailedAccessAttempts} wrong tries", CancellationToken.None);
+            return Problem("code", $"Too many wrong codes. No code is taken for {minutes} minutes.");
+        }
+
+        return Problem("code", "That code isn't right. Type the one your authenticator app shows now.");
+    }
 
     private static IResult Problem(string field, string message) => Results.UnprocessableEntity(new ProblemsResponse([new ContentProblem(null, field, message)]));
 
