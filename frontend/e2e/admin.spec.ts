@@ -87,7 +87,7 @@ test("the menu stands beside every area in two groups, stays in view, and folds 
   await openAdmin(page, "visits");
   const menu = page.getByRole("navigation", { name: "Admin" });
   await expect(menu.getByRole("heading")).toHaveText(["Site", "Running"]);
-  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Trackers"]);
+  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Trackers", "Logs"]);
   await expect(menu.getByRole("link", { name: "Visits" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Visits");
 
@@ -728,4 +728,69 @@ test("two windows can't overwrite each other", async ({ page, context }) => {
   await expect(page.getByText("this page was changed in another window")).toBeVisible();
   await page.getByRole("button", { name: "Load the newer version" }).click();
   await expect(page.getByLabel("What you do")).toHaveValue("Changed in the other window");
+});
+
+test("the log lists what happened with the newest first, for a range down to the second, and hands it over as a file", async ({ page }) => {
+  await openAdmin(page, "logs");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Logs");
+  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
+  const rows = page.getByRole("table").getByRole("row");
+  const row = (event: string) => rows.filter({ hasText: event });
+  const total = page.getByText(/^[\d,]+ entr(y|ies)$/);
+  const file = page.getByRole("button", { name: "Download as CSV" });
+
+  // Fifty at a time, until everything the tests before this one did is on the page.
+  const count = Number((await total.textContent())!.replace(/\D/g, ""));
+  for (let shown = 50; shown < count; shown += 50) {
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(rows).toHaveCount(Math.min(shown + 50, count) + 1);
+  }
+  await expect(rows).toHaveCount(count + 1);
+  await expect(page.getByRole("button", { name: "Show more" })).toBeHidden();
+  await expect(row("Account command on the server").last()).toContainText("account created");
+  await expect(row("Sign-in failed").last()).toContainText("Warning");
+  await expect(row("Sign-in failed").last()).toContainText("wrong password");
+  await expect(row("Signed in").last()).toContainText("Important");
+  await expect(row("Signed out").last()).toBeVisible();
+  await expect(row("Content published").last()).toContainText(/(Resume|About|Changelog), version \d+/);
+  await expect(row("Settings saved").last()).toBeVisible();
+  const times = await page.getByRole("table").locator("time").evaluateAll((all) => all.map((time) => time.getAttribute("datetime")!));
+  expect(times).toEqual([...times].sort().reverse());
+
+  // A range with nothing in it says so, and has no file.
+  await page.getByLabel("From").fill("2020-01-01T00:00:01");
+  await page.getByLabel("To").fill("2020-01-02T00:00:01");
+  await expect(page.getByText("No entries in this range.")).toBeVisible();
+  await expect(total).toHaveText("0 entries");
+  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "false");
+  await expect(file).toBeDisabled();
+  await page.getByLabel("From").fill("2020-01-03T00:00:01");
+  await expect(page.getByRole("alert").filter({ hasText: "From is later than To." })).toBeVisible();
+  await expect(file).toBeDisabled();
+
+  // The whole log has no start.
+  await page.getByRole("button", { name: "Everything" }).click();
+  await expect(page.getByLabel("From")).toHaveValue("");
+  await expect(total).toHaveText(`${count} entries`);
+  const download = page.waitForEvent("download");
+  await file.click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toMatch(/^arkos-log-up-to-\d{4}-\d\d-\d\d\.csv$/);
+  const lines = (await (await saved.createReadStream()).toArray()).join("").split("\r\n");
+  expect(lines[0]).toBe("\uFEFFTime,UTC offset,Level,Area,Event,Details");
+  // Every entry, not only the fifty on the page, each with how far its time is from UTC.
+  expect(lines).toHaveLength(count + 2);
+  expect(lines).toContainEqual(expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,[+-]\d\d:\d\d,Warning,Sign-in,Sign-in failed,wrong password$/));
+  expect(lines).toContainEqual(expect.stringMatching(/,Important,Sign-in,Account command on the server,account created$/));
+
+  // The download is in the log itself from then on.
+  await page.reload();
+  await expect(rows.nth(1)).toContainText("Log file downloaded");
+
+  // Admin isn't made for phones: in a window under 800 px the table keeps its columns and scrolls sideways by itself.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(rows.nth(1)).toBeVisible();
+  const table = page.getByRole("table");
+  expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

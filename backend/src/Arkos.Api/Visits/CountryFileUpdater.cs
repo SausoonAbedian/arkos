@@ -3,6 +3,8 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Arkos.Api.Data;
+using Arkos.Api.Logs;
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
@@ -23,7 +25,8 @@ public enum CountryFileProblem
 /// private storage, because the license doesn't allow passing it on. The newest replaces the one before it.
 /// </summary>
 public sealed partial class CountryFileUpdater(
-    Countries countries, IHttpClientFactory clients, IConfiguration config, TimeProvider clock, ILogger<CountryFileUpdater> logger) : BackgroundService
+    Countries countries, IHttpClientFactory clients, IConfiguration config, TimeProvider clock, IServiceScopeFactory scopes, DatabaseMigrator database,
+    ILogger<CountryFileUpdater> logger) : BackgroundService
 {
     public const string ClientName = "country-file";
     private const string Address = "geoip/databases/GeoLite2-Country/download?suffix=tar.gz";
@@ -54,6 +57,7 @@ public sealed partial class CountryFileUpdater(
         {
             Problem = await TryAsync(UpdateAsync, stoppingToken);
             CheckedAt = clock.GetUtcNow();
+            await TryAsync(NoteAsync, stoppingToken);
             await Task.Delay(Problem is null ? CheckEvery : RetryAfter, clock, stoppingToken);
         }
     }
@@ -72,6 +76,23 @@ public sealed partial class CountryFileUpdater(
             LogFailure(logger, exception);
             return CountryFileProblem.Unreachable;
         }
+    }
+
+    /// <summary>For the long-term log: a failure once, and that it works again. The file itself doesn't need the database, so this doesn't wait long for it.</summary>
+    private async Task<CountryFileProblem?> NoteAsync(CancellationToken ct)
+    {
+        await database.Done.WaitAsync(TimeSpan.FromMinutes(1), ct);
+        await using var scope = scopes.CreateAsyncScope();
+        var reason = Problem switch
+        {
+            null => null,
+            CountryFileProblem.KeyRefused => "MaxMind refuses the account number and license key",
+            CountryFileProblem.RateLimited => "MaxMind's daily limit is used up",
+            _ => "the file couldn't be downloaded",
+        };
+        await scope.ServiceProvider.GetRequiredService<EventLog>().NoteUpdateAsync(LogWords.Visits, "Country file", reason, ct);
+        await scope.ServiceProvider.GetRequiredService<ArkosDbContext>().SaveChangesAsync(ct);
+        return null;
     }
 
     private async Task<CountryFileProblem?> UseSavedAsync(CancellationToken ct)

@@ -172,7 +172,7 @@ public static class VisitEndpoints
     private static string PostgresFormat(string unit) => unit switch { "hour" => "YYYY-MM-DD\"T\"HH24:MI", "hourOfDay" => "HH24:MI", "day" => "YYYY-MM-DD", _ => "YYYY-MM" };
 
     /// <summary>The time zone the browser named, such as "Asia/Yerevan". Anything else counts as UTC.</summary>
-    private static TimeZoneInfo ZoneOf(string? id) => id is { Length: > 0 and <= 64 } && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId ? zone : TimeZoneInfo.Utc;
+    public static TimeZoneInfo ZoneOf(string? id) => id is { Length: > 0 and <= 64 } && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId ? zone : TimeZoneInfo.Utc;
 
     private static DateTime Local(DateTime utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
 
