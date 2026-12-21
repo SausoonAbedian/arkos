@@ -27,6 +27,8 @@ public sealed partial class LogKeeper(
     private static readonly TimeSpan CheckSizeEvery = TimeSpan.FromHours(24);
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
+    // Never disposed: where two things stop the site at once, as its tests do, StopAsync can still be using it while the
+    // site's parts are thrown away. A SemaphoreSlim that nobody asks for its wait handle holds nothing to free.
     private readonly SemaphoreSlim _one = new(1, 1);
     private readonly List<LogEntry> _waiting = [];
     private readonly DateTimeOffset _startedAt = clock.GetUtcNow();
@@ -152,12 +154,6 @@ public sealed partial class LogKeeper(
         {
             _one.Release();
         }
-    }
-
-    public override void Dispose()
-    {
-        _one.Dispose();
-        base.Dispose();
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
