@@ -1,5 +1,5 @@
 import { devices, type Cookie } from "@playwright/test";
-import { createAccount, signIn, type Account } from "./admin-account";
+import { codeFor, createAccount, signIn, type Account } from "./admin-account";
 import { expect, test, type Page } from "./browser";
 
 // These create an account and change content, so they only ever run against the local test copy of the site.
@@ -87,7 +87,7 @@ test("the menu stands beside every area in two groups, stays in view, and folds 
   await openAdmin(page, "visits");
   const menu = page.getByRole("navigation", { name: "Admin" });
   await expect(menu.getByRole("heading")).toHaveText(["Site", "Running"]);
-  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Trackers", "Logs"]);
+  await expect(menu.getByRole("link")).toHaveText(["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Trackers", "Logs", "Backups"]);
   await expect(menu.getByRole("link", { name: "Visits" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Visits");
 
@@ -793,4 +793,129 @@ test("the log lists what happened with the newest first, for a range down to the
   const table = page.getByRole("table");
   expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a backup is made, downloaded, opened with its key and put back, and nothing is replaced without the key and the code", async ({ page }) => {
+  test.slow();
+  await openAdmin(page, "backups");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Backups");
+  const box = page.getByRole("dialog");
+  const rows = page.getByRole("table").getByRole("row");
+  const contact = () => page.evaluate(async () => ((await (await fetch("/api/contact")).json()) as { email: string | null }).email);
+  const bytes = async (download: Promise<import("@playwright/test").Download>) => {
+    const saved = await download;
+    return { name: saved.suggestedFilename(), content: Buffer.concat((await (await saved.createReadStream()).toArray()) as Buffer[]) };
+  };
+
+  // Backups start with a key. It is made in the browser, shown once, and has to be pasted back before anything starts.
+  await expect(page.getByRole("heading", { name: "Backups start with a backup key" })).toBeVisible();
+  await page.getByRole("button", { name: "Create the backup key" }).click();
+  await expect(box.getByTestId("backup-key")).toHaveText(/^AGE-SECRET-KEY-PQ-1[A-Z0-9]{58}$/);
+  const key = (await box.getByTestId("backup-key").textContent())!;
+  const startBackups = box.getByRole("button", { name: "Start the backups" });
+  await expect(startBackups).toBeDisabled();
+  await box.getByLabel("Paste the key here, to show that it is saved").fill("AGE-SECRET-KEY-PQ-1NOTTHEKEY");
+  await expect(box.getByText("That isn't the key above.")).toBeVisible();
+  await expect(startBackups).toBeDisabled();
+  await box.getByLabel("Paste the key here, to show that it is saved").fill(key);
+  await startBackups.click();
+  await expect(box).toBeHidden();
+  await expect(page.getByText("No backup yet")).toBeVisible();
+  await expect(page.getByText("Backups will be listed here.")).toBeVisible();
+
+  // One press makes a backup, which then stands in the list.
+  await page.getByRole("button", { name: "Back up now" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByText(/^Last good backup: today, \d\d:\d\d$/)).toBeVisible();
+  await expect(rows.nth(1)).toContainText("You");
+  await expect(rows.nth(1)).toContainText(/\d (KB|MB)/);
+
+  // The stored file is locked: it shows nothing of what it holds. The key opens it, here in the browser, and a wrong key doesn't.
+  await rows.nth(1).getByRole("button", { name: /^Download the backup of/ }).click();
+  const locked = await bytes((async () => {
+    const download = page.waitForEvent("download");
+    await box.getByRole("button", { name: "Download the locked file" }).click();
+    return download;
+  })());
+  expect(locked.name).toMatch(/^arkos-backup-\d{8}-\d{6}\.zip\.age$/);
+  expect(locked.content.subarray(0, 21).toString()).toBe("age-encryption.org/v1");
+  expect(locked.content.includes("ContentPages")).toBe(false);
+  const openedZip = box.getByRole("button", { name: "Download the opened zip" });
+  await expect(openedZip).toBeDisabled();
+  await box.getByLabel("Backup key").fill(`AGE-SECRET-KEY-PQ-1${"Q".repeat(58)}`);
+  await openedZip.click();
+  await expect(box.getByText("This key doesn't open this backup.")).toBeVisible();
+  await box.getByLabel("Backup key").fill(key);
+  const zip = await bytes((async () => {
+    const download = page.waitForEvent("download");
+    await openedZip.click();
+    return download;
+  })());
+  expect(zip.name).toBe(locked.name.replace(/\.age$/, ""));
+  expect(zip.content.subarray(0, 2).toString()).toBe("PK");
+  expect(zip.content.includes("tables/ContentPages.csv")).toBe(true);
+  expect(zip.content.includes("backup.json")).toBe(true);
+  // The account and the keys that sign it in are never in a backup.
+  expect(zip.content.includes("AspNet")).toBe(false);
+  expect(zip.content.includes("DataProtection")).toBe(false);
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toBeHidden();
+
+  // The site changes after the backup.
+  const before = await contact();
+  await page.evaluate(() =>
+    fetch("/api/admin/contact", { method: "PUT", headers: { "X-Arkos-Admin": "1", "Content-Type": "application/json" }, body: JSON.stringify({ email: "changed@example.test", linkedIn: null, gitHub: null }) }),
+  );
+  expect(await contact()).toBe("changed@example.test");
+
+  // A restore needs the key, to open the backup, and the authenticator's code, asked again. A wrong code replaces nothing.
+  await rows.nth(1).getByRole("button", { name: /^Restore the backup of/ }).click();
+  const replaceContent = box.getByRole("button", { name: "Replace the site's content" });
+  await expect(box.getByText("A backup of the site as it is now is made, so this can be taken back.")).toBeVisible();
+  await expect(replaceContent).toBeDisabled();
+  await box.getByLabel("Code from your authenticator app").fill(codeFor(account.key));
+  await expect(replaceContent).toBeDisabled();
+  await box.getByLabel("Backup key").fill(key);
+  await expect(box.getByText(/^Made on .+ by version .+, with \d+ photos?\./)).toBeVisible({ timeout: 20_000 });
+  await box.getByLabel("Code from your authenticator app").fill("000000");
+  await replaceContent.click();
+  await expect(box.getByText(/^That code isn't right\./)).toBeVisible();
+  expect(await contact()).toBe("changed@example.test");
+  await box.getByLabel("Code from your authenticator app").fill(codeFor(account.key));
+  await replaceContent.click();
+  await expect(box).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "The site's content was replaced with the backup of" })).toBeVisible({ timeout: 30_000 });
+  expect(await contact()).toBe(before);
+  // The site as it was before the restore is kept too, and the admin is still signed in.
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("Before a restore");
+  await page.reload();
+  await expect(rows).toHaveCount(3);
+
+  // A file from the computer: an opened zip needs no key, and anything else is not taken.
+  await page.getByRole("button", { name: "Restore from a file" }).click();
+  await box.locator("input[type=file]").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a backup") });
+  await expect(box.getByRole("alert").filter({ hasText: "This is not a backup file." })).toBeVisible();
+  await box.locator("input[type=file]").setInputFiles({ name: zip.name, mimeType: "application/zip", buffer: zip.content });
+  await expect(box.getByText("This file is opened already, so it needs no key.")).toBeVisible();
+  await expect(box.getByText(/^Made on .+ by version .+, with \d+ photos?\./)).toBeVisible({ timeout: 20_000 });
+  await expect(box.getByLabel("Backup key")).toBeHidden();
+  await box.getByRole("button", { name: "Cancel" }).click();
+  await expect(box).toBeHidden();
+
+  // In a window under 800 px the table keeps its columns and scrolls sideways by itself.
+  await page.setViewportSize({ width: 600, height: 800 });
+  const table = page.getByRole("table");
+  expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // All of it is in the log, and the key itself never is.
+  await page.goto("/admin#logs");
+  const log = page.getByRole("table");
+  for (const line of ["Backup key changed", "Backup made", "Backup downloaded", "Wrong code for a restore or key change", "Backup made automatically", "Content replaced"]) {
+    await expect(log.getByRole("row").filter({ hasText: line }).first()).toBeVisible();
+  }
+  await expect(log.getByRole("row").filter({ hasText: "Content replaced" })).toContainText(/backup of \d{4}-\d\d-\d\d \d\d:\d\d UTC, version .+, from the list; \d+ log entr(y|ies) added/);
+  await expect(log).not.toContainText("AGE-SECRET-KEY");
 });

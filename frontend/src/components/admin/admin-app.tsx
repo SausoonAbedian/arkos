@@ -1,11 +1,12 @@
 "use client";
 
-import { ChartColumn, FileText, FolderGit2, History, House, LogOut, Mail, RefreshCw, ScrollText, UserRound, type LucideIcon } from "lucide-react";
+import { ChartColumn, DatabaseBackup, FileText, FolderGit2, History, House, LogOut, Mail, RefreshCw, ScrollText, UserRound, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { adminFetch, AdminError } from "@/lib/admin-api";
 import { AboutEditor } from "./about-editor";
+import { BackupsPanel } from "./backups-panel";
 import { ChangelogEditor } from "./changelog-editor";
 import { ContactForm } from "./contact-form";
 import { HomeForm } from "./home-form";
@@ -42,6 +43,7 @@ const MENU: { group: string; areas: Area[] }[] = [
       { id: "visits", label: "Visits", icon: ChartColumn, view: <VisitsPanel /> },
       { id: "trackers", label: "Trackers", icon: RefreshCw, view: <TrackersPanel /> },
       { id: "logs", label: "Logs", icon: ScrollText, view: <LogsPanel /> },
+      { id: "backups", label: "Backups", icon: DatabaseBackup, view: <BackupsPanel /> },
     ],
   },
 ];

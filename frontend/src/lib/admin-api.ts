@@ -42,13 +42,23 @@ export async function showChanges(): Promise<string> {
   return response?.ok ? "Visitors see it now." : "Visitors see it within a minute.";
 }
 
+/** A file from the admin API, kept in the browser. */
+export async function adminBlob(path: string): Promise<Blob> {
+  return (await send(path)).blob();
+}
+
+/** Hands a file to the browser to save under a name. */
+export function saveFile(file: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
 /** Saves a file from the admin API, under the name the API gives it. */
 export async function downloadFile(path: string) {
   const response = await send(path);
   const name = response.headers.get("Content-Disposition")?.match(/filename\*=UTF-8''([^;]+)/)?.[1];
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(await response.blob());
-  link.download = name ? decodeURIComponent(name) : "resume";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  saveFile(await response.blob(), name ? decodeURIComponent(name) : "resume");
 }
