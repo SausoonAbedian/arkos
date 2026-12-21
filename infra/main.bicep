@@ -46,6 +46,7 @@ var unique = uniqueString(resourceGroup().id)
 var roles = {
   contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c'
   identityOperator: 'f1a07417-d97a-45cb-824c-7a7467783830'
+  monitoringReader: '43d0d8ad-25c7-4714-9337-8ba259a9fe05'
   vaultAdministrator: '00482a5a-887f-4fb3-b363-3b7fe8e74483'
   vaultCrypto: '12338af0-0e69-4776-bea7-57ae8d297424'
   vaultReader: '4633458b-17de-408a-b874-0445c86b69e6'
@@ -242,6 +243,9 @@ resource apps 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
+// What each of the two apps may use. Admin's Performance page shows the processor and the memory in % of it.
+var appSize = { cores: '0.25', gigabytes: '0.5' }
+
 var vaultSecrets = concat(
   [
     { name: 'database', keyVaultUrl: vault::database.properties.secretUri, identity: site.id }
@@ -263,6 +267,13 @@ var apiSettings = concat(
     // Which identity the API uses to open Key Vault.
     { name: 'AZURE_CLIENT_ID', value: site.properties.clientId }
     { name: 'ForwardedHeaders__Limit', value: string(forwardedHeadersLimit) }
+    // Where Azure measures the site, for Admin's Performance page. The two apps are named here, not referenced, because
+    // these settings are part of one of them.
+    { name: 'Performance__Website', value: resourceId('Microsoft.App/containerApps', 'arkos-web') }
+    { name: 'Performance__Api', value: resourceId('Microsoft.App/containerApps', 'arkos-api') }
+    { name: 'Performance__Database', value: postgres.id }
+    { name: 'Performance__Cores', value: appSize.cores }
+    { name: 'Performance__MemoryGigabytes', value: appSize.gigabytes }
   ],
   countries
     ? [
@@ -299,7 +310,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: 'api'
           image: apiImage
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+          resources: { cpu: json(appSize.cores), memory: '${appSize.gigabytes}Gi' }
           env: apiSettings
           probes: [
             // It brings the database up to date as it starts, which can take a while the first time.
@@ -355,7 +366,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: 'web'
           image: webImage
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+          resources: { cpu: json(appSize.cores), memory: '${appSize.gigabytes}Gi' }
           env: [
             { name: 'BACKEND_URL', value: 'http://${api.name}' }
             { name: 'HSTS_SECONDS', value: string(hstsSeconds) }
@@ -367,6 +378,38 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
       ]
       scale: { minReplicas: keepWebAwake ? 1 : 0, maxReplicas: 1 }
     }
+  }
+}
+
+// ---- The API reads how the site is doing, for Admin's Performance page: the numbers of these three, and nothing else
+
+resource siteMeasuresApi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: api
+  name: guid(api.id, site.id, roles.monitoringReader)
+  properties: {
+    principalId: site.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
+  }
+}
+
+resource siteMeasuresWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: web
+  name: guid(web.id, site.id, roles.monitoringReader)
+  properties: {
+    principalId: site.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
+  }
+}
+
+resource siteMeasuresDatabase 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: postgres
+  name: guid(postgres.id, site.id, roles.monitoringReader)
+  properties: {
+    principalId: site.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
   }
 }
 

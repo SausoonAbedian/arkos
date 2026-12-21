@@ -57,7 +57,7 @@ cd backend && dotnet test
 cd frontend && npm test
 ```
 
-The browser tests need the site running with a made-up GitHub and LeetCode:
+The browser tests need the site running with a made-up GitHub, LeetCode and Azure Monitor:
 
 ```
 docker compose -f compose.yaml -f compose.test.yaml up --build --wait

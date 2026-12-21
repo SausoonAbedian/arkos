@@ -2,9 +2,11 @@ using System.Net.Http.Json;
 using Arkos.Api.Admin;
 using Arkos.Api.Data;
 using Arkos.Api.Logs;
+using Arkos.Api.Performance;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
 using Arkos.IntegrationTests;
+using Azure.Core;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -167,6 +169,9 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
                 services.AddHttpClient<GitHubClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 services.AddHttpClient(CountryFileUpdater.ClientName).ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 services.AddHttpClient<LeetCodeClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
+                services.AddHttpClient<AzureNumbers>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
+                // No test signs in to the real Azure, whatever is installed on the machine that runs it.
+                services.AddSingleton<TokenCredential>(new TestIdentity());
                 if (clock is not null)
                 {
                     services.AddSingleton(clock);

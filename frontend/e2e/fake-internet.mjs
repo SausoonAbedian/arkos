@@ -1,5 +1,7 @@
-// Answers like GitHub and LeetCode, with made-up work. The test copy of the site talks to this instead of to them.
+// Answers like GitHub, LeetCode and Azure Monitor, with made-up work and numbers. The test copy of the site talks to this
+// instead of to them.
 import { createServer } from "node:http";
+import { azure } from "./fake-azure.mjs";
 
 const repository = (id, name, description, pushed) => ({
   id, name, description, html_url: `https://github.com/ani-example/${name}`, homepage: null, stargazers_count: id, forks_count: 0,
@@ -46,6 +48,8 @@ createServer(async (request, response) => {
     for await (const chunk of request) chunks.push(chunk);
     return send({ data: leetCode(JSON.parse(Buffer.concat(chunks)), (request.headers.cookie ?? "").includes(`LEETCODE_SESSION=${SESSION};`)) });
   }
+  const numbers = azure(new URL(request.url, "http://fake"));
+  if (numbers) return send(numbers.body, numbers.status);
   if (path === "/users/ani-example/repos") return send(REPOSITORIES);
   const language = path.match(/^\/repos\/ani-example\/([\w-]+)\/languages$/);
   return language ? send(LANGUAGES[language[1]] ?? {}) : send({ message: "Not Found" }, 404);
