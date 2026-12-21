@@ -1,5 +1,6 @@
 import { devices, type Cookie } from "@playwright/test";
 import { codeFor, createAccount, freshCode, signIn, type Account } from "./admin-account";
+import { DRAFTED_NOTES } from "../src/content/changelog-drafts";
 import { expect, test, type Page } from "./browser";
 
 // These create an account and change content, so they only ever run against the local test copy of the site.
@@ -524,7 +525,8 @@ test("a note written in Admin shows on the changelog's page, the homepage card a
   await page.getByRole("button", { name: "Add the drafted note for 1.0.0" }).click();
   await expect(page.getByLabel("Version number")).toHaveValue("1.0.0");
   await expect(page.getByLabel("Date it went live")).toHaveValue("2026-12-19");
-  await expect(page.getByLabel("What it is about")).toHaveCount(6);
+  // As many changes as the note was drafted with, however many that is by now.
+  await expect(page.getByLabel("What it is about")).toHaveCount(DRAFTED_NOTES.find(({ number }) => number === "1.0.0")!.changes.length);
   await expect(page.getByRole("button", { name: "Add the drafted note for 1.0.0" })).toHaveCount(0);
 
   // One written by hand. Without a date it stays off the site, whatever is published.
