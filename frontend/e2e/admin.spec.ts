@@ -349,11 +349,25 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();
-  // The three changes are saved one after another, and "Saved" already shows after the first.
+  // The changes are saved one after another, and "Saved" may still be there from an earlier one.
   await expect(async () => {
     await visitor.goto("/");
     await expect(visitor.locator("#projects").getByRole("heading", { level: 3 })).toHaveText(["route-planner", "ledger"], { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
+  // Two quick moves while saving is slow: the last one stands, here and on the site.
+  let slow = true;
+  await page.route("**/api/admin/projects", async (route) => {
+    if (route.request().method() === "PUT" && slow) {
+      slow = false;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    await route.continue();
+  });
+  const order = () => page.evaluate(async () => ((await (await fetch("/api/admin/projects")).json()) as { name: string; position: number | null }[]).filter(({ position }) => position !== null).sort((a, b) => a.position! - b.position!).map(({ name }) => name));
+  await page.getByRole("button", { name: "Move ledger up" }).click();
+  await page.getByRole("button", { name: "Move route-planner up" }).click();
+  await page.waitForTimeout(3000);
+  expect(await order()).toEqual(["route-planner", "ledger"]);
   // Languages arrive a moment after a project is added.
   await expect(async () => {
     await visitor.goto("/projects");
