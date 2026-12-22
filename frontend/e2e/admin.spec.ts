@@ -866,6 +866,23 @@ test("what is typed while publishing isn't called published", async ({ page }) =
   await expect(page.getByText("Draft saved · Visitors see this version")).toBeVisible({ timeout: 10_000 });
 });
 
+test("the save bar covers the text that scrolls under it", async ({ page }) => {
+  for (const area of ["resume", "about", "changelog"]) {
+    await openAdmin(page, area);
+    const bar = page.getByRole("status").filter({ hasText: "Draft saved" }).locator("..");
+    await expect(bar).toHaveCSS("position", "sticky");
+    await expect(bar).toHaveCSS("opacity", "1");
+    // Drawn on a canvas, because a browser can write the same color in many ways. 255 is fully solid.
+    const solid = await bar.evaluate((element) => {
+      const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+      context.fillStyle = getComputedStyle(element).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return context.getImageData(0, 0, 1, 1).data[3];
+    });
+    expect(solid, area).toBe(255);
+  }
+});
+
 test("two windows can't overwrite each other", async ({ page, context }) => {
   await openAdmin(page);
   const other = await context.newPage();
