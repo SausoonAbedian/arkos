@@ -166,7 +166,7 @@ export function NumbersByNumber({ point, className = "" }: { point: Point; class
         <tr>
           <td />
           {PARTS.map((part) => (
-            <th key={part} scope="col" className="pb-1.5 pl-3 text-right text-[0.8125rem] font-normal whitespace-nowrap text-ash">
+            <th key={part} scope="col" className="pb-1.5 pl-1.5 text-right text-[0.8125rem] font-normal whitespace-nowrap text-ash">
               <Swatch color={PART[part].color} />
               {PART[part].name}
             </th>
@@ -180,7 +180,7 @@ export function NumbersByNumber({ point, className = "" }: { point: Point; class
               {name}
             </th>
             {PARTS.map((part) => (
-              <td key={part} className="border-t border-gold/15 py-1.5 pl-3 text-right whitespace-nowrap">
+              <td key={part} className="border-t border-gold/15 py-1.5 pl-1.5 text-right whitespace-nowrap">
                 {shown(key, valueOf(point, part, key))}
               </td>
             ))}
