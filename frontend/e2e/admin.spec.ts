@@ -66,15 +66,13 @@ test("signing in takes the password and then a code, survives a reload, and sign
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
-test("a phone is turned away from Admin, by its page and by its API", async ({ browser }) => {
+test("a phone gets the same sign-in as a computer, and nothing of Admin before it", async ({ browser }) => {
   const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
   await phone.goto("/admin");
-  await expect(phone.getByRole("heading", { name: "Admin is for a computer" })).toBeVisible();
-  await expect(phone.getByLabel("Email")).toHaveCount(0);
-  await expect(phone.getByRole("link", { name: "Go to the homepage" })).toHaveAttribute("href", "/");
-  expect(await phone.evaluate(async () => (await fetch("/api/admin/session")).status)).toBe(403);
-  // Everything else answers a phone as before.
-  expect(await phone.evaluate(async () => (await fetch("/api/content/about")).status)).not.toBe(403);
+  await expect(phone.getByLabel("Email")).toBeVisible();
+  await expect(phone.getByLabel("Password")).toBeVisible();
+  await expect(phone.getByRole("navigation", { name: "Admin" })).toHaveCount(0);
+  expect(await phone.evaluate(async () => (await fetch("/api/admin/session", { headers: { "X-Arkos-Admin": "1" } })).status)).toBe(401);
   await phone.context().close();
 });
 
@@ -908,7 +906,7 @@ test("the log lists what happened with the newest first, for a range down to the
   await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
   const rows = page.getByRole("table").getByRole("row");
   const row = (event: string) => rows.filter({ hasText: event });
-  const total = page.getByText(/^[\d,]+ entr(y|ies)$/);
+  const total = page.getByText(/^[\d,]+ entr(y|ies)$/).filter({ visible: true });
   const file = page.getByRole("button", { name: "Download as CSV" });
 
   // Fifty at a time, until everything the tests before this one did is on the page.
@@ -959,12 +957,62 @@ test("the log lists what happened with the newest first, for a range down to the
   await page.reload();
   await expect(rows.nth(1)).toContainText("Log file downloaded");
 
-  // Admin isn't made for phones: in a window under 800 px the table keeps its columns and scrolls sideways by itself.
-  await page.setViewportSize({ width: 600, height: 800 });
+  // In a window under 800 px the table keeps its columns and scrolls sideways by itself. Phones get another layout, tested below.
+  await page.setViewportSize({ width: 700, height: 800 });
   await expect(rows.nth(1)).toBeVisible();
   const table = page.getByRole("table");
   expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("on a phone every page fits, a block of the resume opens right under the folded list, and the log shows what happened", async ({ browser }) => {
+  const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await openAdmin(phone, "home");
+  const menu = phone.getByRole("navigation", { name: "Admin" });
+  const areas = ["Homepage", "Resume", "About", "Projects", "Changelog", "Contact", "Visits", "Performance", "Trackers", "Logs", "Backups"];
+  for (const area of areas) {
+    await phone.getByRole("button", { name: "Menu" }).tap();
+    await menu.getByRole("link", { name: area }).tap();
+    await expect(phone.getByRole("heading", { level: 1 })).toHaveText(`Admin: ${area}`);
+    await expect(menu).toBeHidden();
+    await phone.waitForLoadState("networkidle");
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth), area).toBe(0);
+  }
+
+  await phone.goto("/admin#resume");
+  const picker = phone.getByRole("button", { name: /^Blocks: / });
+  const list = phone.getByRole("navigation", { name: "Blocks" });
+  await expect(picker).toHaveText("Blocks: Top of the page");
+  await expect(list).toBeHidden();
+  await picker.tap();
+  // The last one is the furthest from its form.
+  const block = list.getByRole("button").last();
+  const name = (await block.textContent())!;
+  await block.tap();
+  await expect(list).toBeHidden();
+  await expect(picker).toHaveText(`Blocks: ${name}`);
+  await expect(phone.getByRole("heading", { level: 2, name, exact: true })).toBeInViewport();
+
+  // A tap on a bar shows its numbers, and they stay after the finger is gone.
+  await phone.goto("/admin#visits");
+  const bars = phone.getByRole("slider");
+  await bars.locator("> *").last().tap();
+  await expect(bars).toHaveAttribute("aria-valuetext", /: \d+/);
+
+  await phone.goto("/admin#logs");
+  await expect(phone.getByRole("table")).toBeHidden();
+  const today = phone.getByRole("region", { name: "Today" });
+  await expect(today.getByRole("listitem").first()).toContainText(/\d\d:\d\d/);
+  await phone.getByRole("button", { name: "Everything" }).tap();
+  while (await phone.getByRole("button", { name: "Show more" }).isVisible()) {
+    const before = await phone.getByRole("listitem").count();
+    await phone.getByRole("button", { name: "Show more" }).tap();
+    await expect.poll(() => phone.getByRole("listitem").count()).toBeGreaterThan(before);
+  }
+  const failed = phone.getByRole("listitem").filter({ hasText: "Sign-in failed" }).last();
+  await expect(failed).toContainText("Sign-in, wrong password");
+  await expect(failed.getByRole("img", { name: "Warning" })).toBeVisible();
+  await phone.context().close();
 });
 
 test("a backup is made, downloaded, opened with its key and put back, and nothing is replaced without the key and the code", async ({ page }) => {
@@ -1081,8 +1129,12 @@ test("a backup is made, downloaded, opened with its key and put back, and nothin
   await box.getByRole("button", { name: "Cancel" }).click();
   await expect(box).toBeHidden();
 
-  // In a window under 800 px the table keeps its columns and scrolls sideways by itself.
-  await page.setViewportSize({ width: 600, height: 800 });
+  // A phone has a list in place of the table, with the same buttons. A window a little wider scrolls the table sideways.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByRole("table")).toBeHidden();
+  await expect(page.getByRole("list", { name: "Backups, newest first" }).getByRole("button", { name: /^Restore the backup of/ })).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 700, height: 800 });
   const table = page.getByRole("table");
   expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

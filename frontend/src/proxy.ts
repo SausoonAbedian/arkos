@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { backendUrl } from "@/lib/backend";
-import { isPhone } from "@/lib/phone";
 
 /** Browsers only ever talk to this site; /api calls are passed on to the backend. */
 export function proxy(request: NextRequest) {
@@ -9,8 +8,6 @@ export function proxy(request: NextRequest) {
 
 function answer(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  // Admin is for a computer. Its page says so on a phone, and its API doesn't answer one.
-  if (pathname.startsWith("/api/admin/") && isPhone(request.headers.get("user-agent"))) return new NextResponse(null, { status: 403 });
   if (pathname.startsWith("/api/")) {
     // The address the browser really asked for, in place of anything a page wrote there itself. Staging's automatic
     // sign-in (AutomaticSignIn.cs) goes by it.
