@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { addMonths, hourName, isRange, longDay, monthDays, monthName, percent, presets, sameRange, type NamedCount, type Range } from "@/lib/visits";
 import { fieldStyle } from "./ui";
 import { Swatch } from "./visits-chart";
@@ -140,6 +140,18 @@ export function TickList({ title, counts, ticked, name, empty, onToggle, colorOf
       ? counts.filter((line) => name(line.name).toLowerCase().includes(wanted))
       : counts.filter((line, i) => all || i < AT_FIRST || ticked.has(line.name) || i === counts.length - 1);
 
+  // A line that goes away under the pointer never tells that the pointer left it.
+  const pointed = useRef<string>(undefined);
+  const point = (key: string | undefined) => {
+    pointed.current = key;
+    onPoint?.(key);
+  };
+  useEffect(() => {
+    if (pointed.current === undefined || lines.some((line) => line.name === pointed.current)) return;
+    pointed.current = undefined;
+    onPoint?.(undefined);
+  }, [lines, onPoint]);
+
   return (
     <section aria-labelledby={heading} className="mt-5">
       <h2 id={heading} className="mb-1.5 font-sans text-[0.8125rem] font-medium text-ash">
@@ -165,8 +177,8 @@ export function TickList({ title, counts, ticked, name, empty, onToggle, colorOf
             role="checkbox"
             aria-checked={ticked.has(key)}
             onClick={() => onToggle(key)}
-            onPointerEnter={() => onPoint?.(key)}
-            onPointerLeave={() => onPoint?.(undefined)}
+            onPointerEnter={() => point(key)}
+            onPointerLeave={() => point(undefined)}
             className="group relative grid w-full grid-cols-[1.125rem_minmax(0,1fr)_auto_2.5rem] items-center gap-2.5 px-1 py-1.5 text-left text-sm -outline-offset-2 transition-colors hover:bg-white/5"
           >
             <span className="grid size-4.5 place-items-center border-[1.5px] border-[#8d877a] text-[#17130a] group-aria-checked:border-amber group-aria-checked:bg-amber">
