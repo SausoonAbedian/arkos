@@ -67,7 +67,7 @@ app.MapTrackedPages();
 app.MapVisits();
 app.MapTexts();
 
-var admin = app.MapAdmin();
+var admin = app.MapAdmin(AutomaticSignIn.IsOn(app.Configuration));
 admin.MapAdminContent();
 admin.MapAdminPhotos();
 admin.MapAdminResume();

@@ -21,7 +21,7 @@ public static class AdminEndpoints
 
     private const int LongestInput = 256;
 
-    public static RouteGroupBuilder MapAdmin(this IEndpointRouteBuilder app)
+    public static RouteGroupBuilder MapAdmin(this IEndpointRouteBuilder app, bool automaticSignIn)
     {
         var all = app.MapGroup("/api/admin").AddEndpointFilter(async (context, next) =>
         {
@@ -34,6 +34,10 @@ public static class AdminEndpoints
 
         all.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SecuritySetup.SignInLimit);
         all.MapPost("/sign-in/code", EnterCodeAsync).RequireRateLimiting(SecuritySetup.SignInLimit);
+        if (automaticSignIn)
+        {
+            all.MapAutomaticSignIn();
+        }
 
         var signedIn = all.MapGroup("").RequireAuthorization();
         signedIn.MapGet("/session", (HttpContext http) => new SessionResponse(http.User.Identity!.Name!));
