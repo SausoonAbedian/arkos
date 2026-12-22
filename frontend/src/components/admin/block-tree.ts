@@ -52,6 +52,22 @@ export function insertBlock(blocks: Block[], added: Block, place: Place, targetI
   });
 }
 
+/**
+ * Puts a removed block back where it stood in `before`, the blocks as they were, and leaves everything that changed since as it is.
+ * It comes after the nearest neighbour above it that is still there, or first. Without its parent it goes to the end.
+ */
+export function restoreBlock(blocks: Block[], before: Block[], id: string): Block[] {
+  const [removed, parent] = pathTo(before, id).toReversed();
+  if (!removed || findBlock(blocks, id)) return blocks;
+  const above = (parent?.blocks ?? before).slice(0, (parent?.blocks ?? before).findIndex((block) => block.id === id)).map((block) => block.id);
+  const put = (siblings: Block[]) => siblings.toSpliced(siblings.findLastIndex((block) => above.includes(block.id)) + 1, 0, removed);
+  if (!parent) return put(blocks);
+  const depth = pathTo(blocks, parent.id).length;
+  // The parent may be gone, or moved to where this no longer fits in it.
+  if (depth === 0 || depth + height(removed) > MAX_DEPTH) return [...blocks, removed];
+  return updateBlock(blocks, parent.id, (now) => ({ ...now, blocks: put(now.blocks) }));
+}
+
 const height = (block: Block): number => 1 + Math.max(0, ...block.blocks.map(height));
 
 /** Moves a block with everything in it. Returns null if it can't go there: into itself, or too deep. */

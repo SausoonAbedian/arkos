@@ -216,8 +216,13 @@ test("a removed block can be brought back, and blocks can be dragged", async ({ 
   await blocks.getByRole("button", { name: "Projects" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(blocks.getByRole("button", { name: "Projects" })).toBeHidden();
+  // Undo brings back the block, not the page as it was: what was written since stays.
+  await blocks.getByRole("button", { name: "Languages" }).click();
+  await page.getByLabel("Text", { exact: true }).fill("Written after the removal");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(blocks.getByRole("button", { name: "Projects" })).toBeVisible();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Written after the removal");
+  await page.getByLabel("Text", { exact: true }).fill("");
 
   await blocks.getByRole("button", { name: "Skills" }).dragTo(blocks.getByRole("button", { name: "Education" }), { targetPosition: { x: 60, y: 2 } });
   await expect(blocks.getByRole("button")).toHaveText([
@@ -344,11 +349,26 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
   await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();
-  // The three changes are saved one after another, and "Saved" already shows after the first.
+  // The changes are saved one after another, and "Saved" may still be there from an earlier one.
   await expect(async () => {
     await visitor.goto("/");
     await expect(visitor.locator("#projects").getByRole("heading", { level: 3 })).toHaveText(["route-planner", "ledger"], { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
+  // Two quick moves while saving is slow: the last one stands, here and on the site.
+  let slow = true;
+  await page.route("**/api/admin/projects", async (route) => {
+    if (route.request().method() === "PUT" && slow) {
+      slow = false;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Move ledger up" }).click();
+  await page.getByRole("button", { name: "Move route-planner up" }).click();
+  // Long enough for the slow one to arrive, had it not been waited for.
+  await page.waitForTimeout(3000);
+  await page.reload();
+  await expect(page.getByRole("list", { name: "On the site" }).getByRole("listitem")).toHaveText([/^route-planner/, /^ledger/]);
   // Languages arrive a moment after a project is added.
   await expect(async () => {
     await visitor.goto("/projects");
@@ -803,6 +823,49 @@ test("large photos get through, and ones over 10 MB are refused", async ({ page 
   expect(await send(10 * 1024 * 1024 + 10)).toBe(413);
 });
 
+test("text typed right before leaving a page is there on coming straight back, also when saving is slow", async ({ page }) => {
+  await openAdmin(page);
+  const areas = page.getByRole("navigation", { name: "Admin" });
+  const field = page.getByLabel("What you do");
+  await field.waitFor();
+  const before = await field.inputValue();
+  await page.route("**/api/admin/content/resume", async (route) => {
+    if (route.request().method() === "PUT") await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await field.fill("Typed right before leaving");
+  await areas.getByRole("link", { name: "Contact" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Contact");
+  await areas.getByRole("link", { name: "Resume" }).click();
+  await expect(field).toHaveValue("Typed right before leaving");
+  // The next change builds on it, instead of being refused as one from another window.
+  await field.fill(before);
+  await saved(page);
+});
+
+test("what is typed while publishing isn't called published", async ({ page }) => {
+  await openAdmin(page, "about");
+  const role = page.getByLabel("Role").first();
+  await role.waitFor();
+  const before = await role.inputValue();
+  await role.fill("Published words");
+  await saved(page);
+  await page.route("**/api/admin/content/about/publish", async (route) => {
+    const answer = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.fulfill({ response: answer });
+  });
+  const publish = page.getByRole("button", { name: /^Publish/ });
+  await publish.click();
+  await role.fill("Typed while publishing");
+  await expect(page.getByText("Draft saved · Visitors see an older version")).toBeVisible({ timeout: 10_000 });
+  await expect(publish).toBeEnabled();
+  await role.fill(before);
+  await saved(page);
+  await publish.click();
+  await expect(page.getByText("Draft saved · Visitors see this version")).toBeVisible({ timeout: 10_000 });
+});
+
 test("two windows can't overwrite each other", async ({ page, context }) => {
   await openAdmin(page);
   const other = await context.newPage();
@@ -898,6 +961,12 @@ test("the Performance page draws what Azure measured, shows one minute in full, 
   await expect(page.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-expanded", "false");
   await expect(row("Requests")).toHaveText(/Requests\s*412\s*290/);
   await expect(row("Processor")).toHaveText(/Processor\s*98%\s*66%\s*40%/);
+  // On phones, the smallest too, the numbers stay inside their box.
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const table = page.getByRole("table").filter({ visible: true }).first();
+    expect(await table.evaluate((element) => element.getBoundingClientRect().right <= element.parentElement!.getBoundingClientRect().right + 0.5), `at ${width} px`).toBe(true);
+  }
 });
 
 test("the log lists what happened with the newest first, for a range down to the second, and hands it over as a file", async ({ page }) => {

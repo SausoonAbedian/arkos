@@ -8,7 +8,7 @@ import { en } from "@/content/en";
 import { showChanges } from "@/lib/admin-api";
 import { formatDay, inOrder, isDay, KINDS, versionOf } from "@/lib/changelog";
 import { textOf, type Block, type ContentBody } from "@/lib/content";
-import { newBlock, removeBlock, stepBlock, updateBlock, withText } from "./block-tree";
+import { newBlock, removeBlock, restoreBlock, stepBlock, updateBlock, withText } from "./block-tree";
 import { LoadingDraft, SaveBar } from "./save-bar";
 import { Field, IconButton, QuietButton, TextArea } from "./ui";
 import { useDraft, type Problem } from "./use-draft";
@@ -30,8 +30,8 @@ export function ChangelogEditor() {
   const { draft, state, problems, change, publish, load } = useDraft("changelog");
   const [selected, setSelected] = useState<string>();
   const [preview, setPreview] = useState(false);
-  /** What was just taken out, and the page as it was before. */
-  const [removed, setRemoved] = useState<{ text: string; body: ContentBody }>();
+  /** What was just taken out, and how to bring it back into the page as it is by then. */
+  const [removed, setRemoved] = useState<{ text: string; undo: (now: ContentBody) => ContentBody }>();
   const [notice, setNotice] = useState<string>();
   const [publishing, setPublishing] = useState(false);
 
@@ -57,9 +57,16 @@ export function ChangelogEditor() {
   }
 
   function remove(block: Block, text: string) {
-    setRemoved({ text, body: draft!.body });
+    const before = draft!.body.blocks;
+    setRemoved({ text, undo: (now) => ({ ...now, blocks: restoreBlock(now.blocks, before, block.id) }) });
     setBlocks((blocks) => removeBlock(blocks, block.id));
   }
+
+  /** What was taken out here belongs to the version that is given up. */
+  const loadNewer = () => {
+    setRemoved(undefined);
+    void load();
+  };
 
   async function makePublic() {
     setPublishing(true);
@@ -72,7 +79,7 @@ export function ChangelogEditor() {
 
   return (
     <div>
-      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={load} onPublish={makePublic}>
+      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={loadNewer} onPublish={makePublic}>
         <QuietButton
           disabled={versions.length === 0}
           onClick={() => {
@@ -91,7 +98,7 @@ export function ChangelogEditor() {
             {removed.text}
             <QuietButton
               onClick={() => {
-                change(() => removed.body);
+                change(removed.undo);
                 setRemoved(undefined);
               }}
             >
