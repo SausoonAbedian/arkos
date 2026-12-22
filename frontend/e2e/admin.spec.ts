@@ -363,11 +363,12 @@ test("projects are picked and ordered in Admin, and shown on the site", async ({
     }
     await route.continue();
   });
-  const order = () => page.evaluate(async () => ((await (await fetch("/api/admin/projects")).json()) as { name: string; position: number | null }[]).filter(({ position }) => position !== null).sort((a, b) => a.position! - b.position!).map(({ name }) => name));
   await page.getByRole("button", { name: "Move ledger up" }).click();
   await page.getByRole("button", { name: "Move route-planner up" }).click();
+  // Long enough for the slow one to arrive, had it not been waited for.
   await page.waitForTimeout(3000);
-  expect(await order()).toEqual(["route-planner", "ledger"]);
+  await page.reload();
+  await expect(page.getByRole("list", { name: "On the site" }).getByRole("listitem")).toHaveText([/^route-planner/, /^ledger/]);
   // Languages arrive a moment after a project is added.
   await expect(async () => {
     await visitor.goto("/projects");
