@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { exportPath, fieldValue, instant, lastDays, logsPath, problemWith, shownTime } from "./logs";
+import { byDay, exportPath, fieldValue, instant, lastDays, logsPath, problemWith, shownClock, shownTime, type Entry } from "./logs";
 
 test("a ready range counts back from now, to the second, and Everything has no start", () => {
   const now = new Date(2026, 11, 21, 15, 10, 7);
@@ -39,4 +39,14 @@ test("a time shows with its seconds, on the clock of the time zone", () => {
   expect(shownTime("2026-12-21T11:02:48Z", "Asia/Yerevan")).toBe("21 Dec 2026, 15:02:48");
   expect(shownTime("2026-12-20T20:00:05Z", "Asia/Yerevan")).toBe("21 Dec 2026, 00:00:05");
   expect(shownTime("2026-07-01T12:00:00Z", "Europe/Berlin")).toBe("1 Jul 2026, 14:00:00");
+});
+
+test("entries stand under their day, on the clock of the time zone", () => {
+  const entry = (id: string, at: string): Entry => ({ id, at, level: "info", area: "Trackers", event: "Refreshed", details: "" });
+  const entries = [entry("d", "2026-12-21T20:30:00Z"), entry("c", "2026-12-21T19:30:00Z"), entry("b", "2026-12-21T05:00:00Z"), entry("a", "2026-12-19T05:00:00Z")];
+  const days = byDay(entries, "Asia/Yerevan", new Date("2026-12-22T10:00:00Z"));
+  // Half past eight in the evening in UTC is already the next day in Yerevan.
+  expect(days.map(({ day, entries }) => [day, entries.map(({ id }) => id).join("")])).toEqual([["Today", "d"], ["Yesterday", "cb"], ["19 Dec 2026", "a"]]);
+  expect(byDay([], "Asia/Yerevan")).toEqual([]);
+  expect(shownClock(entries[0].at, "Asia/Yerevan")).toBe("00:30");
 });

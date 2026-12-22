@@ -62,4 +62,26 @@ export function shownTime(at: string | Date, timeZone?: string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone }).format(new Date(at));
 }
 
+/** "15:02", for a list that says the day above its entries. */
+export function shownClock(at: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(at));
+}
+
+/** The entries in the order they came, under "Today", "Yesterday" or "20 Dec 2026", on the device's clock unless a time zone is named. */
+export function byDay(entries: Entry[], timeZone?: string, now = new Date()): { day: string; entries: Entry[] }[] {
+  const format = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
+  const today = format.format(now);
+  // Noon of the calendar's day before: 24 hours back can miss it where the clock was just changed.
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(now).split("-").map(Number);
+  const yesterday = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(Date.UTC(year, month - 1, day - 1, 12));
+  const days: { day: string; entries: Entry[] }[] = [];
+  for (const entry of entries) {
+    const date = format.format(new Date(entry.at));
+    const name = date === today ? "Today" : date === yesterday ? "Yesterday" : date;
+    if (days.at(-1)?.day === name) days.at(-1)!.entries.push(entry);
+    else days.push({ day: name, entries: [entry] });
+  }
+  return days;
+}
+
 export const LEVEL_NAMES: Record<Level, string> = { warning: "Warning", important: "Important", info: "Info" };

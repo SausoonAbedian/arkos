@@ -3,7 +3,7 @@
 import { Download, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { adminFetch, downloadFile } from "@/lib/admin-api";
-import { exportPath, lastDays, LEVEL_NAMES, logsPath, NEARLY_FULL, problemWith, QUICK, shownTime, type Entry, type Logs, type Range } from "@/lib/logs";
+import { byDay, exportPath, lastDays, LEVEL_NAMES, logsPath, NEARLY_FULL, problemWith, QUICK, shownClock, shownTime, type Entry, type Logs, type Range } from "@/lib/logs";
 import { deviceZone } from "@/lib/visits";
 import { fieldStyle, QuietButton } from "./ui";
 
@@ -134,8 +134,9 @@ export function LogsPanel() {
           <p className="border-t border-gold/15 py-8.5 text-ash">No entries in this range.</p>
         ) : (
           <>
-            {/* Admin isn't made for phones, so a narrow window keeps the table and scrolls it sideways. */}
-            <div className="max-[799px]:overflow-x-auto">
+            <DayList entries={shown.entries} isAll={shown.entries.length >= count} />
+            {/* A phone gets the list above. A window a little wider keeps the table and scrolls it sideways. */}
+            <div className="max-sm:hidden max-[799px]:overflow-x-auto">
               <table className="w-full border-collapse text-[0.9375rem] tabular-nums max-[799px]:min-w-190">
                 <caption className="sr-only">Log entries, newest first</caption>
                 <thead>
@@ -202,6 +203,44 @@ export function LogsPanel() {
   );
 }
 
+/** The log on a phone: the day once, and under it what happened. Only warnings show their level; the table and the file say it for all. */
+function DayList({ entries, isAll }: { entries: Entry[]; isAll: boolean }) {
+  const days = byDay(entries);
+  return (
+    <div className="space-y-5 sm:hidden">
+      {days.map(({ day, entries: own }, i) => (
+        <section key={day} aria-label={day}>
+          <div className="flex items-baseline justify-between gap-3 pt-2 pb-1.5">
+            <h2 className="font-sans font-medium text-amber">{day}</h2>
+            {/* The last day may go on below "Show more", so it isn't counted before everything is here. */}
+            {(isAll || i < days.length - 1) && (
+              <span className="text-[0.8125rem] text-ash">
+                {own.length} {own.length === 1 ? "entry" : "entries"}
+              </span>
+            )}
+          </div>
+          <ul>
+            {own.map((entry) => (
+              <li key={entry.id} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 border-t border-gold/15 py-2.5">
+                <time dateTime={entry.at} className="pt-0.5 text-[0.8125rem] text-ash tabular-nums">
+                  {shownClock(entry.at)}
+                </time>
+                <div>
+                  <p className={entry.level === "warning" ? "text-amber" : ""}>
+                    {entry.level === "warning" && <TriangleAlert role="img" aria-label="Warning" size={15} strokeWidth={1.75} className="mr-1.5 mb-0.5 inline" />}
+                    {entry.event}
+                  </p>
+                  <p className="text-[0.8125rem] wrap-anywhere text-ash">{[entry.area, entry.details].filter(Boolean).join(", ")}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** A date and a time to the second, in the browser's own field. */
 function Moment({ label, value, wrong, onChange }: { label: string; value: string | null; wrong: boolean; onChange: (value: string) => void }) {
   return (
@@ -213,7 +252,7 @@ function Moment({ label, value, wrong, onChange }: { label: string; value: strin
         value={value ?? ""}
         aria-invalid={wrong || undefined}
         onChange={(event) => onChange(event.target.value)}
-        className={`${fieldStyle} h-9 w-auto! px-2.5! py-0! text-sm! tabular-nums scheme-dark`}
+        className={`${fieldStyle} h-9 w-auto! px-2.5! py-0! tabular-nums sm:text-sm! scheme-dark`}
       />
     </label>
   );

@@ -147,58 +147,82 @@ export function BackupsPanel() {
       {list.length === 0 ? (
         <p className="border-t border-gold/15 py-8.5 text-ash">Backups will be listed here.</p>
       ) : (
-        // Admin isn't made for phones, so a narrow window keeps the table and scrolls it sideways.
-        <div className="max-[799px]:overflow-x-auto">
-          <table className="w-full border-collapse text-[0.9375rem] tabular-nums max-[799px]:min-w-175">
-            <caption className="sr-only">Backups, newest first</caption>
-            <thead>
-              <tr className="text-left text-[0.8125rem] text-ash *:pt-2.5 *:pr-4.5 *:pb-2 *:font-normal *:whitespace-nowrap *:last:pr-0">
-                <th scope="col">Made</th>
-                {/* Wide enough for "Before a restore", so the columns stand still whatever the list holds. */}
-                <th scope="col" className="min-w-32.5">
-                  By
-                </th>
-                <th scope="col">Version</th>
-                <th scope="col" className="text-right">
-                  Photos
-                </th>
-                <th scope="col" className="text-right">
-                  Size
-                </th>
-                <th scope="col">
-                  <span className="sr-only">What to do with it</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((row) =>
-                row.backup ? (
-                  <tr key={row.backup.name} className="border-t border-gold/15 *:py-2.25 *:pr-4.5 *:whitespace-nowrap *:last:pr-0">
-                    <td>
-                      <time dateTime={row.at}>{shownMoment(row.at, zone)}</time>
-                    </td>
-                    <td>{BY_NAMES[row.by]}</td>
-                    <td>{row.backup.version}</td>
-                    <td className="text-right">{row.backup.photos.toLocaleString("en")}</td>
-                    <td className="text-right">{shownSize(row.backup.size)}</td>
-                    <td className="text-right">
+        <>
+          {/* A phone gets this list. A window a little wider keeps the table below and scrolls it sideways. */}
+          <ul aria-label="Backups, newest first" className="sm:hidden">
+            {list.map((row) => (
+              <li key={`${row.at} ${row.backup?.name ?? "failed"}`} className={`border-t border-gold/15 py-3 ${row.backup ? "" : "text-red-300"}`}>
+                <time dateTime={row.at}>{shownMoment(row.at, zone)}</time>
+                {row.backup ? (
+                  <>
+                    <p className="text-[0.8125rem] text-ash">
+                      {BY_NAMES[row.by]}, version {row.backup.version}, {row.backup.photos.toLocaleString("en")} {row.backup.photos === 1 ? "photo" : "photos"}, {shownSize(row.backup.size)}
+                    </p>
+                    <p className="mt-2.5">
                       <RowButton icon={Download} label="Download" of={row.at} zone={zone} onClick={() => setOpen({ box: "download", backup: row.backup })} />
                       <RowButton icon={RotateCcw} label="Restore" of={row.at} zone={zone} disabled={working !== null} onClick={() => setOpen({ box: "restore", backup: row.backup })} />
-                    </td>
-                  </tr>
+                    </p>
+                  </>
                 ) : (
-                  <tr key={`failed ${row.at}`} className="border-t border-gold/15 text-red-300 *:py-2.25 *:pr-4.5 *:last:pr-0">
-                    <td className="whitespace-nowrap">
-                      <time dateTime={row.at}>{shownMoment(row.at, zone)}</time>
-                    </td>
-                    <td className="whitespace-nowrap">{BY_NAMES[row.by]}</td>
-                    <td colSpan={4}>Failed after 3 tries: {row.reason}.</td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
-        </div>
+                  <p className="text-[0.8125rem]">
+                    {BY_NAMES[row.by]}, failed after 3 tries: {row.reason}.
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="max-sm:hidden max-[799px]:overflow-x-auto">
+            <table className="w-full border-collapse text-[0.9375rem] tabular-nums max-[799px]:min-w-175">
+              <caption className="sr-only">Backups, newest first</caption>
+              <thead>
+                <tr className="text-left text-[0.8125rem] text-ash *:pt-2.5 *:pr-4.5 *:pb-2 *:font-normal *:whitespace-nowrap *:last:pr-0">
+                  <th scope="col">Made</th>
+                  {/* Wide enough for "Before a restore", so the columns stand still whatever the list holds. */}
+                  <th scope="col" className="min-w-32.5">
+                    By
+                  </th>
+                  <th scope="col">Version</th>
+                  <th scope="col" className="text-right">
+                    Photos
+                  </th>
+                  <th scope="col" className="text-right">
+                    Size
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">What to do with it</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((row) =>
+                  row.backup ? (
+                    <tr key={row.backup.name} className="border-t border-gold/15 *:py-2.25 *:pr-4.5 *:whitespace-nowrap *:last:pr-0">
+                      <td>
+                        <time dateTime={row.at}>{shownMoment(row.at, zone)}</time>
+                      </td>
+                      <td>{BY_NAMES[row.by]}</td>
+                      <td>{row.backup.version}</td>
+                      <td className="text-right">{row.backup.photos.toLocaleString("en")}</td>
+                      <td className="text-right">{shownSize(row.backup.size)}</td>
+                      <td className="text-right">
+                        <RowButton icon={Download} label="Download" of={row.at} zone={zone} onClick={() => setOpen({ box: "download", backup: row.backup })} />
+                        <RowButton icon={RotateCcw} label="Restore" of={row.at} zone={zone} disabled={working !== null} onClick={() => setOpen({ box: "restore", backup: row.backup })} />
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={`failed ${row.at}`} className="border-t border-gold/15 text-red-300 *:py-2.25 *:pr-4.5 *:last:pr-0">
+                      <td className="whitespace-nowrap">
+                        <time dateTime={row.at}>{shownMoment(row.at, zone)}</time>
+                      </td>
+                      <td className="whitespace-nowrap">{BY_NAMES[row.by]}</td>
+                      <td colSpan={4}>Failed after 3 tries: {row.reason}.</td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <div className="mt-7.5 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-gold/15 pt-4.5 text-sm text-ash">

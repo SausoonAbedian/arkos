@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useRef, useState } from "react";
 import { ResumeView } from "@/components/content/resume-view";
 import { AdminError, downloadFile, showChanges } from "@/lib/admin-api";
 import type { Block, ContentBody } from "@/lib/content";
@@ -26,6 +27,9 @@ export function ResumeEditor() {
   const { draft, state, problems, change, save, publish, load, addPhoto } = useDraft("resume");
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
+  /** Only matters in a window under 1024 px, where the list is folded away above the form. Picking a block folds it again. */
+  const [listOpen, setListOpen] = useState(false);
+  const picker = useRef<HTMLButtonElement>(null);
   /** What was just taken out, and the page as it was before. */
   const [removed, setRemoved] = useState<{ text: string; body: ContentBody }>();
   const [uploadNotes, setUploadNotes] = useState<string[]>([]);
@@ -45,6 +49,7 @@ export function ResumeEditor() {
     const block = newBlock();
     setBlocks(place === "end" || !current ? [...blocks, block] : insertBlock(blocks, block, place, current.id));
     setSelected(block.id);
+    setListOpen(false);
   }
 
   function remove(block: Block) {
@@ -146,12 +151,33 @@ export function ResumeEditor() {
         </div>
       ) : (
         <div className="grid gap-x-8 gap-y-8 pt-6 lg:grid-cols-[17rem_1fr] xl:grid-cols-[19rem_1fr] xl:gap-x-12">
-          <div className="lg:sticky lg:top-24 lg:max-h-[calc(100svh-8rem)] lg:self-start lg:overflow-y-auto">
+          <button
+            ref={picker}
+            type="button"
+            aria-expanded={listOpen}
+            aria-controls="resume-blocks"
+            onClick={() => setListOpen(!listOpen)}
+            className="group flex h-12 w-full scroll-mt-32 items-center justify-between gap-3 border border-gold/35 px-3.5 text-left text-amber transition-colors hover:border-gold aria-expanded:border-gold lg:hidden"
+          >
+            <span className="truncate">
+              <span className="sr-only">Blocks: </span>
+              {current ? nameOf(current) : "Top of the page"}
+            </span>
+            <ChevronDown aria-hidden size={18} strokeWidth={1.75} className="shrink-0 transition-transform group-aria-expanded:rotate-180" />
+          </button>
+          {/* An empty resume starts with what is in here, so then it is always open. */}
+          <div id="resume-blocks" className={`${listOpen || blocks.length === 0 ? "" : "max-lg:hidden"} lg:sticky lg:top-24 lg:max-h-[calc(100svh-8rem)] lg:self-start lg:overflow-y-auto`}>
             <Outline
               blocks={blocks}
               selected={current?.id ?? null}
               problems={problems}
-              onSelect={setSelected}
+              onSelect={(id) => {
+                setSelected(id);
+                if (!listOpen) return;
+                setListOpen(false);
+                // The list can be longer than the window, so its form would otherwise open somewhere above.
+                requestAnimationFrame(() => picker.current?.scrollIntoView({ behavior: "instant", block: "start" }));
+              }}
               onMove={(id, place, target) => {
                 const next = moveBlock(blocks, id, place, target);
                 if (next) setBlocks(next);
