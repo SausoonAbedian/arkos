@@ -166,7 +166,7 @@ export function NumbersByNumber({ point, className = "" }: { point: Point; class
         <tr>
           <td />
           {PARTS.map((part) => (
-            <th key={part} scope="col" className="pb-1.5 pl-1.5 text-right text-[0.8125rem] font-normal whitespace-nowrap text-ash">
+            <th key={part} scope="col" className="pb-1.5 pl-1.5 text-right text-[0.8125rem] font-normal whitespace-nowrap text-ash @max-[325px]:text-xs">
               {/* On most phones there is no room for it beside long answer times. The charts' legend above shows it too. */}
               <span className="@max-[360px]:hidden">
                 <Swatch color={PART[part].color} />
@@ -179,11 +179,11 @@ export function NumbersByNumber({ point, className = "" }: { point: Point; class
       <tbody>
         {IN_FULL.map(([key, name]) => (
           <tr key={key}>
-            <th scope="row" className="border-t border-gold/15 py-1.5 text-left text-sm font-normal whitespace-nowrap text-ash @max-[325px]:whitespace-normal">
+            <th scope="row" className="border-t border-gold/15 py-1.5 text-left text-sm font-normal whitespace-nowrap text-ash @max-[325px]:text-xs @max-[325px]:whitespace-normal">
               {name}
             </th>
             {PARTS.map((part) => (
-              <td key={part} className="border-t border-gold/15 py-1.5 pl-1.5 text-right whitespace-nowrap @max-[325px]:whitespace-normal">
+              <td key={part} className="border-t border-gold/15 py-1.5 pl-1.5 text-right whitespace-nowrap @max-[325px]:text-[0.8125rem] @max-[325px]:whitespace-normal">
                 {shown(key, valueOf(point, part, key))}
               </td>
             ))}
