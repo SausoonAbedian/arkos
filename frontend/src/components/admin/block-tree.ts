@@ -1,4 +1,5 @@
 import type { Block, BlockText } from "@/lib/content";
+import { newId } from "@/lib/new-id";
 
 /** The API refuses anything deeper. */
 export const MAX_DEPTH = 5;
@@ -6,7 +7,7 @@ export const MAX_DEPTH = 5;
 export type Place = "before" | "inside" | "after";
 
 export const newBlock = (title = "", blocks: Block[] = []): Block => ({
-  id: crypto.randomUUID(),
+  id: newId(),
   text: { en: { title } },
   ongoing: false,
   tags: [],
