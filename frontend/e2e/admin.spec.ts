@@ -709,7 +709,8 @@ test("what was typed on Homepage, Contact and Trackers waits there until it is s
   const open = (area: string) => page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: area }).click();
   const save = () => page.getByRole("button", { name: "Save", exact: true }).click();
   const headline = page.getByLabel("Headline", { exact: true });
-  const gitHub = page.getByLabel("GitHub", { exact: true });
+  // Trackers has a part with this name too, but no field.
+  const gitHub = page.getByRole("textbox", { name: "GitHub", exact: true });
   const leetCode = page.getByLabel("LeetCode username");
   const interval = page.getByLabel("How often to refresh");
   const session = page.getByLabel("LEETCODE_SESSION");
