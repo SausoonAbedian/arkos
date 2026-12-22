@@ -65,8 +65,9 @@ export function PeriodPicker({ range, today, onChange }: { range: Range; today: 
               type="button"
               aria-label={longDay(day)}
               aria-pressed={day >= range.from && day <= range.to}
+              disabled={day > today}
               onClick={() => pick(day)}
-              className={`h-8 text-sm tabular-nums -outline-offset-2 hover:shadow-[inset_0_0_0_1px_var(--color-amber)] ${
+              className={`h-8 text-sm tabular-nums -outline-offset-2 enabled:hover:shadow-[inset_0_0_0_1px_var(--color-amber)] ${
                 start || end ? "bg-amber font-semibold text-[#17130a]" : day > range.from && day < range.to ? "bg-amber/14" : day > today ? "text-[#6b6862]" : ""
               }`}
             >
