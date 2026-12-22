@@ -18,7 +18,7 @@ export const DRAFTED_NOTES: DraftedNote[] = [
   {
     number: "1.1.1",
     date: null,
-    summary: "Admin now opens on phones, and keeps your work safer.",
+    summary: "Admin now opens on phones, and no longer loses work.",
     changes: [
       ["new", "Admin on phones", "Admin used to open on computers only. It now opens on phones too, with the same password and code, and every page fits a small screen."],
       ["fixed", "Admin: Editing", "Text that isn't saved yet stays when another page of Admin is opened, and closing the window asks first. Undo brings back only what was removed, and keeps what was written since."],
