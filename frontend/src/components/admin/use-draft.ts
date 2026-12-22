@@ -20,6 +20,9 @@ export type SaveState =
 const SAVE_AFTER_MS = 900;
 const RETRY_AFTER_MS = 5000;
 
+/** Saves still under way for a page that was left. Coming back waits for them, or it would show the text from before. */
+const leaving = new Map<PageKey, Promise<unknown>>();
+
 function stateFor(error: unknown): SaveState {
   const status = error instanceof AdminError ? error.status : 0;
   if (status === 401) return "signed-out";
@@ -41,6 +44,7 @@ export function useDraft(key: PageKey) {
 
   const load = useCallback(async () => {
     try {
+      await leaving.get(key);
       const loaded = await adminFetch<Draft>(`/content/${key}`);
       latest.current = undefined;
       version.current = loaded.version;
@@ -131,9 +135,12 @@ export function useDraft(key: PageKey) {
     void load();
     return () => {
       // Switching to another page of Admin: save what's left rather than lose it.
-      if (latest.current) void save();
+      if (!latest.current) return;
+      const last = save();
+      leaving.set(key, last);
+      void last.then(() => leaving.get(key) === last && leaving.delete(key));
     };
-  }, [load, save]);
+  }, [key, load, save]);
 
   const unsaved = state !== "saved" && state !== "loading";
   useEffect(() => {

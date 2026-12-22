@@ -808,6 +808,26 @@ test("large photos get through, and ones over 10 MB are refused", async ({ page 
   expect(await send(10 * 1024 * 1024 + 10)).toBe(413);
 });
 
+test("text typed right before leaving a page is there on coming straight back, also when saving is slow", async ({ page }) => {
+  await openAdmin(page);
+  const areas = page.getByRole("navigation", { name: "Admin" });
+  const field = page.getByLabel("What you do");
+  await field.waitFor();
+  const before = await field.inputValue();
+  await page.route("**/api/admin/content/resume", async (route) => {
+    if (route.request().method() === "PUT") await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await field.fill("Typed right before leaving");
+  await areas.getByRole("link", { name: "Contact" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Contact");
+  await areas.getByRole("link", { name: "Resume" }).click();
+  await expect(field).toHaveValue("Typed right before leaving");
+  // The next change builds on it, instead of being refused as one from another window.
+  await field.fill(before);
+  await saved(page);
+});
+
 test("two windows can't overwrite each other", async ({ page, context }) => {
   await openAdmin(page);
   const other = await context.newPage();
