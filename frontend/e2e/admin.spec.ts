@@ -828,6 +828,29 @@ test("text typed right before leaving a page is there on coming straight back, a
   await saved(page);
 });
 
+test("what is typed while publishing isn't called published", async ({ page }) => {
+  await openAdmin(page, "about");
+  const role = page.getByLabel("Role").first();
+  await role.waitFor();
+  const before = await role.inputValue();
+  await role.fill("Published words");
+  await saved(page);
+  await page.route("**/api/admin/content/about/publish", async (route) => {
+    const answer = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.fulfill({ response: answer });
+  });
+  const publish = page.getByRole("button", { name: /^Publish/ });
+  await publish.click();
+  await role.fill("Typed while publishing");
+  await expect(page.getByText("Draft saved · Visitors see an older version")).toBeVisible({ timeout: 10_000 });
+  await expect(publish).toBeEnabled();
+  await role.fill(before);
+  await saved(page);
+  await publish.click();
+  await expect(page.getByText("Draft saved · Visitors see this version")).toBeVisible({ timeout: 10_000 });
+});
+
 test("two windows can't overwrite each other", async ({ page, context }) => {
   await openAdmin(page);
   const other = await context.newPage();

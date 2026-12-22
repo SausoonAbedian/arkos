@@ -117,16 +117,24 @@ export function useDraft(key: PageKey) {
 
   const publish = useCallback(async (): Promise<boolean> => {
     if (!(await save())) return false;
-    try {
-      await adminFetch(`/content/${key}/publish`, { json: { version: version.current } });
-      setProblems([]);
-      setDraft((current) => current && { ...current, publishedVersion: version.current, publishedAt: new Date().toISOString() });
-      return true;
-    } catch (error) {
-      if (error instanceof AdminError && error.status === 422) setProblems(error.problems);
-      else setState(stateFor(error));
-      return false;
-    }
+    const sent = version.current;
+    const run = async () => {
+      try {
+        await adminFetch(`/content/${key}/publish`, { json: { version: sent } });
+        setProblems([]);
+        setDraft((current) => current && { ...current, publishedVersion: sent, publishedAt: new Date().toISOString() });
+        return true;
+      } catch (error) {
+        if (error instanceof AdminError && error.status === 422) setProblems(error.problems);
+        else setState(stateFor(error));
+        return false;
+      }
+    };
+    // What is typed meanwhile is saved after this, as a newer version that visitors don't see yet.
+    saving.current = run();
+    const done = await saving.current;
+    saving.current = undefined;
+    return done;
   }, [key, save]);
 
   useEffect(() => {
