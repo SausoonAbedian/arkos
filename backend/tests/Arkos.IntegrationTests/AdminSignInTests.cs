@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Arkos.Api.Admin;
 using Arkos.Api.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace Arkos.IntegrationTests;
 
@@ -13,6 +14,8 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
     private static readonly Uri Password = new("/api/admin/sign-in", UriKind.Relative);
     private static readonly Uri Code = new("/api/admin/sign-in/code", UriKind.Relative);
     private static readonly Uri SignOut = new("/api/admin/sign-out", UriKind.Relative);
+
+    private static readonly Dictionary<string, string> Automatic = new() { [AutomaticSignIn.Setting] = "true" };
 
     private readonly ApiFixture _fixture = new(server);
 
@@ -33,6 +36,54 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
 
         await client.PostAsync(SignOut, null, Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, Session));
+    }
+
+    [Fact]
+    public async Task Without_its_setting_there_is_no_automatic_sign_in()
+    {
+        using var client = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, await SignInByItselfAsync(client, "localhost:3000"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, Session));
+    }
+
+    [Theory]
+    [InlineData("localhost:3000", true)]
+    [InlineData("menu.localhost:3101", true)]
+    [InlineData("arkos.am", false)]
+    [InlineData("localhost.example.test:3000", false)]
+    [InlineData("notlocalhost", false)]
+    [InlineData("192.168.1.10:3300", false)]
+    [InlineData(null, false)]
+    public async Task Automatic_sign_in_works_only_at_an_address_of_this_computer(string? host, bool works)
+    {
+        await using var staging = new ApiFixture(server, settings: Automatic);
+        await staging.InitializeAsync();
+        using var client = staging.CreateClient();
+
+        Assert.Equal(works ? HttpStatusCode.OK : HttpStatusCode.Forbidden, await SignInByItselfAsync(client, host));
+        Assert.Equal(works ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, await StatusAsync(client, Session));
+    }
+
+    [Fact]
+    public async Task Automatic_sign_in_needs_the_websites_header_and_an_account_that_is_set_up()
+    {
+        await using var staging = new ApiFixture(server, settings: Automatic);
+        await staging.InitializeAsync();
+        using var elsewhere = staging.CreateClient(asWebsite: false);
+        Assert.Equal(HttpStatusCode.Forbidden, await SignInByItselfAsync(elsewhere, "localhost:3000"));
+
+        await staging.WithDatabaseAsync(db => db.Users.ExecuteUpdateAsync(set => set.SetProperty(user => user.TwoFactorEnabled, false), Ct));
+        using var client = staging.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, await SignInByItselfAsync(client, "localhost:3000"));
+    }
+
+    [Fact]
+    public void The_live_site_does_not_start_with_automatic_sign_in()
+    {
+        var live = new Dictionary<string, string?> { [AutomaticSignIn.Setting] = "true", ["DataProtection:KeyVaultKey"] = "https://vault.example.test/keys/site" };
+        Assert.Throws<InvalidOperationException>(() => AutomaticSignIn.IsOn(new ConfigurationBuilder().AddInMemoryCollection(live).Build()));
+        live.Remove(AutomaticSignIn.Setting);
+        Assert.False(AutomaticSignIn.IsOn(new ConfigurationBuilder().AddInMemoryCollection(live).Build()));
     }
 
     [Fact]
@@ -273,6 +324,19 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
 
     private async Task<HttpStatusCode> EnterCodeAsync(HttpClient client, string? code = null) =>
         (await client.PostAsJsonAsync(Code, new CodeRequest(code ?? _fixture.NextCode()), Ct)).StatusCode;
+
+    /// <param name="client">The browser.</param>
+    /// <param name="host">The address it is at, as the website passes it on.</param>
+    private static async Task<HttpStatusCode> SignInByItselfAsync(HttpClient client, string? host)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/admin/automatic-sign-in");
+        if (host is not null)
+        {
+            request.Headers.Add(AutomaticSignIn.HostHeader, host);
+        }
+
+        return (await client.SendAsync(request, Ct)).StatusCode;
+    }
 
     private async Task<string> StoredSecretAsync() =>
         (await _fixture.WithDatabaseAsync(db => db.UserTokens.Select(token => token.Value).SingleAsync(Ct)))!;

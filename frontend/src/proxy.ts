@@ -11,7 +11,13 @@ function answer(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // Admin is for a computer. Its page says so on a phone, and its API doesn't answer one.
   if (pathname.startsWith("/api/admin/") && isPhone(request.headers.get("user-agent"))) return new NextResponse(null, { status: 403 });
-  if (pathname.startsWith("/api/")) return NextResponse.rewrite(backendUrl(pathname, search));
+  if (pathname.startsWith("/api/")) {
+    // The address the browser really asked for, in place of anything a page wrote there itself. Staging's automatic
+    // sign-in (AutomaticSignIn.cs) goes by it.
+    const headers = new Headers(request.headers);
+    headers.set("X-Arkos-Host", request.headers.get("host") ?? "");
+    return NextResponse.rewrite(backendUrl(pathname, search), { request: { headers } });
+  }
 
   // Browsers ask again each time, so a change made in Admin shows on the next visit.
   const response = NextResponse.next();
