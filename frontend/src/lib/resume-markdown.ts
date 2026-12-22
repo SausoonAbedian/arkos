@@ -1,4 +1,5 @@
 import { readableAddress, type Block, type BlockText, type ContentBody, type HeaderText } from "./content";
+import { newId } from "./new-id";
 
 /**
  * Turns a resume written in Markdown into the blocks of the resume page. People write resumes in many ways, so this
@@ -261,7 +262,7 @@ const isPlace = (text: string) =>
   /^(?:remote|hybrid|on-?site)\b/i.test(text) || (/^\p{Lu}[\p{L} .'-]+(?:,\s*\p{Lu}[\p{L} .'-]+){1,2}(?:\s*\([^)]*\))?$/u.test(text) && !COMPANY_ENDING.test(text.slice(text.indexOf(",") + 1).trim()));
 
 function newBlock(text: BlockText, more: Partial<Block> = {}): Block {
-  return { id: crypto.randomUUID(), text: { en: text }, ongoing: false, tags: [], blocks: [], ...more };
+  return { id: newId(), text: { en: text }, ongoing: false, tags: [], blocks: [], ...more };
 }
 
 const splitLine = (text: string) => text.split(/\s+[|·•]\s+/).map((piece) => piece.trim()).filter(Boolean);
