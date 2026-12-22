@@ -6,7 +6,7 @@ import { ResumeView } from "@/components/content/resume-view";
 import { AdminError, downloadFile, showChanges } from "@/lib/admin-api";
 import type { Block, ContentBody } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
-import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, stepBlock, updateBlock, type Step } from "./block-tree";
+import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, restoreBlock, stepBlock, updateBlock, type Step } from "./block-tree";
 import { nameOf, Outline } from "./outline";
 import { ResumeUpload } from "./resume-upload";
 import { LoadingDraft, SaveBar } from "./save-bar";
@@ -30,8 +30,8 @@ export function ResumeEditor() {
   /** Only matters in a window under 1024 px, where the list is folded away above the form. Picking a block folds it again. */
   const [listOpen, setListOpen] = useState(false);
   const picker = useRef<HTMLButtonElement>(null);
-  /** What was just taken out, and the page as it was before. */
-  const [removed, setRemoved] = useState<{ text: string; body: ContentBody }>();
+  /** What was just taken out, and how to bring it back into the page as it is by then. */
+  const [removed, setRemoved] = useState<{ text: string; undo: (now: ContentBody) => ContentBody }>();
   const [uploadNotes, setUploadNotes] = useState<string[]>([]);
   const [notice, setNotice] = useState<string>();
   const [publishing, setPublishing] = useState(false);
@@ -53,10 +53,16 @@ export function ResumeEditor() {
   }
 
   function remove(block: Block) {
-    setRemoved({ text: `Removed “${nameOf(block)}”.`, body: draft!.body });
+    setRemoved({ text: `Removed “${nameOf(block)}”.`, undo: (now) => ({ ...now, blocks: restoreBlock(now.blocks, blocks, block.id) }) });
     setSelected(pathTo(blocks, block.id).at(-2)?.id ?? null);
     setBlocks(removeBlock(blocks, block.id));
   }
+
+  /** What was taken out here belongs to the version that is given up. */
+  const loadNewer = () => {
+    setRemoved(undefined);
+    void load();
+  };
 
   function openPreview() {
     setPreview(true);
@@ -84,7 +90,7 @@ export function ResumeEditor() {
 
   return (
     <div>
-      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={load} onPublish={makePublic}>
+      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={loadNewer} onPublish={makePublic}>
         {preview ? <QuietButton onClick={() => setPreview(false)}>Back to editing</QuietButton> : <QuietButton onClick={openPreview}>Preview page</QuietButton>}
       </SaveBar>
 
@@ -95,7 +101,7 @@ export function ResumeEditor() {
             {removed.text}
             <QuietButton
               onClick={() => {
-                change(() => removed.body);
+                change(removed.undo);
                 setRemoved(undefined);
                 setUploadNotes([]);
               }}
@@ -190,7 +196,7 @@ export function ResumeEditor() {
                 replaces={blocks.length > 0 || Object.values(draft.body.header.en ?? {}).some(Boolean)}
                 onRead={({ body, notes, file }) => {
                   const before = draft.body;
-                  setRemoved({ text: `The draft now has what's in “${file}”. Check it, then publish.`, body: before });
+                  setRemoved({ text: `The draft now has what's in “${file}”. Check it, then publish.`, undo: () => before });
                   setUploadNotes(notes);
                   setSelected(null);
                   setNotice(undefined);

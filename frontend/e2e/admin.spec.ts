@@ -216,8 +216,13 @@ test("a removed block can be brought back, and blocks can be dragged", async ({ 
   await blocks.getByRole("button", { name: "Projects" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(blocks.getByRole("button", { name: "Projects" })).toBeHidden();
+  // Undo brings back the block, not the page as it was: what was written since stays.
+  await blocks.getByRole("button", { name: "Languages" }).click();
+  await page.getByLabel("Text", { exact: true }).fill("Written after the removal");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(blocks.getByRole("button", { name: "Projects" })).toBeVisible();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Written after the removal");
+  await page.getByLabel("Text", { exact: true }).fill("");
 
   await blocks.getByRole("button", { name: "Skills" }).dragTo(blocks.getByRole("button", { name: "Education" }), { targetPosition: { x: 60, y: 2 } });
   await expect(blocks.getByRole("button")).toHaveText([
