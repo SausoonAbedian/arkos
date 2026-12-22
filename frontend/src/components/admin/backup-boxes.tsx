@@ -137,7 +137,7 @@ export function KeyBox({ replacing, onClose, onDone }: { replacing: boolean; onC
         {/* A browser copies only at a secure address, and staging at home isn't one for a phone. The key can be marked and copied there. */}
         <QuietButton
           disabled={!made}
-          className={`inline-flex items-center gap-2 ${navigator.clipboard ? "" : "hidden"}`}
+          className={navigator.clipboard ? "inline-flex items-center gap-2" : "hidden"}
           onClick={() => made && navigator.clipboard.writeText(made.key).then(() => setCopied(true), () => setCopied(false))}
         >
           {copied ? <Check aria-hidden size={16} /> : <Copy aria-hidden size={16} />}
