@@ -20,7 +20,7 @@ export function SaveBar({ draft, state, publishing, onLoad, onPublish, children 
   const upToDate = state === "saved" && draft.version === draft.publishedVersion;
   const publicState = draft.publishedVersion === 0 ? "Not published yet" : upToDate ? "Visitors see this version" : "Visitors see an older version";
   return (
-    <div className="sticky top-0 z-20 -mx-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gold/15 bg-ink/95 px-5 py-3 sm:-mx-7 sm:px-7">
+    <div className="sticky top-0 z-20 -mx-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gold/15 bg-ink px-5 py-3 sm:-mx-7 sm:px-7">
       <p role="status" className="min-w-56 flex-1 text-sm">
         <span className={["refused", "outdated", "offline", "signed-out"].includes(state) ? "text-red-300" : ""}>{STATE_TEXT[state]}</span>
         <span className="text-ash"> · {publicState}</span>
