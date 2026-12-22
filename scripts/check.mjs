@@ -4,8 +4,8 @@
 //                                   Push first: GitHub has to know the commit. A check of a pushed commit reports by itself.
 // node scripts/check.mjs level 2 "card by card"
 //                                   Runs what a change of that level needs. The words pick the whole-site tests by name.
-//   level 1  settings, texts, documents: passwords and keys
-//   level 2  the look of one page: also the frontend tests, and the whole-site tests with these words
+//   level 1  settings, documents: passwords and keys
+//   level 2  the look or the texts of one page: also the frontend tests, and the whole-site tests with these words
 //   level 3  how one feature works: also the backend tests and the search for unsafe code. Words are optional here
 // Admin's whole-site tests build on each other and fill the site, so levels 2 to 4 always run all of those.
 //   level 4  shared parts, and every release: everything, the same as without a level
