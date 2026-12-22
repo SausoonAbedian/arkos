@@ -14,7 +14,7 @@ function show() {
   const { rerender } = render(list(COUNTRIES));
   return { onPoint, update: (counts: typeof COUNTRIES) => rerender(list(counts)) };
 }
-const line = (letter: string) => screen.getByRole("checkbox", { name: new RegExp(`Country ${letter}`) });
+const line = (letter: string) => screen.getByRole("checkbox", { name: (text) => text.startsWith(`Country ${letter}`) });
 const search = (text: string) => fireEvent.change(screen.getByRole("searchbox"), { target: { value: text } });
 
 test("pointing at a line tells its name, and leaving it tells that none is pointed at", () => {
