@@ -167,7 +167,10 @@ export function NumbersByNumber({ point, className = "" }: { point: Point; class
           <td />
           {PARTS.map((part) => (
             <th key={part} scope="col" className="pb-1.5 pl-1.5 text-right text-[0.8125rem] font-normal whitespace-nowrap text-ash">
-              <Swatch color={PART[part].color} />
+              {/* On the narrowest phones there is no room for it. The charts' legend above shows it too. */}
+              <span className="@max-[325px]:hidden">
+                <Swatch color={PART[part].color} />
+              </span>
               {PART[part].name}
             </th>
           ))}

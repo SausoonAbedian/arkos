@@ -960,6 +960,12 @@ test("the Performance page draws what Azure measured, shows one minute in full, 
   await expect(page.getByRole("button", { name: "Filters" })).toHaveAttribute("aria-expanded", "false");
   await expect(row("Requests")).toHaveText(/Requests\s*412\s*290/);
   await expect(row("Processor")).toHaveText(/Processor\s*98%\s*66%\s*40%/);
+  // On phones, the smallest too, the numbers stay inside their box.
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const table = page.getByRole("table").filter({ visible: true }).first();
+    expect(await table.evaluate((element) => element.getBoundingClientRect().right <= element.parentElement!.getBoundingClientRect().right + 0.5), `at ${width} px`).toBe(true);
+  }
 });
 
 test("the log lists what happened with the newest first, for a range down to the second, and hands it over as a file", async ({ page }) => {
