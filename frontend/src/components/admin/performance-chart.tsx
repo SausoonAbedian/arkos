@@ -51,7 +51,11 @@ export function PerformanceCharts({ chart, parts, minute, onPick, onZoom }: Prop
       event.currentTarget.setPointerCapture(event.pointerId);
       setDragFrom(at(event).i);
     },
-    onPointerCancel: () => setDragFrom(undefined),
+    // On a phone a finger that goes up or down scrolls the page, and one that goes sideways picks a period.
+    onPointerCancel: () => {
+      setDragFrom(undefined);
+      setPoint(undefined);
+    },
     onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
       if (dragFrom === undefined) return;
       const { i } = at(event);
@@ -88,7 +92,7 @@ export function PerformanceCharts({ chart, parts, minute, onPick, onZoom }: Prop
                 {...pointer}
                 role="img"
                 aria-label={`${name}, ${unit}. Highest: ${drawn.map((part) => `${PART[part].name} ${shown(key, highest(points, part, key))}`).join(", ")}.`}
-                className="relative h-24 cursor-crosshair touch-none border-b border-ivory/30 select-none"
+                className="relative h-24 cursor-crosshair touch-pan-y border-b border-ivory/30 select-none"
                 style={{ backgroundImage: "linear-gradient(rgb(242 237 228 / 0.1) 1px, transparent 1px)", backgroundSize: "100% 50%" }}
               >
                 {marked >= 0 && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-amber/55" style={{ left: share(marked + 0.5) }} />}

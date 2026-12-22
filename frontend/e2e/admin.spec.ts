@@ -993,6 +993,12 @@ test("on a phone every page fits, a block of the resume opens right under the fo
   await expect(picker).toHaveText(`Blocks: ${name}`);
   await expect(phone.getByRole("heading", { level: 2, name, exact: true })).toBeInViewport();
 
+  // A tap on a bar shows its numbers, and they stay after the finger is gone.
+  await phone.goto("/admin#visits");
+  const bars = phone.getByRole("slider");
+  await bars.locator("> *").last().tap();
+  await expect(bars).toHaveAttribute("aria-valuetext", /: \d+/);
+
   await phone.goto("/admin#logs");
   await expect(phone.getByRole("table")).toBeHidden();
   const today = phone.getByRole("region", { name: "Today" });
