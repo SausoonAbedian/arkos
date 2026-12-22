@@ -703,6 +703,90 @@ test("the headline and the subheadline are changed in Admin, and can't be empty"
   await context.close();
 });
 
+test("what was typed on Homepage, Contact and Trackers waits there until it is saved, and leaving Admin warns", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openAdmin(page, "home");
+  const open = (area: string) => page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: area }).click();
+  const save = () => page.getByRole("button", { name: "Save", exact: true }).click();
+  const headline = page.getByLabel("Headline", { exact: true });
+  // Trackers has a part with this name too, but no field.
+  const gitHub = page.getByRole("textbox", { name: "GitHub", exact: true });
+  const leetCode = page.getByLabel("LeetCode username");
+  const interval = page.getByLabel("How often to refresh");
+  const session = page.getByLabel("LEETCODE_SESSION");
+  /** Closes the page the way a person does, and stays when the browser asks. */
+  const closingWarns = async () => {
+    const asked = page.waitForEvent("dialog");
+    await page.close({ runBeforeUnload: true });
+    const dialog = await asked;
+    expect(dialog.type()).toBe("beforeunload");
+    await dialog.dismiss();
+  };
+
+  await headline.fill("Not saved yet");
+  await open("Contact");
+  const before = await gitHub.inputValue();
+  await gitHub.fill("github.com/ani-new");
+  await open("Trackers");
+  const user = await leetCode.inputValue();
+  const often = await interval.inputValue();
+  await leetCode.fill("someone-else");
+  await interval.selectOption("720");
+  await session.fill("a-secret");
+
+  await open("Homepage");
+  await expect(headline).toHaveValue("Not saved yet");
+  await closingWarns();
+  await headline.fill("Saved by the test");
+  await save();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  await open("Contact");
+  await expect(gitHub).toHaveValue("github.com/ani-new");
+  // A refused save keeps it too.
+  await save();
+  await expect(page.getByText("Use the full address, starting with https://github.com/.")).toBeVisible();
+  await open("Homepage");
+  await expect(headline).toHaveValue("Saved by the test");
+  await open("Contact");
+  await expect(gitHub).toHaveValue("github.com/ani-new");
+  await gitHub.fill("https://github.com/ani-new");
+  await save();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  await open("Trackers");
+  await expect(leetCode).toHaveValue("someone-else");
+  await expect(interval).toHaveValue("720");
+  // The session opens a whole account, so it is never kept.
+  await expect(session).toHaveValue("");
+  await closingWarns();
+  await leetCode.fill(user);
+  await save();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+
+  // Everything is saved, so nothing asks before a reload, and the saved values are what comes back.
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.reload();
+  expect(asked).toEqual([]);
+  await expect(interval).toHaveValue("720");
+  await expect(leetCode).toHaveValue(user);
+  await interval.selectOption(often);
+  await save();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await open("Contact");
+  await expect(gitHub).toHaveValue("https://github.com/ani-new");
+  await gitHub.fill(before);
+  await save();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+  await open("Homepage");
+  await expect(headline).toHaveValue("Saved by the test");
+  await headline.fill("Built to lead");
+  await save();
+  await expect(page.getByText("Saved. Visitors see it now.")).toBeVisible();
+});
+
 test("only the admin can make the site drop the pages it keeps", async ({ request }) => {
   expect((await request.post("/admin/refresh", { headers: { "X-Arkos-Admin": "1" } })).status()).toBe(401);
 });

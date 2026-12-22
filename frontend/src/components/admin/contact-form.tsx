@@ -5,6 +5,7 @@ import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import type { Contact } from "@/lib/content";
 import { Field, PrimaryButton } from "./ui";
 import type { Problem } from "./use-draft";
+import { useUnsaved } from "./use-unsaved";
 
 const FIELDS = [
   { name: "email", label: "Email address", type: "email", placeholder: "you@arkos.am" },
@@ -13,12 +14,14 @@ const FIELDS = [
 ] as const;
 
 export function ContactForm() {
-  const [contact, setContact] = useState<Contact>();
+  const [saved, setSaved] = useState<Contact>();
+  const { typed, type, forget } = useUnsaved<Contact>("contact");
+  const contact = saved && { ...saved, ...typed };
   const [problems, setProblems] = useState<Problem[]>([]);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean }>();
 
   useEffect(() => {
-    adminFetch<Contact>("/contact").then(setContact, () => setNotice({ text: "This can't be loaded. Reload the page to try again.", bad: true }));
+    adminFetch<Contact>("/contact").then(setSaved, () => setNotice({ text: "This can't be loaded. Reload the page to try again.", bad: true }));
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -27,6 +30,8 @@ export function ContactForm() {
     setProblems([]);
     try {
       await adminFetch("/contact", { method: "PUT", json: contact });
+      setSaved(contact);
+      forget(typed);
       setNotice({ text: `Saved. ${await showChanges()}` });
     } catch (error) {
       if (error instanceof AdminError && error.status === 422) setProblems(error.problems);
@@ -37,14 +42,15 @@ export function ContactForm() {
   return (
     <form onSubmit={submit} noValidate className="max-w-xl space-y-6">
       <p className="text-ash">Shown as three icons in the footer of every page. Leave one empty to hide its icon. These change at once, without publishing.</p>
-      {contact &&
+      {saved &&
+        contact &&
         FIELDS.map(({ name, ...field }) => (
           <Field
             key={name}
             {...field}
             value={contact[name] ?? ""}
             error={problems.find((problem) => problem.field === name)?.message}
-            onChange={(event) => setContact({ ...contact, [name]: event.target.value.trim() || null })}
+            onChange={(event) => type(name, event.target.value.trim() || null, saved[name])}
           />
         ))}
       <p role="status" className={`text-sm empty:hidden ${notice?.bad ? "text-red-300" : "text-amber"}`}>

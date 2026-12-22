@@ -7,6 +7,7 @@ import { everyWhile } from "@/lib/tracked";
 import { Field, fieldStyle, PrimaryButton, QuietButton } from "./ui";
 import type { Problem } from "./use-draft";
 import { useTrackers, type TrackerProblem, type Trackers, type TrackerState } from "./use-trackers";
+import { useUnsaved } from "./use-unsaved";
 
 const INTERVALS = [30, 60, 180, 360, 720, 1440, 10080];
 
@@ -48,7 +49,9 @@ export function TrackersPanel() {
 }
 
 function SettingsForm({ trackers, onSaved }: { trackers: Trackers; onSaved: () => Promise<void> }) {
-  const [form, setForm] = useState({ gitHubUser: trackers.gitHubUser ?? "", leetCodeUser: trackers.leetCodeUser ?? "", intervalMinutes: trackers.intervalMinutes });
+  const [saved, setSaved] = useState({ gitHubUser: trackers.gitHubUser ?? "", leetCodeUser: trackers.leetCodeUser ?? "", intervalMinutes: trackers.intervalMinutes });
+  const { typed, type, forget } = useUnsaved<typeof saved>("trackers");
+  const form = { ...saved, ...typed };
   const [problems, setProblems] = useState<Problem[]>([]);
   const [notice, setNotice] = useState<string>();
   const error = (field: string) => problems.find((problem) => problem.field === field)?.message;
@@ -59,6 +62,8 @@ function SettingsForm({ trackers, onSaved }: { trackers: Trackers; onSaved: () =
     setNotice(undefined);
     try {
       await adminFetch("/trackers", { method: "PUT", json: form });
+      setSaved(form);
+      forget(typed);
       setProblems([]);
       // Another username empties a card on the homepage.
       await showChanges();
@@ -79,14 +84,14 @@ function SettingsForm({ trackers, onSaved }: { trackers: Trackers; onSaved: () =
         value={form.gitHubUser}
         error={error("gitHubUser")}
         autoComplete="off"
-        onChange={(event) => setForm({ ...form, gitHubUser: event.target.value })}
+        onChange={(event) => type("gitHubUser", event.target.value, saved.gitHubUser)}
       />
       <Field
         label="LeetCode username"
         value={form.leetCodeUser}
         error={error("leetCodeUser")}
         autoComplete="off"
-        onChange={(event) => setForm({ ...form, leetCodeUser: event.target.value })}
+        onChange={(event) => type("leetCodeUser", event.target.value, saved.leetCodeUser)}
       />
       <div>
         <label htmlFor="interval" className="mb-1.5 block text-sm text-ivory/85">
@@ -95,7 +100,7 @@ function SettingsForm({ trackers, onSaved }: { trackers: Trackers; onSaved: () =
         <select
           id="interval"
           value={form.intervalMinutes}
-          onChange={(event) => setForm({ ...form, intervalMinutes: Number(event.target.value) })}
+          onChange={(event) => type("intervalMinutes", Number(event.target.value), saved.intervalMinutes)}
           className={fieldStyle}
         >
           {INTERVALS.map((minutes) => (
