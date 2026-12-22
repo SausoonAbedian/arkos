@@ -75,7 +75,8 @@ export function VisitsPanel() {
   const inChart = countries.filter(({ name, count }) => count > 0 && (ticks.country.size === 0 || ticks.country.has(name))).map(({ name }) => name);
   const things = files ? "resume downloads" : "page views";
   const thing = files ? "resume download" : "page view";
-  const empty = files ? "No downloads in this period." : "No page views in this period.";
+  // The ticks are only to blame when there is something without them.
+  const empty = `No ${files ? "downloads" : "page views"} ${sum(visits.rows) === 0 ? "in this period" : "match the filters"}.`;
 
   return (
     <div className="grid items-start gap-5 pb-24 min-[761px]:grid-cols-[292px_minmax(0,1fr)] min-[761px]:gap-8.5">
@@ -134,7 +135,8 @@ export function VisitsPanel() {
             </span>
             {against && <span className="whitespace-nowrap">{against} against the period before</span>}
           </p>
-          <p className="mt-2 mb-4.5 text-sm text-ash">
+          {/* Without bars there is nothing to explain, but its line stays, so the page doesn't jump. */}
+          <p className={`mt-2 mb-4.5 text-sm text-ash ${total === 0 ? "invisible" : ""}`}>
             {UNIT_TEXT[visits.unit]}
             {withoutHour > 0 && ` ${withoutHour.toLocaleString("en")} of these ${things} ${withoutHour === 1 ? "was" : "were"} counted before hours were kept, so ${withoutHour === 1 ? "it is" : "they are"} in the total, not in the bars.`}
           </p>
@@ -149,7 +151,12 @@ export function VisitsPanel() {
               {inChart.length > IN_LEGEND && <span className="text-ash">and {inChart.length - IN_LEGEND} more under Filters</span>}
             </p>
           )}
-          <VisitsChart stacks={stacks} colorOf={colorOf} lit={lit} what={files ? "Resume downloads" : "Page views"} />
+          {total === 0 ? (
+            // As tall as the chart with the line of dates below it.
+            <p className="grid h-60.5 place-items-center border border-gold/25 px-4 text-center text-ash min-[761px]:h-105.5">{empty}</p>
+          ) : (
+            <VisitsChart stacks={stacks} colorOf={colorOf} lit={lit} what={files ? "Resume downloads" : "Page views"} />
+          )}
         </section>
 
         <div className="mt-12 max-w-2xl space-y-2 border-t border-gold/25 pt-6 text-sm text-ash">

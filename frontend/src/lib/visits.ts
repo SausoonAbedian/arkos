@@ -169,11 +169,12 @@ export function niceTop(most: number): number {
 
 export const percent = (part: number, whole: number) => (!whole ? "0%" : part && part / whole < 0.01 ? "<1%" : `${Math.round((part / whole) * 100)}%`);
 
-/** "▲ +20%" against the stretch before. Nothing when there was nothing to compare with. */
+/** "▲ +20%" against the stretch before, or "0%" when the change rounds to nothing. Undefined when there was nothing to compare with. */
 export function change(now: number, before: number): string | undefined {
   if (!before) return undefined;
   const points = Math.round((now / before - 1) * 100);
-  return `${points >= 0 ? "▲ +" : "▼ −"}${Math.abs(points)}%`;
+  if (points === 0) return "0%";
+  return `${points > 0 ? "▲ +" : "▼ −"}${Math.abs(points)}%`;
 }
 
 const rangeQuery = ({ from, fromHour, to, toHour }: Range, zone: string) => new URLSearchParams({ from, fromHour: String(fromHour), to, toHour: String(toHour), zone });

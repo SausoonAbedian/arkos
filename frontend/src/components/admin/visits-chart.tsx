@@ -16,11 +16,11 @@ export function VisitsChart({ stacks, colorOf, lit, what }: { stacks: Stack[]; c
   const top = niceTop(Math.max(0, ...stacks.map(({ total }) => total)));
   const shown = point && stacks[point.bar];
 
-  // Beside the pointer, and never over the window's edge. It can only be measured once it is drawn.
+  // Beside the pointer, and never over the window's edge or its scrollbar, which innerWidth counts as room. It can only be measured once it is drawn.
   useLayoutEffect(() => {
     const box = tip.current;
     if (!box || !point) return;
-    box.style.left = `${Math.max(6, Math.min(point.x + 16, innerWidth - box.offsetWidth - 8))}px`;
+    box.style.left = `${Math.max(6, Math.min(point.x + 16, document.documentElement.clientWidth - box.offsetWidth - 8))}px`;
     box.style.top = `${Math.max(6, Math.min(point.y + 16, innerHeight - box.offsetHeight - 8))}px`;
   });
 

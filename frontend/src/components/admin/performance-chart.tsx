@@ -32,11 +32,11 @@ export function PerformanceCharts({ chart, parts, minute, onPick, onZoom }: Prop
   const pointed = point && points[point.i];
   const [first, last] = dragFrom === undefined || !point ? [0, 0] : [Math.min(dragFrom, point.i), Math.max(dragFrom, point.i)];
 
-  // Beside the pointer, and never over the window's edge. It can only be measured once it is drawn.
+  // Beside the pointer, and never over the window's edge or its scrollbar, which innerWidth counts as room. It can only be measured once it is drawn.
   useLayoutEffect(() => {
     const box = tip.current;
     if (!box || !point) return;
-    box.style.left = `${Math.max(6, Math.min(point.x + 18, innerWidth - box.offsetWidth - 8))}px`;
+    box.style.left = `${Math.max(6, Math.min(point.x + 18, document.documentElement.clientWidth - box.offsetWidth - 8))}px`;
     box.style.top = `${Math.max(6, point.y + 18 + box.offsetHeight > innerHeight ? point.y - box.offsetHeight - 14 : point.y + 18)}px`;
   });
 
