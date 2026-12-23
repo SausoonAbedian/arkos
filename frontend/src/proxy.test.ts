@@ -17,6 +17,11 @@ test("cannot be pointed at another host through the path", () => {
   expect(new URL(response.headers.get("x-middleware-rewrite")!).host).toBe("api:8080");
 });
 
+test("tells the backend which address the browser is at, whatever a page wrote there", () => {
+  const response = proxy(new NextRequest("http://localhost:3000/api/admin/automatic-sign-in", { method: "POST", headers: { host: "evil.example", "X-Arkos-Host": "localhost:3000" } }));
+  expect(response.headers.get("x-middleware-request-x-arkos-host")).toBe("evil.example");
+});
+
 test("pages are asked for again each time, so changes show", () => {
   const response = proxy(new NextRequest("http://localhost:3000/about"));
   expect(response.headers.get("x-middleware-rewrite")).toBeNull();

@@ -16,11 +16,11 @@ export function VisitsChart({ stacks, colorOf, lit, what }: { stacks: Stack[]; c
   const top = niceTop(Math.max(0, ...stacks.map(({ total }) => total)));
   const shown = point && stacks[point.bar];
 
-  // Beside the pointer, and never over the window's edge. It can only be measured once it is drawn.
+  // Beside the pointer, and never over the window's edge or its scrollbar, which innerWidth counts as room. It can only be measured once it is drawn.
   useLayoutEffect(() => {
     const box = tip.current;
     if (!box || !point) return;
-    box.style.left = `${Math.max(6, Math.min(point.x + 16, innerWidth - box.offsetWidth - 8))}px`;
+    box.style.left = `${Math.max(6, Math.min(point.x + 16, document.documentElement.clientWidth - box.offsetWidth - 8))}px`;
     box.style.top = `${Math.max(6, Math.min(point.y + 16, innerHeight - box.offsetHeight - 8))}px`;
   });
 
@@ -50,13 +50,16 @@ export function VisitsChart({ stacks, colorOf, lit, what }: { stacks: Stack[]; c
           setPoint({ bar, x: column.left + column.width / 2, y: column.top + 24 });
         }}
         onBlur={() => setPoint(undefined)}
-        onPointerLeave={() => setPoint(undefined)}
+        // A finger leaves with every tap, and what it tapped stays shown until the next one or a scroll.
+        onPointerLeave={(event) => event.pointerType !== "touch" && setPoint(undefined)}
+        onPointerCancel={() => setPoint(undefined)}
         className="flex h-55 items-stretch border-b border-ivory/30 bg-[linear-gradient(to_bottom,rgb(242_237_228/0.1)_1px,transparent_1px)] bg-[length:100%_50%] outline-offset-2 min-[761px]:h-100"
       >
         {stacks.map(({ key, parts }, bar) => (
           // The whole column reacts, not only the bar in it.
           <div
             key={key}
+            onPointerDown={(event) => setPoint({ bar, x: event.clientX, y: event.clientY })}
             onPointerMove={(event) => setPoint({ bar, x: event.clientX, y: event.clientY })}
             className={`flex min-w-0 flex-1 flex-col-reverse items-center px-px ${point?.bar === bar ? "bg-ivory/7" : ""}`}
           >

@@ -32,11 +32,11 @@ export function PerformanceCharts({ chart, parts, minute, onPick, onZoom }: Prop
   const pointed = point && points[point.i];
   const [first, last] = dragFrom === undefined || !point ? [0, 0] : [Math.min(dragFrom, point.i), Math.max(dragFrom, point.i)];
 
-  // Beside the pointer, and never over the window's edge. It can only be measured once it is drawn.
+  // Beside the pointer, and never over the window's edge or its scrollbar, which innerWidth counts as room. It can only be measured once it is drawn.
   useLayoutEffect(() => {
     const box = tip.current;
     if (!box || !point) return;
-    box.style.left = `${Math.max(6, Math.min(point.x + 18, innerWidth - box.offsetWidth - 8))}px`;
+    box.style.left = `${Math.max(6, Math.min(point.x + 18, document.documentElement.clientWidth - box.offsetWidth - 8))}px`;
     box.style.top = `${Math.max(6, point.y + 18 + box.offsetHeight > innerHeight ? point.y - box.offsetHeight - 14 : point.y + 18)}px`;
   });
 
@@ -51,7 +51,11 @@ export function PerformanceCharts({ chart, parts, minute, onPick, onZoom }: Prop
       event.currentTarget.setPointerCapture(event.pointerId);
       setDragFrom(at(event).i);
     },
-    onPointerCancel: () => setDragFrom(undefined),
+    // On a phone a finger that goes up or down scrolls the page, and one that goes sideways picks a period.
+    onPointerCancel: () => {
+      setDragFrom(undefined);
+      setPoint(undefined);
+    },
     onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
       if (dragFrom === undefined) return;
       const { i } = at(event);
@@ -88,7 +92,7 @@ export function PerformanceCharts({ chart, parts, minute, onPick, onZoom }: Prop
                 {...pointer}
                 role="img"
                 aria-label={`${name}, ${unit}. Highest: ${drawn.map((part) => `${PART[part].name} ${shown(key, highest(points, part, key))}`).join(", ")}.`}
-                className="relative h-24 cursor-crosshair touch-none border-b border-ivory/30 select-none"
+                className="relative h-24 cursor-crosshair touch-pan-y border-b border-ivory/30 select-none"
                 style={{ backgroundImage: "linear-gradient(rgb(242 237 228 / 0.1) 1px, transparent 1px)", backgroundSize: "100% 50%" }}
               >
                 {marked >= 0 && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-amber/55" style={{ left: share(marked + 0.5) }} />}
@@ -162,8 +166,11 @@ export function NumbersByNumber({ point, className = "" }: { point: Point; class
         <tr>
           <td />
           {PARTS.map((part) => (
-            <th key={part} scope="col" className="pb-1.5 pl-3 text-right text-[0.8125rem] font-normal whitespace-nowrap text-ash">
-              <Swatch color={PART[part].color} />
+            <th key={part} scope="col" className="pb-1.5 pl-1.5 text-right text-[0.8125rem] font-normal whitespace-nowrap text-ash @max-[325px]:text-xs">
+              {/* On most phones there is no room for it beside long answer times. The charts' legend above shows it too. */}
+              <span className="@max-[360px]:hidden">
+                <Swatch color={PART[part].color} />
+              </span>
               {PART[part].name}
             </th>
           ))}
@@ -172,11 +179,11 @@ export function NumbersByNumber({ point, className = "" }: { point: Point; class
       <tbody>
         {IN_FULL.map(([key, name]) => (
           <tr key={key}>
-            <th scope="row" className="border-t border-gold/15 py-1.5 text-left text-sm font-normal whitespace-nowrap text-ash">
+            <th scope="row" className="border-t border-gold/15 py-1.5 text-left text-sm font-normal whitespace-nowrap text-ash @max-[325px]:text-xs @max-[325px]:whitespace-normal">
               {name}
             </th>
             {PARTS.map((part) => (
-              <td key={part} className="border-t border-gold/15 py-1.5 pl-3 text-right whitespace-nowrap">
+              <td key={part} className="border-t border-gold/15 py-1.5 pl-1.5 text-right whitespace-nowrap @max-[325px]:text-[0.8125rem] @max-[325px]:whitespace-normal">
                 {shown(key, valueOf(point, part, key))}
               </td>
             ))}

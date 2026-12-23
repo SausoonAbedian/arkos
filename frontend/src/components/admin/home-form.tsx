@@ -5,12 +5,13 @@ import { en } from "@/content/en";
 import { HOME_TEXTS, type HomeText } from "@/content/home-texts";
 import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import { Field, PrimaryButton, TextArea } from "./ui";
+import { useUnsaved } from "./use-unsaved";
 
 type Texts = Partial<Record<HomeText, string>>;
 
 export function HomeForm() {
   const [saved, setSaved] = useState<Texts>();
-  const [typed, setTyped] = useState<Texts>({});
+  const { typed, type, forget } = useUnsaved<Texts>("home");
   const [notice, setNotice] = useState<{ text: string; bad?: boolean }>();
 
   useEffect(() => {
@@ -19,15 +20,15 @@ export function HomeForm() {
 
   /** The top of the page can't do without either of them. */
   const textField = (key: HomeText, name: string) => {
-    const value = typed[key] ?? saved?.[key] ?? HOME_TEXTS[key];
+    const shown = saved?.[key] ?? HOME_TEXTS[key];
+    const value = typed[key] ?? shown;
     return {
       value,
       required: true,
       error: value.trim() === "" ? `The ${name} can't be empty.` : undefined,
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const { value } = event.target;
         setNotice(undefined);
-        setTyped((current) => ({ ...current, [key]: value }));
+        type(key, event.target.value, shown);
       },
     };
   };
@@ -46,7 +47,7 @@ export function HomeForm() {
       const changes = Object.entries(typed).map(([key, text]) => [key, text.trim() === HOME_TEXTS[key as HomeText] ? "" : text.trim()]);
       if (changes.length > 0) await adminFetch("/text", { method: "PUT", json: Object.fromEntries(changes) });
       setSaved(await adminFetch<Texts>("/text"));
-      setTyped({});
+      forget(typed);
       setNotice({ text: `Saved. ${await showChanges()}` });
     } catch (error) {
       setNotice({ text: error instanceof AdminError && error.status === 401 ? "Not saved: you've been signed out." : "Not saved. Try again in a moment.", bad: true });

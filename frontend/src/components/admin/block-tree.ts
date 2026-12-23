@@ -1,4 +1,5 @@
 import type { Block, BlockText } from "@/lib/content";
+import { newId } from "@/lib/new-id";
 
 /** The API refuses anything deeper. */
 export const MAX_DEPTH = 5;
@@ -6,7 +7,7 @@ export const MAX_DEPTH = 5;
 export type Place = "before" | "inside" | "after";
 
 export const newBlock = (title = "", blocks: Block[] = []): Block => ({
-  id: crypto.randomUUID(),
+  id: newId(),
   text: { en: { title } },
   ongoing: false,
   tags: [],
@@ -50,6 +51,22 @@ export function insertBlock(blocks: Block[], added: Block, place: Place, targetI
     if (place === "after") return [block, added];
     return [{ ...block, blocks: [...block.blocks, added] }];
   });
+}
+
+/**
+ * Puts a removed block back where it stood in `before`, the blocks as they were, and leaves everything that changed since as it is.
+ * It comes after the nearest neighbour above it that is still there, or first. Without its parent it goes to the end.
+ */
+export function restoreBlock(blocks: Block[], before: Block[], id: string): Block[] {
+  const [removed, parent] = pathTo(before, id).toReversed();
+  if (!removed || findBlock(blocks, id)) return blocks;
+  const above = (parent?.blocks ?? before).slice(0, (parent?.blocks ?? before).findIndex((block) => block.id === id)).map((block) => block.id);
+  const put = (siblings: Block[]) => siblings.toSpliced(siblings.findLastIndex((block) => above.includes(block.id)) + 1, 0, removed);
+  if (!parent) return put(blocks);
+  const depth = pathTo(blocks, parent.id).length;
+  // The parent may be gone, or moved to where this no longer fits in it.
+  if (depth === 0 || depth + height(removed) > MAX_DEPTH) return [...blocks, removed];
+  return updateBlock(blocks, parent.id, (now) => ({ ...now, blocks: put(now.blocks) }));
 }
 
 const height = (block: Block): number => 1 + Math.max(0, ...block.blocks.map(height));

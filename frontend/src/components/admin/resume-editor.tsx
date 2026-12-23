@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useRef, useState } from "react";
 import { ResumeView } from "@/components/content/resume-view";
 import { AdminError, downloadFile, showChanges } from "@/lib/admin-api";
 import type { Block, ContentBody } from "@/lib/content";
 import { BlockForm, HeaderForm } from "./block-form";
-import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, stepBlock, updateBlock, type Step } from "./block-tree";
+import { canHaveChildren, findBlock, insertBlock, moveBlock, newBlock, pathTo, removeBlock, restoreBlock, stepBlock, updateBlock, type Step } from "./block-tree";
 import { nameOf, Outline } from "./outline";
 import { ResumeUpload } from "./resume-upload";
 import { LoadingDraft, SaveBar } from "./save-bar";
@@ -26,8 +27,11 @@ export function ResumeEditor() {
   const { draft, state, problems, change, save, publish, load, addPhoto } = useDraft("resume");
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
-  /** What was just taken out, and the page as it was before. */
-  const [removed, setRemoved] = useState<{ text: string; body: ContentBody }>();
+  /** Only matters in a window under 1024 px, where the list is folded away above the form. Picking a block folds it again. */
+  const [listOpen, setListOpen] = useState(false);
+  const picker = useRef<HTMLButtonElement>(null);
+  /** What was just taken out, and how to bring it back into the page as it is by then. */
+  const [removed, setRemoved] = useState<{ text: string; undo: (now: ContentBody) => ContentBody }>();
   const [uploadNotes, setUploadNotes] = useState<string[]>([]);
   const [notice, setNotice] = useState<string>();
   const [publishing, setPublishing] = useState(false);
@@ -45,13 +49,20 @@ export function ResumeEditor() {
     const block = newBlock();
     setBlocks(place === "end" || !current ? [...blocks, block] : insertBlock(blocks, block, place, current.id));
     setSelected(block.id);
+    setListOpen(false);
   }
 
   function remove(block: Block) {
-    setRemoved({ text: `Removed “${nameOf(block)}”.`, body: draft!.body });
+    setRemoved({ text: `Removed “${nameOf(block)}”.`, undo: (now) => ({ ...now, blocks: restoreBlock(now.blocks, blocks, block.id) }) });
     setSelected(pathTo(blocks, block.id).at(-2)?.id ?? null);
     setBlocks(removeBlock(blocks, block.id));
   }
+
+  /** What was taken out here belongs to the version that is given up. */
+  const loadNewer = () => {
+    setRemoved(undefined);
+    void load();
+  };
 
   function openPreview() {
     setPreview(true);
@@ -79,7 +90,7 @@ export function ResumeEditor() {
 
   return (
     <div>
-      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={load} onPublish={makePublic}>
+      <SaveBar draft={draft} state={state} publishing={publishing} onLoad={loadNewer} onPublish={makePublic}>
         {preview ? <QuietButton onClick={() => setPreview(false)}>Back to editing</QuietButton> : <QuietButton onClick={openPreview}>Preview page</QuietButton>}
       </SaveBar>
 
@@ -90,7 +101,7 @@ export function ResumeEditor() {
             {removed.text}
             <QuietButton
               onClick={() => {
-                change(() => removed.body);
+                change(removed.undo);
                 setRemoved(undefined);
                 setUploadNotes([]);
               }}
@@ -146,12 +157,33 @@ export function ResumeEditor() {
         </div>
       ) : (
         <div className="grid gap-x-8 gap-y-8 pt-6 lg:grid-cols-[17rem_1fr] xl:grid-cols-[19rem_1fr] xl:gap-x-12">
-          <div className="lg:sticky lg:top-24 lg:max-h-[calc(100svh-8rem)] lg:self-start lg:overflow-y-auto">
+          <button
+            ref={picker}
+            type="button"
+            aria-expanded={listOpen}
+            aria-controls="resume-blocks"
+            onClick={() => setListOpen(!listOpen)}
+            className="group flex h-12 w-full scroll-mt-32 items-center justify-between gap-3 border border-gold/35 px-3.5 text-left text-amber transition-colors hover:border-gold aria-expanded:border-gold lg:hidden"
+          >
+            <span className="truncate">
+              <span className="sr-only">Blocks: </span>
+              {current ? nameOf(current) : "Top of the page"}
+            </span>
+            <ChevronDown aria-hidden size={18} strokeWidth={1.75} className="shrink-0 transition-transform group-aria-expanded:rotate-180" />
+          </button>
+          {/* An empty resume starts with what is in here, so then it is always open. */}
+          <div id="resume-blocks" className={`${listOpen || blocks.length === 0 ? "" : "max-lg:hidden"} lg:sticky lg:top-24 lg:max-h-[calc(100svh-8rem)] lg:self-start lg:overflow-y-auto`}>
             <Outline
               blocks={blocks}
               selected={current?.id ?? null}
               problems={problems}
-              onSelect={setSelected}
+              onSelect={(id) => {
+                setSelected(id);
+                if (!listOpen) return;
+                setListOpen(false);
+                // The list can be longer than the window, so its form would otherwise open somewhere above.
+                requestAnimationFrame(() => picker.current?.scrollIntoView({ behavior: "instant", block: "start" }));
+              }}
               onMove={(id, place, target) => {
                 const next = moveBlock(blocks, id, place, target);
                 if (next) setBlocks(next);
@@ -164,7 +196,7 @@ export function ResumeEditor() {
                 replaces={blocks.length > 0 || Object.values(draft.body.header.en ?? {}).some(Boolean)}
                 onRead={({ body, notes, file }) => {
                   const before = draft.body;
-                  setRemoved({ text: `The draft now has what's in “${file}”. Check it, then publish.`, body: before });
+                  setRemoved({ text: `The draft now has what's in “${file}”. Check it, then publish.`, undo: () => before });
                   setUploadNotes(notes);
                   setSelected(null);
                   setNotice(undefined);

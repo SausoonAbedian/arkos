@@ -16,6 +16,19 @@ export type DraftedNote = {
  */
 export const DRAFTED_NOTES: DraftedNote[] = [
   {
+    number: "1.1.1",
+    date: null,
+    summary: "Admin now opens on phones, and no longer loses work.",
+    changes: [
+      ["new", "Admin on phones", "Admin used to open on computers only. It now opens on phones too, with the same password and code, and every page fits a small screen."],
+      ["fixed", "Admin: Editing", "Text that isn't saved yet stays when another page of Admin is opened, and closing the window asks first. Undo brings back only what was removed, and keeps what was written since."],
+      ["fixed", "Admin: Publishing", "Words typed while a page is being published are no longer called published, and coming straight back to a page shows its latest text."],
+      ["fixed", "Admin: Projects", "Moving projects quickly always saves the last order."],
+      ["fixed", "Admin: Visits", "A period without visits says so, days still to come can't be picked, and a change that rounds to zero has no arrow. The chart no longer stays dimmed after a search for a country."],
+      ["fixed", "Admin: Details", "The box beside the pointer in the charts is no longer cut off at the edge of the window, and text no longer shows through the bar with the Publish button."],
+    ],
+  },
+  {
     number: "1.1.0",
     date: null,
     summary: "A changelog, a privacy page, and a safer site.",

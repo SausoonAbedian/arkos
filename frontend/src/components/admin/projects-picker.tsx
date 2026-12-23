@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronUp, EyeOff, Plus } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LocalTime } from "@/components/tracked/local-time";
 import { adminFetch, AdminError, showChanges } from "@/lib/admin-api";
 import { IconButton } from "./ui";
@@ -15,7 +15,17 @@ export function ProjectsPicker() {
   const [repositories, setRepositories] = useState<Repository[]>();
   const [notice, setNotice] = useState<{ text: string; bad?: boolean }>();
 
-  const load = useCallback(() => adminFetch<Repository[]>("/projects").then(setRepositories, () => setNotice({ text: "The repositories can't be loaded. Reload the page to try again.", bad: true })), []);
+  /** The list as the server has it, to go back to when a change can't be saved. */
+  const known = useRef<Repository[]>(undefined);
+  /** Changes are saved one after another, or an earlier one could arrive last and win. */
+  const queue = useRef(Promise.resolve());
+  const changes = useRef(0);
+
+  const take = useCallback((loaded: Repository[]) => {
+    known.current = loaded;
+    setRepositories(loaded);
+  }, []);
+  const load = useCallback(() => adminFetch<Repository[]>("/projects").then(take, () => setNotice({ text: "The repositories can't be loaded. Reload the page to try again.", bad: true })), [take]);
   // Again after each refresh, which may have found new ones.
   const updatedAt = trackers?.gitHub.updatedAt;
   useEffect(() => void load(), [load, updatedAt]);
@@ -36,24 +46,33 @@ export function ProjectsPicker() {
   const shown = repositories.filter(({ position }) => position !== null);
   const hidden = repositories.filter(({ position }) => position === null);
 
-  async function save(next: Repository[]) {
-    const before = repositories;
+  function save(next: Repository[]) {
     const ids = next.map(({ id }) => id);
-    setRepositories([...next.map((repository, position) => ({ ...repository, position })), ...before!.filter(({ id }) => !ids.includes(id)).map((repository) => ({ ...repository, position: null }))]);
-    try {
-      await adminFetch("/projects", { method: "PUT", json: { ids } });
-      setNotice({ text: `Saved. ${await showChanges()}` });
-    } catch (error) {
-      setRepositories(before);
-      const text = error instanceof AdminError && error.status === 422 ? error.problems[0].message : "Not saved. Try again in a moment.";
-      setNotice({ text, bad: true });
-    }
+    const changed = [...next.map((repository, position) => ({ ...repository, position })), ...repositories!.filter(({ id }) => !ids.includes(id)).map((repository) => ({ ...repository, position: null }))];
+    setRepositories(changed);
+    const mine = ++changes.current;
+    // Each change holds the whole order, so one that a newer one has overtaken needs no saving, and says nothing.
+    const isLast = () => mine === changes.current;
+    queue.current = queue.current.then(async () => {
+      if (!isLast()) return;
+      try {
+        await adminFetch("/projects", { method: "PUT", json: { ids } });
+        known.current = changed;
+        const shown = await showChanges();
+        if (isLast()) setNotice({ text: `Saved. ${shown}` });
+      } catch (error) {
+        if (!isLast()) return;
+        setRepositories(known.current);
+        const text = error instanceof AdminError && error.status === 422 ? error.problems[0].message : "Not saved. Try again in a moment.";
+        setNotice({ text, bad: true });
+      }
+    });
   }
 
   const move = (index: number, by: number) => {
     const next = [...shown];
     [next[index], next[index + by]] = [next[index + by], next[index]];
-    void save(next);
+    save(next);
   };
 
   return (

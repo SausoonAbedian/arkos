@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Block } from "@/lib/content";
-import { canHaveChildren, findBlock, insertBlock, moveBlock, removeBlock, stepBlock, updateBlock, withText } from "./block-tree";
+import { canHaveChildren, findBlock, insertBlock, moveBlock, removeBlock, restoreBlock, stepBlock, updateBlock, withText } from "./block-tree";
 
 const block = (id: string, ...blocks: Block[]): Block => ({ id, text: { en: { title: id } }, ongoing: false, tags: [], blocks });
 /** "a(b c) d" */
@@ -28,6 +28,18 @@ test("a block can't be moved into itself, or anywhere that isn't there", () => {
   expect(moveBlock(page(), "work", "inside", "api")).toBeNull();
   expect(moveBlock(page(), "work", "after", "work")).toBeNull();
   expect(moveBlock(page(), "work", "after", "missing")).toBeNull();
+});
+
+test("a removed block goes back to its place, and what changed since stays", () => {
+  for (const id of ["work", "acme", "api", "app", "beta", "school"]) expect(draw(restoreBlock(removeBlock(page(), id), page(), id))).toBe(draw(page()));
+  const changed = updateBlock(removeBlock(page(), "beta"), "api", (b) => withText(b, { body: "Written since" }));
+  const back = restoreBlock(changed, page(), "beta");
+  expect(findBlock(back, "api")?.text.en.body).toBe("Written since");
+  expect(draw(back)).toBe("work(acme(api app) beta) school");
+  // Its neighbours may have moved, and it is never there twice.
+  expect(draw(restoreBlock([block("work", block("x")), block("school")], page(), "beta"))).toBe("work(beta x) school");
+  expect(draw(restoreBlock([block("school")], page(), "beta"))).toBe("school beta");
+  expect(draw(restoreBlock(page(), page(), "beta"))).toBe(draw(page()));
 });
 
 test("the buttons move one step, and stop at the edges", () => {

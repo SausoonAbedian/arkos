@@ -18,6 +18,8 @@ services:
     environment:
       ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=${DB_PASSWORD:?};GSS Encryption Mode=Disable
       ConnectionStrings__Blobs: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://blobs
+      # Opens Admin without signing in. Only for copies that nobody but this PC can reach, never for the live site.
+      Admin__AutomaticSignIn: "true"
       # Optional: without them, visitors' countries are unknown.
       Countries__MaxMindAccount: ${MAXMIND_ACCOUNT:-}
       Countries__MaxMindKey: ${MAXMIND_KEY:-}

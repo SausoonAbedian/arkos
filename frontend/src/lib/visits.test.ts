@@ -79,6 +79,12 @@ test("shares and changes are short", () => {
   expect([change(120, 100), change(88, 100), change(5, 0)]).toEqual(["▲ +20%", "▼ −12%", undefined]);
 });
 
+test("a change that rounds to zero has no arrow and no sign", () => {
+  // A small rise, a small drop, and no change.
+  expect([change(1004, 1000), change(996, 1000), change(100, 100)]).toEqual(["0%", "0%", "0%"]);
+  expect([change(1006, 1000), change(994, 1000)]).toEqual(["▲ +1%", "▼ −1%"]);
+});
+
 test("the counts and the file are asked for with the range and what is ticked", () => {
   const range = { from: "2026-12-20", fromHour: 9, to: "2026-12-21", toHour: 24 };
   const asked = "from=2026-12-20&fromHour=9&to=2026-12-21&toHour=24&zone=Asia%2FYerevan";

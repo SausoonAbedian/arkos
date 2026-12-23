@@ -134,9 +134,10 @@ export function KeyBox({ replacing, onClose, onDone }: { replacing: boolean; onC
         <code data-testid="backup-key" className="min-w-0 flex-1 border border-gold/35 bg-ink px-3 py-2.5 font-mono text-sm break-all text-amber">
           {made?.key ?? "Making the key…"}
         </code>
+        {/* A browser copies only at a secure address, and staging at home isn't one for a phone. The key can be marked and copied there. */}
         <QuietButton
           disabled={!made}
-          className="inline-flex items-center gap-2"
+          className={navigator.clipboard ? "inline-flex items-center gap-2" : "hidden"}
           onClick={() => made && navigator.clipboard.writeText(made.key).then(() => setCopied(true), () => setCopied(false))}
         >
           {copied ? <Check aria-hidden size={16} /> : <Copy aria-hidden size={16} />}

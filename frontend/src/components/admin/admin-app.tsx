@@ -77,10 +77,22 @@ export function AdminApp() {
       setSession(await adminFetch<Session>("/session"));
       setUnreachable(false);
     } catch (error) {
-      if (error instanceof AdminError && error.status === 401) setSession(null);
-      else setUnreachable(true);
+      if (error instanceof AdminError && error.status === 401) {
+        // Staging and previews sign in by themselves. The live site has no such address, so there the form shows.
+        setSession(await adminFetch<Session>("/automatic-sign-in", { method: "POST" }).catch(() => null));
+      } else setUnreachable(true);
     }
   }, []);
+
+  async function signOut() {
+    try {
+      await adminFetch("/sign-out", { method: "POST" });
+      // Not asked again, or staging would sign in again at once.
+      setSession(null);
+    } catch {
+      await check();
+    }
+  }
 
   useEffect(() => {
     // Asks the server, then updates; nothing is set during the effect itself.
@@ -111,7 +123,7 @@ export function AdminApp() {
           </Link>
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="hidden text-ash sm:inline">{session.email}</span>
-            <IconButton icon={LogOut} label="Sign out" onClick={() => adminFetch("/sign-out", { method: "POST" }).finally(check)} />
+            <IconButton icon={LogOut} label="Sign out" onClick={signOut} />
           </div>
         </div>
       </header>
