@@ -11,6 +11,8 @@ services:
       Trackers__LeetCodeAddress: http://internet:8080/
       Trackers__LeetCodePauseMilliseconds: "0"
       Countries__PretendCountry: AM
+      # The daily backup would otherwise come within a minute after the tests make a backup key, one more than they count.
+      Backups__LookEverySeconds: "86400"
       # Every test visitor has the same address.
       Limits__VisitsPerMinute: "10000"
       # Azure measures only the live site. Here its numbers are made up, so that Admin's Performance page has some to show.
