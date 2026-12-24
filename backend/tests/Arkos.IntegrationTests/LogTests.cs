@@ -84,13 +84,14 @@ public sealed class LogTests(DatabaseServer server)
     }
 
     [Fact]
-    public async Task Five_wrong_passwords_leave_five_lines_and_one_about_the_lock()
+    public async Task Five_wrong_codes_leave_five_lines_and_one_about_the_lock()
     {
         await using var fixture = await StartAsync();
         using var client = fixture.CreateClient();
+        await PasswordAsync(client);
         for (var i = 0; i < 5; i++)
         {
-            await PasswordAsync(client, "wrong password here");
+            await CodeAsync(client, "000000");
         }
 
         await PasswordAsync(client);
@@ -99,8 +100,8 @@ public sealed class LogTests(DatabaseServer server)
             [
                 Started,
                 Created,
-                .. Enumerable.Repeat("Warning|Sign-in|Sign-in failed|wrong password", 5),
-                "Warning|Sign-in|Account locked|15 minutes, after 5 wrong tries",
+                .. Enumerable.Repeat("Warning|Sign-in|Right password, wrong code|someone may know the password", 5),
+                "Warning|Sign-in|Account locked|15 minutes, after 5 wrong codes",
                 "Warning|Sign-in|Sign-in failed|the account is locked",
             ],
             await LinesAsync(fixture));

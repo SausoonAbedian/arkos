@@ -13,7 +13,7 @@ namespace Arkos.Api.Security;
 
 public static class SecuritySetup
 {
-    /// <summary>The limit for sign-in attempts from one address. The account itself also locks; see below.</summary>
+    /// <summary>The limit for sign-in attempts from one address. Wrong codes also lock the account; see below.</summary>
     public const string SignInLimit = "sign-in";
 
     /// <summary>The limit for resume downloads from one address.</summary>
@@ -75,9 +75,9 @@ public static class SecuritySetup
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
-            // How many proxies in front of the API add an address. Anything further left was sent by the visitor,
-            // who can write what they like there.
-            options.ForwardLimit = config.GetValue("ForwardedHeaders:Limit", 1);
+            // One proxy in front of the API adds the visitor's address, in Azure too. Anything further left was sent by the
+            // visitor, who can write what they like there.
+            options.ForwardLimit = 1;
             // The API isn't reachable from outside, so whatever calls it is our own website.
             options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();

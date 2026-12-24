@@ -8,7 +8,7 @@ const retries = slow ? 2 : 0;
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [["list"], ["junit", { outputFile: "test-results/e2e.xml" }]] : "list",
+  reporter: "list",
   // GitHub's machines are slow and draw the animated homepage without a graphics card. There the tests run one at a
   // time and wait three times as long.
   ...(slow ? { workers: 1, timeout: 90_000, expect: { timeout: 15_000 } } : {}),

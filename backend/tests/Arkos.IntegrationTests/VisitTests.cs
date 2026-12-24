@@ -108,6 +108,13 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_phone_with_bot_in_its_name_is_no_machine()
+    {
+        await VisitAsync("/", "Mozilla/5.0 (Linux; Android 13; CUBOT KINGKONG 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+        Assert.Equal(1, await _fixture.WithDatabaseAsync(db => db.VisitCounts.CountAsync(Ct)));
+    }
+
+    [Fact]
     public async Task The_admins_own_visits_are_not_counted()
     {
         using var admin = await _fixture.CreateSignedInClientAsync();

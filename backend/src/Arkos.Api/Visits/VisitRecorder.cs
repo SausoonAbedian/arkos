@@ -47,7 +47,8 @@ public sealed partial class VisitRecorder(ArkosDbContext db, Countries countries
         return Phone().IsMatch(browser) ? Device.Phone : Device.Desktop;
     }
 
-    [GeneratedRegex("bot|crawl|spider|slurp|preview|headless|lighthouse|monitor|curl|wget|python|http-client", RegexOptions.IgnoreCase)]
+    // Cubot makes phones.
+    [GeneratedRegex("(?<!cu)bot|crawl|spider|slurp|preview|headless|lighthouse|monitor|curl|wget|python|http-client", RegexOptions.IgnoreCase)]
     private static partial Regex Machine();
 
     [GeneratedRegex("iPad|Tablet|PlayBook|Silk|Android(?!.*Mobile)", RegexOptions.IgnoreCase)]

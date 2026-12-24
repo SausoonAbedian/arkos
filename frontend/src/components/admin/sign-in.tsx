@@ -10,8 +10,8 @@ function explain(error: unknown, step: "password" | "code"): string {
   if (status === 429) return "Too many tries. Wait a minute, then try again.";
   if (status !== 401) return "The server isn't answering. Try again in a moment.";
   return step === "password"
-    ? "That email and password don't match. After 5 wrong tries, sign-in locks for 15 minutes."
-    : "That code isn't right, or it has expired. Enter the one your app shows now.";
+    ? "That email and password don't match."
+    : "That code isn't right, or it has expired. Enter the one your app shows now. After 5 wrong codes, sign-in locks for 15 minutes.";
 }
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
