@@ -150,6 +150,31 @@ public sealed class LogTests(DatabaseServer server)
     }
 
     [Fact]
+    public async Task Whoever_stops_the_server_waits_until_the_count_of_failed_sign_ins_is_written()
+    {
+        await using var fixture = await StartAsync();
+        for (var i = 0; i < 12; i++)
+        {
+            await fixture.LogKeeper.SignInFailedAsync(LogWords.SignInFailed, "wrong password", Ct);
+        }
+
+        // Two at once, as when these tests throw the site away, while the database takes its time.
+        var stops = await fixture.WithDatabaseAsync(async db =>
+        {
+            await using var busy = await db.Database.BeginTransactionAsync(Ct);
+            await db.Database.ExecuteSqlAsync($"""LOCK TABLE "LogEntries" IN EXCLUSIVE MODE""", Ct);
+            Task[] both = [fixture.LogKeeper.StopAsync(Ct), fixture.LogKeeper.StopAsync(Ct)];
+            await Task.Delay(500, Ct);
+            Assert.All(both, stop => Assert.False(stop.IsCompleted));
+            return both;
+        });
+        await Task.WhenAll(stops);
+
+        await fixture.RestartAsync();
+        Assert.Single(await LinesAsync(fixture), line => line.StartsWith("Warning|Sign-in|More failed sign-ins|2 more since ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Saving_and_removing_the_session_leave_a_line_each_and_so_does_no_longer_following_someone()
     {
         using var internet = new FakeInternet();
