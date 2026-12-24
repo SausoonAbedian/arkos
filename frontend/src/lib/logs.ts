@@ -67,21 +67,43 @@ export function shownClock(at: string, timeZone?: string): string {
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(at));
 }
 
-/** The entries in the order they came, under "Today", "Yesterday" or "20 Dec 2026", on the device's clock unless a time zone is named. */
-export function byDay(entries: Entry[], timeZone?: string, now = new Date()): { day: string; entries: Entry[] }[] {
+/** Gives a moment's day a name: "Today", "Yesterday" or "20 Dec 2026", on the device's clock unless a time zone is named. */
+function dayNames(timeZone: string | undefined, now: Date): (at: string) => string {
   const format = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
   const today = format.format(now);
   // Noon of the calendar's day before: 24 hours back can miss it where the clock was just changed.
   const [year, month, day] = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(now).split("-").map(Number);
   const yesterday = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(Date.UTC(year, month - 1, day - 1, 12));
+  return (at) => {
+    const date = format.format(new Date(at));
+    return date === today ? "Today" : date === yesterday ? "Yesterday" : date;
+  };
+}
+
+/** The entries in the order they came, each day's under its name. */
+export function byDay(entries: Entry[], timeZone?: string, now = new Date()): { day: string; entries: Entry[] }[] {
+  const nameOf = dayNames(timeZone, now);
   const days: { day: string; entries: Entry[] }[] = [];
   for (const entry of entries) {
-    const date = format.format(new Date(entry.at));
-    const name = date === today ? "Today" : date === yesterday ? "Yesterday" : date;
+    const name = nameOf(entry.at);
     if (days.at(-1)?.day === name) days.at(-1)!.entries.push(entry);
     else days.push({ day: name, entries: [entry] });
   }
   return days;
+}
+
+type BackupNote = { at: string; details: string };
+/** `made` is the last good backup, with its name and size, and `failed` the last failure since then, with its reason. `needsLook`: that, or none for two days. */
+export type LastBackup = { made: BackupNote | null; failed: BackupNote | null; needsLook: boolean };
+
+/** What the page says about backups on top: how it stands, and the details behind it. */
+export function backupText({ made, failed, needsLook }: LastBackup, timeZone?: string, now = new Date()): [state: string, details: string] {
+  const nameOf = dayNames(timeZone, now);
+  const when = made && `${nameOf(made.at).replace(/^[TY]/, (letter) => letter.toLowerCase())}, ${shownClock(made.at, timeZone)}`;
+  if (when && !needsLook) return [`Last backup: ${when}`, made.details];
+  const state = when ? `No backup since ${when}` : "No backup yet";
+  if (failed) return [state, `The last try failed: ${failed.details}. It is tried again every hour.`];
+  return [state, when ? "The site hasn't tried for two days. Its technical log may say why." : "The first one is made a few minutes after the site starts."];
 }
 
 export const LEVEL_NAMES: Record<Level, string> = { warning: "Warning", important: "Important", info: "Info" };

@@ -37,8 +37,8 @@ public sealed partial class LogKeeper(
     private bool _fileHolds;
     private bool _startWritten;
     private DateTimeOffset? _sizeCheckedAt;
-    private readonly CappedHour _signIns = new(LogWords.SignIn, LogWords.MoreFailedSignIns, "more");
-    private readonly CappedHour _backupCodes = new(LogWords.Backups, LogWords.MoreWrongBackupCodes, "more wrong codes");
+    private DateTimeOffset? _hourStart;
+    private int _failedThisHour;
 
     /// <summary>When there are more, the oldest go.</summary>
     public int MostEntries { get; } = Math.Max(1, config.GetValue("Logs:MostEntries", DefaultMostEntries));
@@ -57,22 +57,17 @@ public sealed partial class LogKeeper(
     }
 
     /// <summary>The first ten of an hour get a line each. The rest are counted, and the hour ends with one line that says how many.</summary>
-    public Task SignInFailedAsync(string name, string details, CancellationToken ct) => CountAsync(_signIns, name, details, ct);
-
-    /// <summary>A wrong authenticator code where a restore or a new backup key asks for one again. Counted by the hour like failed sign-ins, but apart from them.</summary>
-    public Task WrongBackupCodeAsync(string details, CancellationToken ct) => CountAsync(_backupCodes, LogWords.WrongBackupCode, details, ct);
-
-    private async Task CountAsync(CappedHour hour, string name, string details, CancellationToken ct)
+    public async Task SignInFailedAsync(string name, string details, CancellationToken ct)
     {
         await _one.WaitAsync(ct);
         try
         {
             var now = clock.GetUtcNow();
             CloseHour(now, early: false);
-            hour.Start ??= now;
-            if (++hour.Count <= FailedSignInsAnHour)
+            _hourStart ??= now;
+            if (++_failedThisHour <= FailedSignInsAnHour)
             {
-                await WriteHeldAsync(LogEntry.Create(now, EntryLevel.Warning, hour.Area, name, details), ct);
+                await WriteHeldAsync(LogEntry.Create(now, EntryLevel.Warning, LogWords.SignIn, name, details), ct);
             }
         }
         finally
@@ -360,42 +355,24 @@ public sealed partial class LogKeeper(
         _sizeCheckedAt = now;
     }
 
-    /// <summary>Ends each hour of counted failures when it is over, or <paramref name="early"/>. True when that left a line to write.</summary>
+    /// <summary>Ends the hour of failed sign-ins when it is over, or <paramref name="early"/>. True when that left a line to write.</summary>
     private bool CloseHour(DateTimeOffset now, bool early)
     {
-        var left = false;
-        foreach (var hour in (CappedHour[])[_signIns, _backupCodes])
+        if (_hourStart is not { } start || (!early && now - start < Hour))
         {
-            if (hour.Start is not { } start || (!early && now - start < Hour))
-            {
-                continue;
-            }
-
-            var more = hour.Count - FailedSignInsAnHour;
-            (hour.Start, hour.Count) = (null, 0);
-            if (more > 0)
-            {
-                _waiting.Add(LogEntry.Create(early ? now : start + Hour, EntryLevel.Warning, hour.Area, hour.MoreEvent, string.Create(
-                    CultureInfo.InvariantCulture, $"{more:N0} {hour.More} since {start.UtcDateTime:HH:mm:ss} UTC, not listed one by one")));
-                left = true;
-            }
+            return false;
         }
 
-        return left;
-    }
+        var more = _failedThisHour - FailedSignInsAnHour;
+        (_hourStart, _failedThisHour) = (null, 0);
+        if (more <= 0)
+        {
+            return false;
+        }
 
-    /// <summary>Failures of one kind, of which the first ten in an hour get a line each and the rest one line together.</summary>
-    private sealed class CappedHour(string area, string moreEvent, string more)
-    {
-        public string Area => area;
-
-        public string MoreEvent => moreEvent;
-
-        public string More => more;
-
-        public DateTimeOffset? Start { get; set; }
-
-        public int Count { get; set; }
+        _waiting.Add(LogEntry.Create(early ? now : start + Hour, EntryLevel.Warning, LogWords.SignIn, LogWords.MoreFailedSignIns, string.Create(
+            CultureInfo.InvariantCulture, $"{more:N0} more since {start.UtcDateTime:HH:mm:ss} UTC, not listed one by one")));
+        return true;
     }
 
     private static string Between(DateTimeOffset from, DateTimeOffset to)

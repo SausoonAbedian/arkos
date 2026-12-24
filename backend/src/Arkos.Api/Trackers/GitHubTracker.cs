@@ -14,7 +14,7 @@ public interface ITracker
     Task<TrackerProblem?> RefreshAsync(TrackerSettings settings, IProgress<string> progress, CancellationToken ct);
 }
 
-public sealed class GitHubTracker(ArkosDbContext db, GitHubClient gitHub) : ITracker
+public sealed class GitHubTracker(ArkosDbContext db, GitHubClient gitHub, TrackerOptions options) : ITracker
 {
     public TrackerKind Kind => TrackerKind.GitHub;
 
@@ -43,6 +43,7 @@ public sealed class GitHubTracker(ArkosDbContext db, GitHubClient gitHub) : ITra
             own.IsArchived = repository.Archived;
             own.Topics = [.. repository.Topics ?? []];
             own.PushedAt = repository.PushedAt ?? DateTimeOffset.UnixEpoch;
+            own.Position = options.PlaceOf(own.Name);
         }
 
         // Deleted, or made private: either way it has to leave the site.

@@ -1,12 +1,11 @@
 import Image from "next/image";
 import { en } from "@/content/en";
-import { getHomeTexts } from "@/lib/home-texts";
+import { site } from "@/content/site";
 import crest from "./crest.png";
 import { HeroStage } from "./hero-stage";
 import { introScript } from "./intro";
 
-export async function Hero() {
-  const texts = await getHomeTexts();
+export function Hero() {
   return (
     <section className="relative -mt-(--header) flex min-h-svh flex-col items-center justify-center overflow-clip px-5 pt-20 pb-24 text-center md:pb-[calc(var(--footer)+0.5rem)]">
       {/* Fixed code from intro.ts, with nothing from outside in it. */}
@@ -31,10 +30,10 @@ export async function Hero() {
       {/* Where the page scrolls normally, as on phones, the circuits fade out before the next part. The live crest's already do. */}
       <div aria-hidden className="still pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-linear-to-b from-transparent to-ink cards:hidden" />
       <h1 className="after-impact relative mt-5 max-w-5xl text-5xl leading-none font-medium sm:text-7xl" style={{ "--delay": "0s" }}>
-        {texts["hero.title"]}
+        {site.headline}
       </h1>
       <p className="after-impact relative mt-6 max-w-xl text-lg text-ivory/85" style={{ "--delay": "0.12s" }}>
-        {texts["hero.text"]}
+        {site.subheadline}
       </p>
     </section>
   );

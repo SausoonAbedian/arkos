@@ -7,7 +7,7 @@
 //   level 1  settings, documents: passwords and keys
 //   level 2  the look or the texts of one page: also the frontend tests, and the whole-site tests with these words
 //   level 3  how one feature works: also the backend tests and the search for unsafe code. Words are optional here
-// Admin's whole-site tests build on each other and fill the site, so levels 2 to 4 always run all of those.
+// Admin's whole-site tests build on each other and save what the other tests' pages show, so levels 2 to 4 always run all of those.
 //   level 4  shared parts, and every release: everything, the same as without a level
 //
 // The whole-site tests have their own copy of the site (arkos-check, port 3200), removed afterwards when they pass.

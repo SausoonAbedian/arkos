@@ -1,52 +1,32 @@
-/** A page built from blocks, as the API sends it. Its words are stored under "en". */
-export type BlockText = {
+/** A section of the resume, or anything inside one, as the API sends it. Any part can be missing. */
+export type ResumeEntry = {
   title?: string | null;
   subtitle?: string | null;
-  location?: string | null;
-  body?: string | null;
-  photoDescription?: string | null;
-};
-
-/** `details` is one line under the subtitle, in the owner's own words: where they are, how to reach them and the like. */
-export type HeaderText = { title?: string | null; subtitle?: string | null; details?: string | null; summary?: string | null };
-
-export type Block = {
-  id: string;
-  text: Record<string, BlockText>;
+  place?: string | null;
   /** "2021" or "2021-03" */
   start?: string | null;
   end?: string | null;
   ongoing: boolean;
+  text: string[];
   link?: string | null;
   tags: string[];
-  photoId?: string | null;
-  /** Only in the changelog: "new", "fixed" or "changed". */
-  kind?: string | null;
-  blocks: Block[];
+  entries: ResumeEntry[];
 };
 
-export type ContentBody = { header: Record<string, HeaderText>; blocks: Block[] };
-export type PhotoSizes = Record<string, { width: number; height: number }>;
-export type Contact = { email?: string | null; linkedIn?: string | null; gitHub?: string | null };
-export type PublicPage = { body: ContentBody; photos: PhotoSizes };
-export type PageKey = "resume" | "about" | "changelog";
-
-const WORDS = "en";
-
-export const textOf = (block: Block): BlockText => block.text[WORDS] ?? {};
-export const headerOf = (body: ContentBody): HeaderText => body.header[WORDS] ?? {};
+/** `details` is one line under the headline, in the owner's own words: where they are, how to reach them and the like. */
+export type Resume = { name: string; headline?: string | null; details?: string | null; summary: string[]; sections: ResumeEntry[] };
 
 export type TextPart = { kind: "paragraph"; text: string } | { kind: "list"; items: string[] };
 
 /** An empty line starts a new paragraph, and lines starting with "- " make a list. The PDFs follow the same rule. */
-export function splitText(text: string | null | undefined): TextPart[] {
+export function splitText(lines: readonly string[]): TextPart[] {
   const parts: TextPart[] = [];
   let paragraph: string[] = [];
   const endParagraph = () => {
     if (paragraph.length > 0) parts.push({ kind: "paragraph", text: paragraph.join(" ") });
     paragraph = [];
   };
-  for (const line of (text ?? "").split(/\r?\n/).map((raw) => raw.trim())) {
+  for (const line of lines.map((raw) => raw.trim())) {
     if (line.startsWith("- ")) {
       endParagraph();
       const last = parts.at(-1);
@@ -71,25 +51,25 @@ function formatDate(date: string | null | undefined): string | undefined {
   return date.length === 7 ? monthName.format(new Date(`${date}-01T00:00:00Z`)) : date;
 }
 
-export function formatDates({ start, end, ongoing }: Pick<Block, "start" | "end" | "ongoing">, present: string): string | undefined {
+export function formatDates({ start, end, ongoing }: Pick<ResumeEntry, "start" | "end" | "ongoing">, present: string): string | undefined {
   const from = formatDate(start);
   const to = ongoing ? present : formatDate(end);
   if (from === to) return from;
   return [from, to].filter(Boolean).join(" – ") || undefined;
 }
 
-/** Every tag used in these blocks, most used first. */
-export function tagsIn(blocks: Block[]): string[] {
+/** Every tag used in these entries, most used first. */
+export function tagsIn(entries: ResumeEntry[]): string[] {
   const counts = new Map<string, number>();
-  const visit = (block: Block) => {
-    block.tags.forEach((tag) => counts.set(tag, (counts.get(tag) ?? 0) + 1));
-    block.blocks.forEach(visit);
+  const visit = (entry: ResumeEntry) => {
+    entry.tags.forEach((tag) => counts.set(tag, (counts.get(tag) ?? 0) + 1));
+    entry.entries.forEach(visit);
   };
-  blocks.forEach(visit);
+  entries.forEach(visit);
   return [...counts].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
 }
 
-export const usesTag = (block: Block, tag: string): boolean => block.tags.includes(tag) || block.blocks.some((child) => usesTag(child, tag));
+export const usesTag = (entry: ResumeEntry, tag: string): boolean => entry.tags.includes(tag) || entry.entries.some((child) => usesTag(child, tag));
 
 /** "https://www.example.com/a/" becomes "example.com/a" */
 export const readableAddress = (address: string) => address.replace(/^(https?:\/\/(www\.)?|mailto:)/, "").replace(/\/$/, "");

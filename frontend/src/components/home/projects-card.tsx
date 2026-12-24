@@ -6,7 +6,7 @@ import { Card, CardTop } from "./card";
 
 const MOST = 3;
 
-/** The first few projects, in the order chosen in Admin. The page has all of them, and more about each. */
+/** The first few projects, in the order the API's settings give them. The page has all of them, and more about each. */
 export function ProjectsCard({ page }: { page: ProjectsPage }) {
   const projects = page.projects.slice(0, MOST);
   // One project alone would get a picture as wide as the card. It keeps the shape it has on the Projects page instead,

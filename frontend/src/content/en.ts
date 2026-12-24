@@ -1,4 +1,4 @@
-/** The fixed words on the public pages. The homepage's texts are in home-texts.ts, because they can be changed in Admin. */
+/** The labels and fixed words on the public pages. What the site says about Arkos and its owner is in site.ts. */
 export const en = {
   site: {
     title: "Arkos",
@@ -14,7 +14,6 @@ export const en = {
       { name: "resume", href: "/resume", label: "Resume" },
       { name: "projects", href: "/projects", label: "Projects" },
       { name: "leetcode", href: "/leetcode", label: "LeetCode" },
-      // Only in the menu once a version is published.
       { name: "changelog", href: "/changelog", label: "Changelog" },
     ],
   },
@@ -24,7 +23,6 @@ export const en = {
   },
   soon: "This page is being built.",
   resume: {
-    untitled: "Resume",
     present: "Present",
     download: "Download the resume",
     files: {
@@ -96,11 +94,8 @@ export const en = {
     newer: "Newer",
     older: "Older",
     page: (page: number) => `Page ${page}`,
-    /** Only in Admin's preview: visitors never see such a version. */
-    noDate: "No date yet: not on the site",
-    notReleased: "Not released",
   },
-  /** Fixed here, not edited in Admin: every sentence has to match what the code does. Change them together. */
+  /** Every sentence has to match what the code does. Change them together. */
   privacy: {
     title: "Privacy",
     intro: "Full statement",

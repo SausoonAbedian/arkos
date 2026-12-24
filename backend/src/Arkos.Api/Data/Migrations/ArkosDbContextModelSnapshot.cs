@@ -23,53 +23,6 @@ namespace Arkos.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Arkos.Api.Content.ContactDetails", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("text");
-
-                    b.Property<string>("GitHub")
-                        .HasColumnType("text");
-
-                    b.Property<string>("LinkedIn")
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("ContactDetails");
-                });
-
-            modelBuilder.Entity("Arkos.Api.Content.ContentPage", b =>
-                {
-                    b.Property<string>("Key")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("Draft")
-                        .IsRequired()
-                        .HasColumnType("jsonb");
-
-                    b.Property<int>("DraftVersion")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Published")
-                        .HasColumnType("jsonb");
-
-                    b.Property<DateTimeOffset?>("PublishedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("PublishedVersion")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Key");
-
-                    b.ToTable("ContentPages");
-                });
-
             modelBuilder.Entity("Arkos.Api.Data.AdminUser", b =>
                 {
                     b.Property<string>("Id")
@@ -169,41 +122,6 @@ namespace Arkos.Api.Data.Migrations
                     b.HasIndex("Area", "At");
 
                     b.ToTable("LogEntries");
-                });
-
-            modelBuilder.Entity("Arkos.Api.Photos.Photo", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("AddedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Height")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Width")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Photos");
-                });
-
-            modelBuilder.Entity("Arkos.Api.Texts.ChangedText", b =>
-                {
-                    b.Property<string>("Key")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Key");
-
-                    b.ToTable("ChangedTexts");
                 });
 
             modelBuilder.Entity("Arkos.Api.Trackers.LeetCodeProblem", b =>

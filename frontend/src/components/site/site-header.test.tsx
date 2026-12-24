@@ -23,12 +23,7 @@ test("the phone menu opens, and closes with Escape", () => {
   expect(button.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("the changelog is in the menu only once it has something to show", () => {
-  path.current = "/changelog";
+test("the menu has every page, after the logo", () => {
   render(<SiteHeader />);
-  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["", "Resume", "Projects", "LeetCode"]);
-  cleanup();
-  render(<SiteHeader changelog />);
   expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["", "Resume", "Projects", "LeetCode", "Changelog"]);
-  expect(screen.getByRole("link", { name: "Changelog" }).getAttribute("aria-current")).toBe("page");
 });
