@@ -150,10 +150,19 @@ public sealed partial class LogKeeper(
         await base.StopAsync(cancellationToken);
         try
         {
-            // The count of this hour's failed sign-ins is only in memory.
-            if (CloseHour(clock.GetUtcNow(), early: true) is { } hour)
+            // The count of this hour's failed sign-ins is only in memory. If two stop the site at once, both wait until it
+            // is written, or the one that finds nothing to write would throw the site away under the other.
+            await _one.WaitAsync(cancellationToken);
+            try
             {
-                await WriteAsync(hour, cancellationToken);
+                if (CloseHour(clock.GetUtcNow(), early: true) is { } hour && !await InsertAsync(hour, cancellationToken))
+                {
+                    await WriteHeldAsync(hour, cancellationToken);
+                }
+            }
+            finally
+            {
+                _one.Release();
             }
         }
 #pragma warning disable CA1031 // Stopping must not fail over a line in the log.

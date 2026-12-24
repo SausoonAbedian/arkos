@@ -287,7 +287,8 @@ test("the log lists what happened with the newest first, for a range down to the
 
   // A range with nothing in it says so, and has no file.
   await page.getByLabel("From").fill("2020-01-01T00:00:01");
-  await page.getByLabel("To").fill("2020-01-02T00:00:01");
+  // Exact, or the day "Today" in a phone's list is found too.
+  await page.getByLabel("To", { exact: true }).fill("2020-01-02T00:00:01");
   await expect(page.getByText("No entries in this range.")).toBeVisible();
   await expect(total).toHaveText("0 entries");
   await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "false");
