@@ -151,6 +151,24 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task One_stranger_does_not_use_up_the_attempts_of_everyone()
+    {
+        for (var i = 0; i < 60; i++)
+        {
+            await TryFromAsync("203.0.113.9");
+        }
+
+        Assert.Equal((HttpStatusCode.TooManyRequests, HttpStatusCode.Unauthorized), (await TryFromAsync("203.0.113.9"), await TryFromAsync("198.51.100.7")));
+
+        async Task<HttpStatusCode> TryFromAsync(string address)
+        {
+            using var client = _fixture.CreateClient();
+            client.DefaultRequestHeaders.Add("X-Forwarded-For", address);
+            return await EnterPasswordAsync(client, email: "someone@example.test");
+        }
+    }
+
+    [Fact]
     public async Task Faking_addresses_does_not_get_around_the_limit()
     {
         HttpStatusCode last = default;

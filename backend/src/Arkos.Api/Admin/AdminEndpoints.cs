@@ -32,8 +32,9 @@ public static class AdminEndpoints
                 : Results.StatusCode(StatusCodes.Status403Forbidden);
         });
 
-        all.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SecuritySetup.SignInLimit);
-        all.MapPost("/sign-in/code", EnterCodeAsync).RequireRateLimiting(SecuritySetup.SignInLimit);
+        // How often these can be tried is limited by their address: see SecuritySetup.
+        all.MapPost("/sign-in", SignInAsync);
+        all.MapPost("/sign-in/code", EnterCodeAsync);
         if (automaticSignIn)
         {
             all.MapAutomaticSignIn();

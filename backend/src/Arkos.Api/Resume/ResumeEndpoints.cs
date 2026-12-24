@@ -28,7 +28,7 @@ public static class ResumeEndpoints
                 return Results.NotFound();
             }
 
-            await visits.RecordAsync(VisitRecorder.DownloadPrefix + format, http, touchScreen: false, ct);
+            await visits.RecordDownloadAsync(format, http, ct);
             return Results.File(file.Value.Content, "application/pdf", file.Value.Name);
         }).RequireRateLimiting(SecuritySetup.DownloadLimit);
     }

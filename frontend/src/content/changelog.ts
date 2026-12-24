@@ -13,6 +13,7 @@ export const CHANGELOG: Version[] = [
     changes: [
       ["fixed", "Homepage", "The first visitor after a release now sees the Projects and LeetCode cards too."],
       ["fixed", "LeetCode", "The page no longer goes missing for a moment while its numbers are refreshed."],
+      ["fixed", "Resume", "The PDFs also download while the database is away, and Projects and LeetCode then show what they last had."],
       ["changed", "Changelog", "On the homepage card, the line that says how many more changes there are is now a link to all of them."],
       ["changed", "Pages", "The headline, About, the contact details and this changelog are now part of the site itself, so they are there at once, whatever happens behind it."],
       ["changed", "Admin", "Admin now shows how the site is doing and changes nothing on it. The pages for editing are gone, which leaves far less for anyone to break into. Only the LeetCode session is still entered there."],

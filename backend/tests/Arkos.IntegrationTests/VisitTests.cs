@@ -101,6 +101,10 @@ public sealed class VisitTests(DatabaseServer server) : IAsyncLifetime
     [InlineData(null, Chrome)]
     [InlineData("/", "Googlebot/2.1 (+http://www.google.com/bot.html)")]
     [InlineData("/", "curl/8.0")]
+    // They fetch a shared link to show what is behind it.
+    [InlineData("/", "WhatsApp/2.24.6.77 A")]
+    [InlineData("/", "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)")]
+    [InlineData("/terms", Chrome)]
     public async Task Made_up_pages_and_machines_are_not_counted(string? page, string browser)
     {
         await VisitAsync(page, browser);

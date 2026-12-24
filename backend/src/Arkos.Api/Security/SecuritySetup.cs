@@ -13,15 +13,13 @@ namespace Arkos.Api.Security;
 
 public static class SecuritySetup
 {
-    /// <summary>The limit for sign-in attempts from one address. Wrong codes also lock the account; see below.</summary>
-    public const string SignInLimit = "sign-in";
-
     /// <summary>The limit for resume downloads from one address.</summary>
     public const string DownloadLimit = "download";
 
     /// <summary>The limit for counted page views from one address.</summary>
     public const string VisitLimit = "visit";
 
+    /// <summary>From one address. Wrong codes also lock the account; see below.</summary>
     private const int SignInAttemptsPerMinute = 10;
     private const int DownloadsPerMinute = 30;
     private const int VisitsPerMinute = 60;
@@ -96,11 +94,10 @@ public static class SecuritySetup
 
                 return ValueTask.CompletedTask;
             };
-            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                context.Request.Path.StartsWithSegments("/api/admin/sign-in", StringComparison.OrdinalIgnoreCase)
-                    ? RateLimitPartition.GetFixedWindowLimiter("sign-in", _ => PerMinute(AllSignInAttemptsPerMinute))
-                    : RateLimitPartition.GetNoLimiter(""));
-            options.AddPolicy(SignInLimit, context => PerAddress(context, SignInAttemptsPerMinute));
+            // In this order: what one address has too many of must not use up what everyone shares, or it could keep the owner out.
+            options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+                ForSignIn(context => PerAddress(context, SignInAttemptsPerMinute)),
+                ForSignIn(_ => RateLimitPartition.GetFixedWindowLimiter("everyone", _ => PerMinute(AllSignInAttemptsPerMinute))));
             options.AddPolicy(DownloadLimit, context => PerAddress(context, DownloadsPerMinute));
             options.AddPolicy(VisitLimit, context => PerAddress(context, config.GetValue("Limits:VisitsPerMinute", VisitsPerMinute)));
         });
@@ -110,6 +107,11 @@ public static class SecuritySetup
         RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => PerMinute(perMinute));
+
+    /// <summary>A limit for signing in alone. Everything else shares the name "", so no limit may have it.</summary>
+    private static PartitionedRateLimiter<HttpContext> ForSignIn(Func<HttpContext, RateLimitPartition<string>> limit) =>
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            context.Request.Path.StartsWithSegments("/api/admin/sign-in", StringComparison.OrdinalIgnoreCase) ? limit(context) : RateLimitPartition.GetNoLimiter(""));
 
     private static FixedWindowRateLimiterOptions PerMinute(int permits) =>
         new() { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) };
