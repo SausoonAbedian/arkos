@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -7,6 +8,7 @@ using Arkos.Api.Admin;
 using Arkos.Api.Logs;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Arkos.IntegrationTests;
@@ -274,6 +276,30 @@ public sealed class LogTests(DatabaseServer server)
         Assert.Single(log, entry => entry.Event == LogWords.DatabaseUnreachable);
         Assert.Equal(6, log.Count);
         Assert.Null(await fixture.Api.Services.GetRequiredService<WaitingFile>().ReadAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Signing_in_never_waits_for_the_storage()
+    {
+        // Takes every connection and never answers.
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        var blobs = $"DefaultEndpointsProtocol=http;AccountName=silent;AccountKey=c2lsZW50;BlobEndpoint=http://127.0.0.1:{((IPEndPoint)silent.LocalEndpoint).Port}/silent;";
+        await using var fixture = new ApiFixture(server, settings: new Dictionary<string, string> { ["ConnectionStrings:Blobs"] = blobs, ["ARKOS_VERSION"] = "1.0.0" });
+        await SignInAsync().WaitAsync(TimeSpan.FromSeconds(20), Ct);
+
+        async Task SignInAsync()
+        {
+            await fixture.InitializeAsync();
+            using var stranger = fixture.CreateClient();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsJsonAsync("/api/admin/sign-in", new SignInRequest(ApiFixture.Email, "wrong password"), Ct)).StatusCode);
+            using (await fixture.CreateSignedInClientAsync())
+            {
+            }
+
+            var events = await fixture.WithDatabaseAsync(db => db.LogEntries.OrderBy(entry => entry.At).Select(entry => entry.Event).ToListAsync(Ct));
+            Assert.Equal([LogWords.AccountCommand, LogWords.SignInFailed, LogWords.SignedIn], events);
+        }
     }
 
     [Fact]
