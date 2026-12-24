@@ -137,6 +137,16 @@ public sealed class LogTests(DatabaseServer server)
         Assert.Equal(10, lines.Count(line => line == "Warning|Sign-in|Right password, wrong code|someone may know the password"));
         Assert.Single(lines, line => line.StartsWith("Warning|Sign-in|More failed sign-ins|2 more since ", StringComparison.Ordinal));
         Assert.Equal(2, lines.Count(line => line.Contains(LogWords.MoreFailedSignIns, StringComparison.Ordinal)));
+
+        // An hour also ends with the first failed sign-in after it, when that comes before the next look.
+        for (var i = 0; i < 13; i++)
+        {
+            await fixture.LogKeeper.SignInFailedAsync(LogWords.SignInFailed, "wrong password", Ct);
+        }
+
+        clock.Ahead += TimeSpan.FromMinutes(61);
+        await fixture.LogKeeper.SignInFailedAsync(LogWords.SignInFailed, "wrong password", Ct);
+        Assert.Single(await LinesAsync(fixture), line => line.StartsWith("Warning|Sign-in|More failed sign-ins|3 more since ", StringComparison.Ordinal));
     }
 
     [Fact]
