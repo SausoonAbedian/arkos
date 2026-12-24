@@ -129,6 +129,11 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   expect(await page.evaluate(async () => (await fetch("/api/admin/leetcode", { headers: { "X-Arkos-Admin": "1" } })).text())).not.toContain("made-up-session");
   await page.getByRole("button", { name: "Refresh now" }).click();
   await expect(page.getByRole("region", { name: "Last refresh" }).getByText(/^Updated/)).toBeVisible();
+  // As the API answers once the sign-in is over.
+  await page.route("**/api/admin/leetcode**", (route) => route.fulfill({ status: 401 }));
+  await page.getByRole("button", { name: "Refresh now" }).click();
+  await expect(page.getByText("LeetCode's state can't be loaded.")).toBeVisible();
+  await page.unrouteAll();
 
   // The list of problems is saved first, and then each problem's history, one by one. The failed tries come with
   // the history, so the page is complete once every problem shows its own.

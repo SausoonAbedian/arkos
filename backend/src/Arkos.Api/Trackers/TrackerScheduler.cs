@@ -176,7 +176,19 @@ public sealed partial class TrackerScheduler(
         status.LastTriedAt = started;
         status.Problem = problem;
         status.UpdatedAt = updated ? clock.GetUtcNow() : status.UpdatedAt;
-        await after.ServiceProvider.GetRequiredService<EventLog>().NoteUpdateAsync(LogWords.Trackers, kind.ToString(), problem is { } reason ? InWords(reason) : null, ct);
+        var log = after.ServiceProvider.GetRequiredService<EventLog>();
+        await log.NoteUpdateAsync(LogWords.Trackers, kind.ToString(), problem is { } reason ? InWords(reason) : null, ct);
+        if (updated && kind == TrackerKind.GitHub)
+        {
+            // The settings name the projects, so one that was renamed on GitHub leaves the site.
+            var names = await fresh.Repositories.Select(repository => repository.Name).ToListAsync(ct);
+            foreach (var project in options.Projects)
+            {
+                var isThere = names.Contains(project, StringComparer.OrdinalIgnoreCase);
+                await log.NoteUpdateAsync(LogWords.Trackers, $"Project {project}", isThere ? null : "GitHub has no public repository with this name", ct);
+            }
+        }
+
         await fresh.SaveChangesAsync(ct);
     }
 

@@ -140,7 +140,7 @@ public sealed class LogTests(DatabaseServer server)
     public async Task Saving_and_removing_the_session_leave_a_line_each_and_so_does_no_longer_following_someone()
     {
         using var internet = new FakeInternet();
-        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:GitHubUser"] = "ani", ["Trackers:LeetCodeUser"] = "ani" });
+        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:GitHubUser"] = "ani", ["Trackers:LeetCodeUser"] = "ani", ["Trackers:Projects:0"] = "payments" });
         using var admin = await fixture.CreateSignedInClientAsync();
         await fixture.WaitForTrackersAsync();
         await SentAsync(admin.PutAsJsonAsync("/api/admin/leetcode/session", new SessionRequest(FakeInternet.Session), Ct));
@@ -201,6 +201,19 @@ public sealed class LogTests(DatabaseServer server)
                 "Warning|Trackers|Update failed|LeetCode, stopped by the check for robots",
                 "Info|Trackers|Update works again|LeetCode, after less than a minute",
             ],
+            (await LinesAsync(fixture)).Where(line => line.Contains("|Trackers|", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_project_that_GitHub_has_under_another_name_now_leaves_one_line()
+    {
+        using var internet = new FakeInternet();
+        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:GitHubUser"] = "ani", ["Trackers:Projects:0"] = "payments", ["Trackers:Projects:1"] = "its-old-name" });
+        await fixture.WaitForTrackersAsync();
+        fixture.Api.Services.GetRequiredService<TrackerScheduler>().RefreshNow(TrackerKind.GitHub);
+        await fixture.WaitForTrackersAsync();
+        Assert.Equal(
+            ["Warning|Trackers|Update failed|Project its-old-name, GitHub has no public repository with this name"],
             (await LinesAsync(fixture)).Where(line => line.Contains("|Trackers|", StringComparison.Ordinal)));
     }
 

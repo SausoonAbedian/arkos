@@ -15,21 +15,23 @@ const PROBLEMS: Record<LeetCodeProblem, string> = {
   sessionOfAnotherUser: "The session belongs to a different LeetCode account than the one the site shows, so it isn't used.",
 };
 
+const FAILED = "LeetCode's state can't be loaded. Reload the page to try again.";
+
 /** The one thing that is entered in Admin: the session is a secret, so it can't be in the site's code. */
 export function LeetCodePanel() {
   const { state, failed, load } = useLeetCode();
   if (!state) {
-    return <p role="status">{failed ? "LeetCode's state can't be loaded. Reload the page to try again." : "Loading…"}</p>;
+    return <p role="status">{failed ? FAILED : "Loading…"}</p>;
   }
   return (
     <div className="max-w-2xl space-y-8 pb-24">
-      <LastRefresh state={state} onAsked={load} />
+      <LastRefresh state={state} failed={failed} onAsked={load} />
       <SessionForm has={state.hasSession} onSaved={load} />
     </div>
   );
 }
 
-function LastRefresh({ state, onAsked }: { state: LeetCodeState; onAsked: () => Promise<void> }) {
+function LastRefresh({ state, failed, onAsked }: { state: LeetCodeState; failed: boolean; onAsked: () => Promise<void> }) {
   const running = state.running !== null;
   return (
     <section aria-label="Last refresh">
@@ -40,6 +42,7 @@ function LastRefresh({ state, onAsked }: { state: LeetCodeState; onAsked: () => 
         </QuietButton>
       </div>
       <div role="status" className="mt-2 space-y-1.5 text-ash">
+        {failed && <p className="text-red-300">{FAILED}</p>}
         {running ? (
           <p className="text-ivory">Refreshing…{state.running && ` Collecting submissions, problem ${state.running}.`}</p>
         ) : state.updatedAt ? (

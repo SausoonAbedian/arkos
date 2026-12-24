@@ -74,6 +74,9 @@ resource siteAddsFiles 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(storage.id, siteId, addFiles.id)
   properties: {
     principalId: siteId
+    // In a brand-new setup the site's identity is seconds old, and Azure may not find it unless it is told the kind.
+    // Whoever tries this module alone is both the site and the owner.
+    principalType: siteId == ownerId ? 'User' : 'ServicePrincipal'
     roleDefinitionId: addFiles.id
   }
 }

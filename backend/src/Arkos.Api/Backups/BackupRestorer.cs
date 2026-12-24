@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Arkos.Api.Data;
 using Arkos.Api.Logs;
+using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -19,7 +20,7 @@ public sealed record CheckedBackup(BackupManifest Manifest, bool Older);
 /// site's version of that day had it, and brought up to date there with the same updates the site itself went through.
 /// Only then is the data swapped, in one step that happens whole or not at all.
 /// </summary>
-public sealed class BackupRestorer(IConfiguration config, IServiceScopeFactory scopes)
+public sealed class BackupRestorer(IConfiguration config, IServiceScopeFactory scopes, TrackerOptions options)
 {
     private const string Scratch = "restore_";
 
@@ -68,10 +69,21 @@ public sealed class BackupRestorer(IConfiguration config, IServiceScopeFactory s
             db.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
             await using var change = await db.Database.BeginTransactionAsync(ct);
             var logEntries = await SwapAsync(db, schema, ct);
+            var log = scope.ServiceProvider.GetRequiredService<EventLog>();
+            // A backup from before a username changed holds someone else's work, which must not come back.
+            foreach (var (kind, user) in new[] { (TrackerKind.GitHub, manifest.GitHubUser), (TrackerKind.LeetCode, manifest.LeetCodeUser) })
+            {
+                if (user is { Length: > 0 } && !user.Equals(options.UserFor(kind), StringComparison.OrdinalIgnoreCase))
+                {
+                    await db.ForgetTrackedAsync(kind, ct);
+                    log.Add(EntryLevel.Important, LogWords.Trackers, LogWords.DataRemoved, $"{kind}, the username changed since the backup");
+                }
+            }
+
             var details = string.Create(
                 CultureInfo.InvariantCulture,
                 $"backup of {manifest.MadeAt.UtcDateTime:yyyy-MM-dd HH:mm} UTC, version {manifest.Version}; {logEntries:N0} log {(logEntries == 1 ? "entry" : "entries")} added");
-            scope.ServiceProvider.GetRequiredService<EventLog>().Add(EntryLevel.Important, LogWords.Backups, LogWords.BackupRestored, details);
+            log.Add(EntryLevel.Important, LogWords.Backups, LogWords.BackupRestored, details);
             await db.SaveChangesAsync(ct);
             await change.CommitAsync(ct);
             return logEntries;
@@ -94,7 +106,7 @@ public sealed class BackupRestorer(IConfiguration config, IServiceScopeFactory s
         await using (var connection = new NpgsqlConnection(ConnectionString))
         {
             await connection.OpenAsync(ct);
-            await using var command = new NpgsqlCommand($"SELECT nspname FROM pg_namespace WHERE nspname LIKE '{Scratch}%'", connection);
+            await using var command = new NpgsqlCommand($"SELECT nspname FROM pg_namespace WHERE nspname ~ '^{Scratch}[0-9a-f]{{32}}$'", connection);
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
@@ -171,6 +183,19 @@ public sealed class BackupRestorer(IConfiguration config, IServiceScopeFactory s
         var visits = db.Model.FindEntityType(typeof(VisitCount))!;
         var (visitTable, logTable) = (visits.GetTableName()!, db.Model.FindEntityType(typeof(LogEntry))!.GetTableName()!);
         var replaced = (await BackupFile.TablesAsync(live, ct)).Where(table => table != visitTable && table != logTable).ToList();
+
+        // Only what the site's database still has gets filled, so without this a restore would call a lost table a success.
+        if (await BackupFile.ValueAsync<long>(
+            live,
+            $"""
+            SELECT count(*) FROM (
+                SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = '{schema}'
+                EXCEPT SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()) AS lost
+            """,
+            ct) > 0)
+        {
+            throw new BackupRefusedException("the site's database has lost a table or a column, so restore into a new, empty one");
+        }
 
         // A backup that is being made right now has the site as it was before, and the next one as it is after.
         await BackupFile.RunAsync(live, BackupFile.WaitForTurn, ct);

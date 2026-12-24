@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Net.Http.Json;
@@ -48,9 +49,13 @@ public sealed class BackupTests(DatabaseServer server)
         // It opens like any zip, because it isn't locked. So nothing in it may sign anyone in or open an account.
         var zip = await DownloadAsync(fixture, name);
         var files = Files(zip);
-        Assert.Contains("backup.json", files.Keys);
-        Assert.Contains("tables/VisitCounts.csv", files.Keys);
-        Assert.Contains("tables/LeetCodeSubmissions.csv", files.Keys);
+        // All of them by name, so that a new table gets into the unlocked file only on purpose.
+        Assert.Equal(
+            [
+                "backup.json", "tables/ChangedTexts.csv", "tables/ContactDetails.csv", "tables/ContentPages.csv", "tables/LeetCodeProblems.csv", "tables/LeetCodeSubmissions.csv",
+                "tables/LeetCodeTotals.csv", "tables/LogEntries.csv", "tables/Photos.csv", "tables/Repositories.csv", "tables/TrackerStatuses.csv", "tables/VisitCounts.csv",
+            ],
+            files.Keys.Order(StringComparer.Ordinal));
         Assert.DoesNotContain(files.Keys, file => file.Contains("AspNet", StringComparison.Ordinal) || file.Contains("DataProtection", StringComparison.Ordinal) || file.Contains("TrackerSettings", StringComparison.Ordinal));
         Assert.DoesNotContain(files.Values, content => new[] { ApiFixture.Email, fixture.AuthenticatorKey, "a session that opens" }.Any(secret => content.Contains(secret, StringComparison.Ordinal)));
 
@@ -129,7 +134,7 @@ public sealed class BackupTests(DatabaseServer server)
         // Nothing listens there.
         await using var fixture = await StartAsync(new() { ["ConnectionStrings:Blobs"] = "" }, clock);
         using var admin = await fixture.CreateSignedInClientAsync();
-        Assert.Equal(new LastBackup(null, null, false), await LastAsync(admin));
+        Assert.Equal(new LastBackup(null, null, true), await LastAsync(admin));
 
         await LookAsync(fixture);
         await LookAsync(fixture);
@@ -224,6 +229,7 @@ public sealed class BackupTests(DatabaseServer server)
         foreach (var (bad, problem) in new (byte[], string)[]
         {
             (Encoding.ASCII.GetBytes("not a zip at all"), "the file is not a backup, or it is damaged"),
+            (Boasting(good), "the file unpacks to far more than a backup holds"),
             (Changed(good, files: new() { ["run.sql"] = "DROP TABLE \"LogEntries\"" }), "the file holds something that doesn't belong in a backup"),
             (Changed(good, about => about with { Database = "20270101000000_Later" }), "the backup is newer than the site"),
             (Changed(good, about => about with { Format = 1 }), "the backup is of a kind this version of the site doesn't know"),
@@ -258,6 +264,49 @@ public sealed class BackupTests(DatabaseServer server)
         Assert.Equal(["mine"], await SlugsAsync(fixture));
         Assert.Equal(0, await ScratchAsync(fixture));
         Assert.DoesNotContain(await LinesAsync(fixture), line => line.Contains(LogWords.BackupRestored, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("DROP TABLE \"LeetCodeTotals\"")]
+    [InlineData("ALTER TABLE \"LeetCodeProblems\" DROP COLUMN \"Title\"")]
+    public async Task A_restore_that_could_not_bring_everything_back_does_not_say_it_did(string loss)
+    {
+        await using var fixture = await StartAsync();
+        var zip = await PlainAsync(fixture);
+        await fixture.WithDatabaseAsync(db => db.Database.ExecuteSqlRawAsync(loss, Ct));
+        var (exitCode, output) = await RunAsync(fixture, "restore", Save(zip));
+        Assert.Equal(1, exitCode);
+        Assert.EndsWith($"Nothing was changed: the site's database has lost a table or a column, so restore into a new, empty one.{Environment.NewLine}", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_start_removes_what_an_interrupted_restore_left_and_nothing_with_a_similar_name()
+    {
+        await using var fixture = await StartAsync();
+        await fixture.WithDatabaseAsync(db => db.Database.ExecuteSqlRawAsync("CREATE SCHEMA restore_0123456789abcdef0123456789abcdef; CREATE SCHEMA restored; CREATE SCHEMA restore_notes", Ct));
+        await fixture.Api.Services.GetRequiredService<BackupRestorer>().RemoveLeftoversAsync(Ct);
+        Assert.Equal(["restore_notes", "restored"], await fixture.WithDatabaseAsync(db =>
+            db.Database.SqlQuery<string>($"SELECT nspname::text AS \"Value\" FROM pg_namespace WHERE nspname LIKE 'restore%' ORDER BY nspname").ToListAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task A_backup_from_before_the_username_changed_does_not_bring_the_old_ones_problems_back()
+    {
+        await using var fixture = await StartAsync(new() { ["Trackers:LeetCodeUser"] = "ani" });
+        await fixture.WaitForTrackersAsync();
+        await fixture.WithDatabaseAsync(db =>
+        {
+            db.Add(Problem("two-sum"));
+            return db.SaveChangesAsync(Ct);
+        });
+        var zip = await PlainAsync(fixture);
+        await fixture.RestartAsync(changed: new Dictionary<string, string> { ["Trackers:LeetCodeUser"] = "bela" });
+        await fixture.WaitForTrackersAsync();
+
+        var (exitCode, output) = await RunAsync(fixture, "restore", Save(zip));
+        Assert.True(exitCode == 0, output);
+        Assert.Empty(await SlugsAsync(fixture));
+        Assert.Contains("Important|Trackers|Collected data removed|LeetCode, the username changed since the backup", await LinesAsync(fixture));
     }
 
     [Fact]
@@ -393,6 +442,22 @@ public sealed class BackupTests(DatabaseServer server)
         }
 
         return to.ToArray();
+    }
+
+    /// <summary>The same file, claiming that everything in it unpacks to 4 GB.</summary>
+    private static byte[] Boasting(byte[] zip)
+    {
+        var bytes = zip.ToArray();
+        for (var i = 0; i < bytes.Length - 28; i++)
+        {
+            // An entry in the zip's list of files. Its unpacked size stands 24 bytes further on.
+            if (bytes.AsSpan(i).StartsWith("PK\u0001\u0002"u8))
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i + 24), uint.MaxValue - 1);
+            }
+        }
+
+        return bytes;
     }
 
     private static LeetCodeProblem Problem(string slug, params LeetCodeSubmission[] submissions)
