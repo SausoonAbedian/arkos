@@ -6,7 +6,7 @@
 #   bash infra/download-backups.sh            into the folder arkos-backups in your home folder
 #   bash infra/download-backups.sh <folder>   into another one
 #
-# It ends with an error when something went wrong, or when the site has made no backup for two days.
+# It ends with an error when something went wrong, or when the site has made no backup for three hours.
 set -euo pipefail
 folder=${1:-$HOME/arkos-backups}
 . "$(dirname "$0")/production.env"
@@ -23,6 +23,7 @@ while IFS=$'\t' read -r name made; do
   [[ $name =~ ^arkos-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.zip$ ]] || continue
   newest=$name at=$made
   [ -e "$folder/$name" ] && continue
+  # shortcut: one download at a time, about a second each. For hundreds at once, azcopy is faster.
   # It gets its name only once it is whole, so a download that broke off is made again the next time.
   blob download --container-name backups --name "$name" --file "$folder/$name.part" --output none < /dev/null
   unzip -tqq "$folder/$name.part"
@@ -31,4 +32,4 @@ while IFS=$'\t' read -r name made; do
 done <<< "$files"
 
 echo "$new new in $folder. The newest is ${newest:-none}."
-[[ ${at:-} > $(date -u -d '-2 days' +%Y-%m-%dT%H:%M:%S) ]] || { echo "The site has made no backup for two days. Admin's Logs say why."; exit 1; }
+[[ ${at:-} > $(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%S) ]] || { echo "The site has made no backup for three hours. Admin's Logs say why."; exit 1; }

@@ -318,11 +318,6 @@ test("the log lists what happened with the newest first, for a range down to the
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("the daily backup is made by itself, and the log says so", async ({ page }) => {
-  await openAdmin(page, "logs");
-  await expect(page.getByRole("table").getByRole("row").filter({ hasText: "Backup made" })).toHaveCount(1);
-});
-
 test("on a phone every page fits, and the log shows what happened", async ({ browser }) => {
   const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
   await openAdmin(phone, "visits");

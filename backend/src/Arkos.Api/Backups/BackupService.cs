@@ -4,60 +4,44 @@ using Arkos.Api.Logs;
 using Arkos.Api.Status;
 using Azure;
 using Azure.Identity;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Arkos.Api.Backups;
 
 /// <summary>
-/// Makes one backup a day by itself. What it did stands in the long-term log, which is also how it knows after a restart
-/// whether today's is made: the storage takes files and tells nothing about them.
+/// Makes a backup every hour by itself, and one as soon as the site starts. Those that go well leave no line in the long-term
+/// log, or it would hold little else.
 /// </summary>
 public sealed partial class BackupService(
-    BackupStore store, BackupRestorer restorer, IServiceScopeFactory scopes, DatabaseMigrator database, LogKeeper keeper, IConfiguration config, TimeProvider clock,
+    BackupStore store, BackupRestorer restorer, DatabaseMigrator database, LogKeeper keeper, IConfiguration config, TimeProvider clock,
     ILogger<BackupService> logger) : BackgroundService
 {
     /// <summary>A backup that fails is tried again, this many times in all, before it counts as failed.</summary>
     public const int Tries = 3;
 
-    /// <summary>One that counts as failed gets a new round after this.</summary>
-    public static readonly TimeSpan NextRound = TimeSpan.FromHours(1);
-
     private static readonly TimeSpan LookEvery = TimeSpan.FromMinutes(1);
     private readonly TimeSpan _betweenTries = TimeSpan.FromSeconds(config.GetValue("Backups:SecondsBetweenTries", 20));
-    private DateOnly? _madeOn;
     private DateOnly? _failureNotedOn;
-    private DateTimeOffset? _nextRound;
+    private DateTime? _lastHour;
 
     private string Version => AppVersion.Format(config["ARKOS_VERSION"]);
 
     private string ConnectionString => config.GetConnectionString("Arkos") ?? throw new InvalidOperationException("The connection string 'Arkos' is not set.");
 
-    /// <summary>
-    /// One look: makes today's backup if there is none yet. A day starts at 00:00 UTC, which is 04:00 in Yerevan; when the
-    /// server was off at that hour, the backup is made as soon as it runs again.
-    /// </summary>
+    /// <summary>One look: makes this hour's backup if it wasn't tried yet. One that fails gets its next round with the next hour.</summary>
     public async Task LookAsync(CancellationToken ct)
     {
-        var now = clock.GetUtcNow();
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
-        if (_madeOn == today || now < _nextRound)
+        var now = clock.GetUtcNow().UtcDateTime;
+        var hour = now.Date.AddHours(now.Hour);
+        if (_lastHour != hour)
         {
-            return;
-        }
-
-        if (await WasMadeAsync(today, ct) || await MakeAsync(null, ct) is not null)
-        {
-            (_madeOn, _nextRound) = (today, null);
-        }
-        else
-        {
-            _nextRound = now + NextRound;
+            _lastHour = hour;
+            await MakeAsync(null, ct);
         }
     }
 
     /// <summary>Makes a backup now and waits for it.</summary>
-    /// <param name="why">For the log, when it isn't the daily one: "before a restore".</param>
+    /// <param name="why">For the log, when it isn't the hourly one: "before a restore".</param>
     /// <param name="ct">Stops it.</param>
     /// <returns>Its name in the storage, or null when it failed, which the log then says.</returns>
     public async Task<string?> MakeAsync(string? why, CancellationToken ct)
@@ -77,7 +61,11 @@ public sealed partial class BackupService(
                 }
 
                 await store.AddAsync(name, file, ct);
-                await WriteAsync(EntryLevel.Info, LogWords.BackupMade, string.Join(", ", new[] { name, Size(file.Length), why }.OfType<string>()));
+                if (why is not null)
+                {
+                    await WriteAsync(EntryLevel.Info, LogWords.BackupMade, $"{name}, {Size(file.Length)}, {why}");
+                }
+
                 _failureNotedOn = null;
                 return name;
             }
@@ -143,7 +131,7 @@ public sealed partial class BackupService(
                 }
 
                 // Off only in the API's own tests, which make their backups themselves.
-                if (config.GetValue("Backups:Daily", true))
+                if (config.GetValue("Backups:Automatic", true))
                 {
                     await LookAsync(stoppingToken);
                 }
@@ -156,14 +144,6 @@ public sealed partial class BackupService(
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
-    }
-
-    private async Task<bool> WasMadeAsync(DateOnly day, CancellationToken ct)
-    {
-        var start = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<ArkosDbContext>().LogEntries
-            .AnyAsync(entry => entry.Area == LogWords.Backups && entry.Event == LogWords.BackupMade && entry.At >= start, ct);
     }
 
     private Task WriteAsync(EntryLevel level, string name, string details) =>

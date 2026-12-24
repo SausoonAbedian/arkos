@@ -179,8 +179,8 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
             // Tests run side by side on one storage, and each keeps its own waiting log entries and its own backups.
             .UseSetting("Logs:Container", OwnContainer("logs", connectionString))
             .UseSetting("Backups:LocalContainer", OwnContainer("backups", connectionString))
-            // The daily backup comes when a test asks, not by itself.
-            .UseSetting("Backups:Daily", "false")
+            // The hourly backup comes when a test asks, not by itself.
+            .UseSetting("Backups:Automatic", "false")
             // Backups are named by the second, and two of a test can come in the same one. The next try has another name.
             .UseSetting("Backups:SecondsBetweenTries", "1")
             .UseSetting("Trackers:LeetCodePauseMilliseconds", "0")

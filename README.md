@@ -68,9 +68,9 @@ Visits are counted anonymously per hour (in UTC), page, country and device. Admi
 
 ## Backups
 
-The API backs up its database once a day, at 00:00 UTC, and at the first start of a day that has no backup yet. In production the files go to a storage of their own in another region (`infra/backups.bicep`), where the site can add files and do nothing else, and where none can be changed or deleted for 30 days. They are plain zips with one CSV file for each table; the Admin account, the sign-in keys and the LeetCode session are never in them.
+The API backs up its database every hour, and each time it starts. In production the files go to a storage of their own in another region (`infra/backups.bicep`), where the site can add files and do nothing else, and where none can be changed or deleted for 30 days. They are plain zips with one CSV file for each table; the Admin account, the sign-in keys and the LeetCode session are never in them.
 
-Only the owner of the Azure subscription can open them: in the Azure portal, or with two scripts that use the sign-in of `az login`. The first copies every backup that isn't on this computer yet, and says so when the newest is older than two days. The second looks into one or puts it back:
+Only the owner of the Azure subscription can open them: in the Azure portal, or with two scripts that use the sign-in of `az login`. The first copies every backup that isn't on this computer yet, and says so when the newest is older than three hours. The second looks into one or puts it back:
 
 ```
 bash infra/download-backups.sh

@@ -32,7 +32,7 @@ public sealed class BackupTests(DatabaseServer server)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_daily_backup_is_restored_and_the_site_is_as_it_was()
+    public async Task The_hourly_backup_is_restored_and_the_site_is_as_it_was()
     {
         await using var fixture = await StartAsync();
         await SeedAsync(fixture, Count("2026-12-20", 9, "/", 5), Count("2026-12-20", 10, "/", 5), Count("2026-12-20", 11, "/", 5));
@@ -98,7 +98,6 @@ public sealed class BackupTests(DatabaseServer server)
         var day = $"{name[6..16]} {name[17..19]}:{name[19..21]}";
         Assert.Equal(
             [
-                $"Info|Backups|Backup made|{name}, {BackupService.Size(zip.Length)}",
                 $"Info|Backups|Backup made|{names.Single(other => other != name)}, {BackupService.Size((await DownloadAsync(fixture, names.Single(other => other != name))).Length)}, before a restore",
                 $"Important|Backups|Backup restored|backup of {day} UTC, version 1.2.0; 1 log entry added",
             ],
@@ -110,21 +109,33 @@ public sealed class BackupTests(DatabaseServer server)
     }
 
     [Fact]
-    public async Task There_is_one_backup_a_day_also_across_a_restart()
+    public async Task There_is_one_backup_an_hour_and_none_of_them_fills_the_log()
     {
         var clock = new MovableClock();
+        void ToTheNextHour() => clock.Ahead += TimeSpan.FromHours(1) - TimeSpan.FromTicks(clock.GetUtcNow().Ticks % TimeSpan.TicksPerHour);
+        ToTheNextHour();
         await using var fixture = await StartAsync(clock: clock);
         await LookAsync(fixture);
         await LookAsync(fixture);
-        await fixture.RestartAsync();
-        await LookAsync(fixture);
         Assert.Single(await NamesAsync(fixture));
 
-        // The next day begins at 00:00 UTC.
-        clock.Ahead += clock.GetUtcNow().UtcDateTime.Date.AddDays(1) - clock.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(1);
+        ToTheNextHour();
         await LookAsync(fixture);
         await LookAsync(fixture);
         Assert.Equal(2, (await NamesAsync(fixture)).Count);
+        Assert.DoesNotContain(await LinesAsync(fixture), line => line.Contains("|Backups|", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_first_one_is_made_by_itself_as_soon_as_the_site_runs()
+    {
+        await using var fixture = await StartAsync(new() { ["Backups:Automatic"] = "true" });
+        for (var i = 0; i < 400 && (await NamesAsync(fixture)).Count == 0; i++)
+        {
+            await Task.Delay(25, Ct);
+        }
+
+        Assert.NotEmpty(await NamesAsync(fixture));
     }
 
     [Fact]
@@ -135,11 +146,11 @@ public sealed class BackupTests(DatabaseServer server)
         await using var fixture = await StartAsync(new() { ["ConnectionStrings:Blobs"] = "" }, clock);
         await LookAsync(fixture);
         await LookAsync(fixture);
-        clock.Ahead += BackupService.NextRound;
+        clock.Ahead += TimeSpan.FromHours(1);
         await LookAsync(fixture);
         Assert.Single(await LinesAsync(fixture), line => line == "Warning|Backups|Backup failed|no backup storage is set");
 
-        // The storage is back. The next round makes today's.
+        // The storage is back. The next round works.
         await fixture.RestartAsync(changed: new Dictionary<string, string> { ["ConnectionStrings:Blobs"] = server.Blobs });
         await LookAsync(fixture);
         Assert.Single(await NamesAsync(fixture));
