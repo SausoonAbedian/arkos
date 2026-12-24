@@ -56,6 +56,16 @@ public sealed class ResumeTests(DatabaseServer server) : IAsyncLifetime
         Assert.Equal(2, await _fixture.WithDatabaseAsync(db => db.VisitCounts.Where(count => count.What == $"download:{format}").SumAsync(count => count.Count, Ct)));
     }
 
+    [Fact]
+    public async Task The_files_download_while_the_database_is_away()
+    {
+        _visitor.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+        await _fixture.SetDatabaseReachableAsync(false);
+        using var file = await _visitor.GetAsync(new Uri("/api/resume/download/pdf", UriKind.Relative), Ct);
+        Assert.Equal((HttpStatusCode.OK, "application/pdf"), (file.StatusCode, file.Content.Headers.ContentType?.MediaType));
+        await _fixture.SetDatabaseReachableAsync(true);
+    }
+
     [Theory]
     [InlineData("/api/resume/download/docx")]
     [InlineData("/api/resume/download/md")]
