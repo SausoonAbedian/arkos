@@ -9,6 +9,9 @@ export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
   reporter: "list",
+  // How check.mjs picks tests by name. With -g instead, all of Admin's would run along, because the others wait for them.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+  grep: new RegExp(process.env.E2E_WORDS ?? "", "i"),
   // GitHub's machines are slow and draw the animated homepage without a graphics card. There the tests run one at a
   // time and wait three times as long.
   ...(slow ? { workers: 1, timeout: 90_000, expect: { timeout: 15_000 } } : {}),

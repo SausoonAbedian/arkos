@@ -101,21 +101,13 @@ cd frontend && npm run e2e
 
 ## How changes get in
 
-Each change is made on a `feature/*` branch and goes to `dev` by pull request, once the checks it needs pass on the machine it was made on. What the change touches decides which:
-
-| Level | The change touches | Checks |
-| --- | --- | --- |
-| 1 | Settings, documents | Passwords and keys |
-| 2 | The look or the texts of one page | Also the frontend tests, and that page's whole-site tests |
-| 3 | How one feature works, or the resume, whose PDFs the API makes | Also the backend tests, the search for unsafe code and Admin's whole-site tests |
-| 4 | Shared parts, such as sign-in, the database or packages | Everything |
+Each change is made on a `feature/*` branch and goes to `dev` by pull request, once the tests that belong to it pass on the machine it was made on:
 
 ```
-node scripts/check.mjs level 2 "card by card"
-node scripts/check.mjs
+node scripts/check.mjs related "card by card"
 ```
 
-The words pick the homepage's whole-site tests by name; Admin's always run together. Level 3 can go without words. Without a level, everything runs.
+Passwords and keys are always looked for. The changed files decide the rest: a change in `backend` runs the backend tests, one in `frontend` the code style, the types and the tests of the changed parts, and one of the packages their known security holes. The words pick whole-site tests by name; without words none run.
 
 After the push, tell GitHub about the result. It merges nothing into `dev` without it:
 
@@ -123,7 +115,7 @@ After the push, tell GitHub about the result. It merges nothing into `dev` witho
 node scripts/check.mjs report
 ```
 
-A pull request from `dev` to `main` is a release. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
+A pull request from `dev` to `main` is a release. Before it every check runs, with `node scripts/check.mjs`. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
 
 After a merge, `deploy/staging/install.ps1` builds staging from `dev` and updates it.
 
