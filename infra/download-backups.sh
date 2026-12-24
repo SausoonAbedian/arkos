@@ -6,7 +6,7 @@
 #   bash infra/download-backups.sh            into the folder arkos-backups in your home folder
 #   bash infra/download-backups.sh <folder>   into another one
 #
-# It ends with an error when something went wrong, or when the site has made no backup for three hours.
+# It ends with an error when something went wrong, a backup is damaged, or the site has made none for three hours.
 set -euo pipefail
 folder=${1:-$HOME/arkos-backups}
 . "$(dirname "$0")/production.env"
@@ -21,15 +21,23 @@ mkdir -p "$folder"
 new=0
 while IFS=$'\t' read -r name made; do
   [[ $name =~ ^arkos-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.zip$ ]] || continue
+  if [ ! -e "$folder/$name" ]; then
+    # shortcut: one download at a time, about a second each. For hundreds at once, azcopy is faster.
+    # It gets its name only once it is whole, so a download that broke off is made again the next time.
+    blob download --container-name backups --name "$name" --file "$folder/$name.part" --output none < /dev/null
+    if ! unzip -tqq "$folder/$name.part" > /dev/null 2>&1; then
+      # It can't be removed from Azure for 30 days, and must not keep the ones after it from coming.
+      echo "Damaged, so it wasn't copied: $name"
+      rm "$folder/$name.part"
+      damaged=1
+      continue
+    fi
+    mv "$folder/$name.part" "$folder/$name"
+    new=$((new + 1))
+  fi
   newest=$name at=$made
-  [ -e "$folder/$name" ] && continue
-  # shortcut: one download at a time, about a second each. For hundreds at once, azcopy is faster.
-  # It gets its name only once it is whole, so a download that broke off is made again the next time.
-  blob download --container-name backups --name "$name" --file "$folder/$name.part" --output none < /dev/null
-  unzip -tqq "$folder/$name.part"
-  mv "$folder/$name.part" "$folder/$name"
-  new=$((new + 1))
 done <<< "$files"
 
-echo "$new new in $folder. The newest is ${newest:-none}."
-[[ ${at:-} > $(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%S) ]] || { echo "The site has made no backup for three hours. Admin's Logs say why."; exit 1; }
+echo "$new new in $folder. The newest good one is ${newest:-none}."
+[[ ${at:-} > $(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%S) ]] || { echo "The site has made no good backup for three hours. Admin's Logs say why."; exit 1; }
+[ -z "${damaged:-}" ]

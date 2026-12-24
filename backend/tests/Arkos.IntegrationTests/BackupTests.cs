@@ -142,6 +142,8 @@ public sealed class BackupTests(DatabaseServer server)
     public async Task A_backup_that_fails_leaves_one_line_a_day_and_is_tried_again_every_hour()
     {
         var clock = new MovableClock();
+        // At the start of a day, so that an hour later is still the same one.
+        clock.Ahead = clock.GetUtcNow().UtcDateTime.Date.AddDays(1) - clock.GetUtcNow().UtcDateTime;
         // Nothing listens there.
         await using var fixture = await StartAsync(new() { ["ConnectionStrings:Blobs"] = "" }, clock);
         await LookAsync(fixture);
