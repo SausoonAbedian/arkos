@@ -7,6 +7,7 @@ using UglyToad.PdfPig;
 namespace Arkos.UnitTests;
 
 /// <summary>What Admin's form used to check when the resume was written there: resume.json has to make sense before it goes online.</summary>
+[Collection("Resume files")]
 public sealed partial class OwnResumeTests
 {
     private static readonly List<ResumeEntry> Everything = [.. ResumeContent.Own.Sections.SelectMany(section => section.WithAllInside())];

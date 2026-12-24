@@ -15,19 +15,20 @@ storage=$(az storage account list --resource-group "$ARKOS_GROUP" --query "[?sta
 [ -n "$storage" ] || { echo "There is no backup storage yet. infra/deploy.sh creates it."; exit 1; }
 blob() { az storage blob "$@" --account-name "$storage" --auth-mode login --only-show-errors; }
 
-names=$(blob list --container-name backups --num-results '*' --query 'sort([].name)' --output tsv | tr -d '\r')
+# In the order Azure received them. Its time counts, not the one in the name, which the site writes itself.
+files=$(blob list --container-name backups --num-results '*' --query 'sort_by([], &properties.creationTime)[].[name, properties.creationTime]' --output tsv | tr -d '\r')
 mkdir -p "$folder"
 new=0
-for name in $names; do
+while IFS=$'\t' read -r name made; do
   [[ $name =~ ^arkos-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.zip$ ]] || continue
-  newest=$name
+  newest=$name at=$made
   [ -e "$folder/$name" ] && continue
   # It gets its name only once it is whole, so a download that broke off is made again the next time.
-  blob download --container-name backups --name "$name" --file "$folder/$name.part" --output none
+  blob download --container-name backups --name "$name" --file "$folder/$name.part" --output none < /dev/null
   unzip -tqq "$folder/$name.part"
   mv "$folder/$name.part" "$folder/$name"
   new=$((new + 1))
-done
+done <<< "$files"
 
 echo "$new new in $folder. The newest is ${newest:-none}."
-[[ ${newest:-} > "arkos-$(date -u -d '-2 days' +%Y-%m-%d-%H%M%S).zip" ]] || { echo "The site has made no backup for two days. Admin's Logs say why."; exit 1; }
+[[ ${at:-} > $(date -u -d '-2 days' +%Y-%m-%dT%H:%M:%S) ]] || { echo "The site has made no backup for two days. Admin's Logs say why."; exit 1; }
