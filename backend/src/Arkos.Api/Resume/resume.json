@@ -56,7 +56,7 @@
             "Brand and portfolio web platform, arkos.am",
             "",
             "- Designed and built the platform end to end as the sole engineer: a responsive Next.js, React and TypeScript front end with an animated WebGL (three.js) intro, an ASP.NET Core (.NET 10) API and a PostgreSQL database through Entity Framework Core, all running as Docker containers.",
-            "- Built an Admin area secured with ASP.NET Core Identity, with visit statistics, live performance numbers and a long-term log, and background services that sync GitHub repositories and LeetCode submissions into PostgreSQL on a schedule, shown with per-column sorting, filtering and charts.",
+            "- Built an Admin area secured with ASP.NET Core Identity, with visit statistics and a long-term log, and background services that sync GitHub repositories and LeetCode submissions into PostgreSQL on a schedule, shown with per-column sorting, filtering and charts.",
             "- Generated two resume PDFs on the server from the same stored content with SkiaSharp: a designed version in the site's style and a plain version that applicant tracking systems can read.",
             "- Set up the quality gates: 250+ automated tests (xUnit, Vitest, Playwright end-to-end) with secret scanning, static analysis and dependency audits in one check before every merge, and pull requests into protected branches.",
             "- Work with coding agents (Claude Code) as part of daily development: breaking work into specified tasks, directing the implementation, and accepting each change only after the automated checks and a hands-on review of the result.",

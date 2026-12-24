@@ -92,18 +92,4 @@ export function byDay(entries: Entry[], timeZone?: string, now = new Date()): { 
   return days;
 }
 
-type BackupNote = { at: string; details: string };
-/** `made` is the last good backup, with its name and size, and `failed` the last failure since then, with its reason. `needsLook`: that, or none for two days, or none ever. */
-export type LastBackup = { made: BackupNote | null; failed: BackupNote | null; needsLook: boolean };
-
-/** What the page says about backups on top: how it stands, and the details behind it. */
-export function backupText({ made, failed, needsLook }: LastBackup, timeZone?: string, now = new Date()): [state: string, details: string] {
-  const nameOf = dayNames(timeZone, now);
-  const when = made && `${nameOf(made.at).replace(/^[TY]/, (letter) => letter.toLowerCase())}, ${shownClock(made.at, timeZone)}`;
-  if (when && !needsLook) return [`Last backup: ${when}`, made.details];
-  const state = when ? `No backup since ${when}` : "No backup yet";
-  if (failed) return [state, `The last try failed: ${failed.details}. It is tried again every hour.`];
-  return [state, when ? "The site hasn't tried for two days. Its technical log may say why." : "The first one is made a few minutes after the site starts."];
-}
-
 export const LEVEL_NAMES: Record<Level, string> = { warning: "Warning", important: "Important", info: "Info" };

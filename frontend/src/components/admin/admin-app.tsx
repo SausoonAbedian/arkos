@@ -1,21 +1,19 @@
 "use client";
 
-import { ChartColumn, Code, Gauge, LogOut, ScrollText, type LucideIcon } from "lucide-react";
+import { ChartColumn, Code, LogOut, ScrollText, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { adminFetch, AdminError } from "@/lib/admin-api";
-import type { LastBackup } from "@/lib/logs";
 import { LeetCodePanel } from "./leetcode-panel";
 import { LogsPanel } from "./logs-panel";
-import { PerformancePanel } from "./performance-panel";
 import { SignIn } from "./sign-in";
 import { IconButton, QuietButton } from "./ui";
 import { VisitsPanel } from "./visits-panel";
 
 type Session = { email: string };
 
-type Area = { id: string; label: string; icon: LucideIcon; view: (backup: LastBackup | undefined) => ReactNode };
+type Area = { id: string; label: string; icon: LucideIcon; view: () => ReactNode };
 
 /**
  * The menu. Admin shows how the site is doing and changes nothing on it: what the site says is in its code. A new page is
@@ -23,8 +21,7 @@ type Area = { id: string; label: string; icon: LucideIcon; view: (backup: LastBa
  */
 const AREAS: Area[] = [
   { id: "visits", label: "Visits", icon: ChartColumn, view: () => <VisitsPanel /> },
-  { id: "performance", label: "Performance", icon: Gauge, view: () => <PerformancePanel /> },
-  { id: "logs", label: "Logs", icon: ScrollText, view: (backup) => <LogsPanel backup={backup} /> },
+  { id: "logs", label: "Logs", icon: ScrollText, view: () => <LogsPanel /> },
   { id: "leetcode", label: "LeetCode", icon: Code, view: () => <LeetCodePanel /> },
 ];
 
@@ -43,8 +40,6 @@ export function AdminApp() {
   // undefined: still asking; null: signed out
   const [session, setSession] = useState<Session | null>();
   const [unreachable, setUnreachable] = useState(false);
-  /** Asked for on every page, because the menu warns when a backup is missing. */
-  const [backup, setBackup] = useState<LastBackup>();
   const area = useArea();
   /** Only matters in a window under 1024 px, where the menu is folded away behind a button. Going to another area folds it again. */
   const [menuOpenIn, setMenuOpenIn] = useState<string>();
@@ -78,12 +73,6 @@ export function AdminApp() {
     void check();
   }, [check]);
 
-  const isSignedIn = !!session;
-  useEffect(() => {
-    // Without an answer the page simply says nothing about backups.
-    if (isSignedIn) adminFetch<LastBackup>("/last-backup").then(setBackup, () => undefined);
-  }, [isSignedIn, area.id]);
-
   if (unreachable) {
     return (
       <main className="flex min-h-svh flex-col items-center justify-center gap-5">
@@ -101,7 +90,6 @@ export function AdminApp() {
         <div className="mx-auto flex h-16 max-w-360 items-center gap-3.5 px-6">
           <QuietButton aria-expanded={menuOpen} aria-controls="admin-menu" onClick={() => setMenuOpenIn(menuOpen ? undefined : area.id)} className="aria-expanded:border-gold lg:hidden">
             Menu
-            {backup?.needsLook && <WarningDot className="ml-2 inline-block align-middle" />}
           </QuietButton>
           <Link href="/" aria-label="Arkos, home" className="py-3">
             <Image src="/arkos-wordmark.svg" alt="" width={127} height={22} unoptimized priority />
@@ -131,7 +119,6 @@ export function AdminApp() {
                   >
                     <Icon aria-hidden size={18} strokeWidth={1.75} className="shrink-0 text-ash group-aria-[current=page]:text-amber" />
                     {label}
-                    {id === "logs" && backup?.needsLook && <WarningDot className="ml-auto" />}
                   </a>
                 </li>
               ))}
@@ -143,14 +130,9 @@ export function AdminApp() {
             <span className="sr-only">Admin: </span>
             {area.label}
           </h1>
-          {area.view(backup)}
+          {area.view()}
         </main>
       </div>
     </>
   );
-}
-
-/** Beside Logs, which says what is wrong. On a phone the menu is folded away, so its button has one too. */
-function WarningDot({ className }: { className: string }) {
-  return <span role="img" aria-label="A backup is missing" title="A backup is missing" className={`size-2.25 shrink-0 rounded-full bg-amber ${className}`} />;
 }

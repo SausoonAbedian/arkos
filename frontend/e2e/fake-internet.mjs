@@ -1,8 +1,6 @@
-// Answers like GitHub, LeetCode and Azure Monitor, with made-up work and numbers. The test copy of the site talks to this
-// instead of to them.
+// Answers like GitHub and LeetCode, with made-up work and numbers. The test copy of the site talks to this instead of to them.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { azure } from "./fake-azure.mjs";
 
 /** The site's own settings, so that the tests show the projects that go online, in their order. */
 const { GitHubUser, LeetCodeUser, Projects } = JSON.parse(readFileSync("/appsettings.json", "utf8")).Trackers;
@@ -48,8 +46,6 @@ createServer(async (request, response) => {
     for await (const chunk of request) chunks.push(chunk);
     return send({ data: leetCode(JSON.parse(Buffer.concat(chunks)), (request.headers.cookie ?? "").includes(`LEETCODE_SESSION=${SESSION};`)) });
   }
-  const numbers = azure(new URL(request.url, "http://fake"));
-  if (numbers) return send(numbers.body, numbers.status);
   if (path === `/users/${GitHubUser}/repos`) return send(REPOSITORIES);
   return REPOSITORIES.some(({ name }) => path === `/repos/${GitHubUser}/${name}/languages`) ? send(LANGUAGES) : send({ message: "Not Found" }, 404);
 }).listen(8080);

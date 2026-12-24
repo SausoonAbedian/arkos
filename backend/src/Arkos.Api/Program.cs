@@ -4,7 +4,6 @@ using Arkos.Api.Admin;
 using Arkos.Api.Backups;
 using Arkos.Api.Data;
 using Arkos.Api.Logs;
-using Arkos.Api.Performance;
 using Arkos.Api.Resume;
 using Arkos.Api.Security;
 using Arkos.Api.Status;
@@ -33,7 +32,6 @@ builder.Services.AddTrackers(builder.Configuration);
 builder.Services.AddVisits();
 builder.Services.AddEventLog();
 builder.Services.AddBackups();
-builder.Services.AddPerformance();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -65,9 +63,7 @@ app.MapVisits();
 // Admin is for looking. The only thing that can be entered there is the LeetCode session.
 var admin = app.MapAdmin(AutomaticSignIn.IsOn(app.Configuration));
 admin.MapAdminVisits();
-admin.MapAdminPerformance();
 admin.MapAdminLogs();
-admin.MapAdminLastBackup();
 admin.MapAdminLeetCode();
 
 await app.RunAsync();

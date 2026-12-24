@@ -42,7 +42,8 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   resource files 'blobServices' = {
     name: 'default'
 
-    // Azure can't clean up a container whose files are kept from being deleted. A backup is about 25 KB, so all of them stay.
+    // Azure can't clean up a container whose files are kept from being deleted. All of them stay: at 25 KB
+    // an hour, a year of them is about 0.2 GB.
     resource backups 'containers' = {
       name: 'backups'
       properties: { publicAccess: 'None' }

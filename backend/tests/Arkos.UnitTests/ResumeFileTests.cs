@@ -4,6 +4,8 @@ using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace Arkos.UnitTests;
 
+// One at a time with OwnResumeTests: two designed files made at the same moment mix up their letters. The site makes each file once.
+[Collection("Resume files")]
 public class ResumeFileTests
 {
     [Fact]
