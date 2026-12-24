@@ -12,11 +12,13 @@ export const CHANGELOG: Version[] = [
     summary: "Admin is now for looking only, and backups have a storage of their own.",
     changes: [
       ["fixed", "Homepage", "The first visitor after a release now sees the Projects and LeetCode cards too."],
+      ["fixed", "LeetCode", "The page no longer goes missing for a moment while its numbers are refreshed."],
+      ["changed", "Changelog", "On the homepage card, the line that says how many more changes there are is now a link to all of them."],
       ["changed", "Pages", "The headline, About, the contact details and this changelog are now part of the site itself, so they are there at once, whatever happens behind it."],
       ["changed", "Admin", "Admin now shows how the site is doing and changes nothing on it. The pages for editing are gone, which leaves far less for anyone to break into. Only the LeetCode session is still entered there."],
-      ["changed", "Security", "Browsers now remember for a year, not a day, to use only the secure connection. Wrong passwords no longer lock Admin, so nobody can keep its owner out. Wrong codes still do."],
+      ["changed", "Security", "Once a browser has opened arkos.am, it uses only the secure connection for a year, not a day. And a stranger who keeps typing wrong passwords can no longer lock the owner out of Admin."],
       ["changed", "Backups", "The daily backup now goes to a storage of its own. The site can only add files there, and for 30 days no file can be changed or deleted."],
-      ["new", "Admin: Logs", "Says on top when the last backup was made. A dot in the menu shows when one is missing."],
+      ["changed", "Admin: Performance", "The page with the numbers of every minute is gone."],
     ],
   },
   {

@@ -128,33 +128,21 @@ public sealed class BackupTests(DatabaseServer server)
     }
 
     [Fact]
-    public async Task A_backup_that_fails_shows_in_Admin_leaves_one_line_a_day_and_is_tried_again_every_hour()
+    public async Task A_backup_that_fails_leaves_one_line_a_day_and_is_tried_again_every_hour()
     {
         var clock = new MovableClock();
         // Nothing listens there.
         await using var fixture = await StartAsync(new() { ["ConnectionStrings:Blobs"] = "" }, clock);
-        using var admin = await fixture.CreateSignedInClientAsync();
-        Assert.Equal(new LastBackup(null, null, true), await LastAsync(admin));
-
         await LookAsync(fixture);
         await LookAsync(fixture);
         clock.Ahead += BackupService.NextRound;
         await LookAsync(fixture);
         Assert.Single(await LinesAsync(fixture), line => line == "Warning|Backups|Backup failed|no backup storage is set");
-        var last = await LastAsync(admin);
-        Assert.Equal((null, "no backup storage is set", true), (last.Made, last.Failed!.Details, last.NeedsLook));
 
-        // The storage is back. The next round makes today's, and all is well.
+        // The storage is back. The next round makes today's.
         await fixture.RestartAsync(changed: new Dictionary<string, string> { ["ConnectionStrings:Blobs"] = server.Blobs });
         await LookAsync(fixture);
-        using var again = await fixture.CreateSignedInClientAsync();
-        last = await LastAsync(again);
-        Assert.Equal((Assert.Single(await NamesAsync(fixture)), null, false), (last.Made!.Details.Split(',')[0], last.Failed, last.NeedsLook));
-
-        // None for two days is worth a look too, whatever the reason.
-        clock.Ahead += TimeSpan.FromDays(2);
-        using var later = await fixture.CreateSignedInClientAsync();
-        Assert.True((await LastAsync(later)).NeedsLook);
+        Assert.Single(await NamesAsync(fixture));
     }
 
     [Fact]
@@ -364,8 +352,6 @@ public sealed class BackupTests(DatabaseServer server)
     }
 
     private static Task LookAsync(ApiFixture fixture) => fixture.Api.Services.GetRequiredService<BackupService>().LookAsync(Ct);
-
-    private static async Task<LastBackup> LastAsync(HttpClient admin) => (await admin.GetFromJsonAsync<LastBackup>("/api/admin/last-backup", Ct))!;
 
     private static async Task<(int ExitCode, string Output)> RunAsync(ApiFixture fixture, params string[] command)
     {

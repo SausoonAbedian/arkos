@@ -2,7 +2,6 @@ using System.Net.Http.Json;
 using Arkos.Api.Admin;
 using Arkos.Api.Data;
 using Arkos.Api.Logs;
-using Arkos.Api.Performance;
 using Arkos.Api.Security;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
@@ -196,7 +195,6 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
                 services.AddHttpClient<GitHubClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 services.AddHttpClient(CountryFileUpdater.ClientName).ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 services.AddHttpClient<LeetCodeClient>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
-                services.AddHttpClient<AzureNumbers>().ConfigurePrimaryHttpMessageHandler(() => new Offline(internet));
                 // No test signs in to the real Azure, whatever is installed on the machine that runs it.
                 services.AddSingleton<TokenCredential>(new TestIdentity());
                 if (clock is not null)
@@ -219,6 +217,14 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             throw new HttpRequestException("Tests don't go on the internet.");
+    }
+
+    /// <summary>The site's identity in tests, which opens nothing.</summary>
+    private sealed class TestIdentity : TokenCredential
+    {
+        public override AccessToken GetToken(TokenRequestContext requestContext, CancellationToken cancellationToken) => new("proof-for-tests", DateTimeOffset.UtcNow.AddHours(1));
+
+        public override ValueTask<AccessToken> GetTokenAsync(TokenRequestContext requestContext, CancellationToken cancellationToken) => new(GetToken(requestContext, cancellationToken));
     }
 
     /// <summary>The API creates and updates its own database when it starts.</summary>
