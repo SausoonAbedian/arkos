@@ -29,15 +29,13 @@ public enum Difficulty
     Hard,
 }
 
-/// <summary>Whose work to show and how often to look. There is only ever one row.</summary>
+/// <summary>
+/// Whose work is saved here, and the LeetCode session. Who is followed is decided by <see cref="TrackerOptions"/>; at each
+/// start this row is brought in line with it, so another name there is noticed. There is only ever one row.
+/// </summary>
 public sealed class TrackerSettings
 {
     public const int OnlyId = 1;
-    public const int DefaultInterval = 60;
-
-    /// <summary>GitHub allows 60 anonymous requests an hour, so looking more often than this could use them up.</summary>
-    public const int ShortestInterval = 30;
-    public const int LongestInterval = 7 * 24 * 60;
 
     public int Id { get; init; } = OnlyId;
 
@@ -45,7 +43,8 @@ public sealed class TrackerSettings
 
     public string? LeetCodeUser { get; set; }
 
-    public int IntervalMinutes { get; set; } = DefaultInterval;
+    /// <summary>Not read any more. Versions before 1.2.0 go by it, so going back to one works.</summary>
+    public int IntervalMinutes { get; set; }
 
     /// <summary>Encrypted. It opens the whole LeetCode account, so it is never sent back to the browser or logged.</summary>
     public string? ProtectedLeetCodeSession { get; set; }

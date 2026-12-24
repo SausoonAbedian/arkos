@@ -14,7 +14,7 @@ export default defineConfig({
   ...(slow ? { workers: 1, timeout: 90_000, expect: { timeout: 15_000 } } : {}),
   use: { baseURL: process.env.BASE_URL ?? `http://localhost:${process.env.ARKOS_PORT ?? 3100}`, trace: "retain-on-failure" },
   projects: [
-    // First, because it also fills the site: the homepage's cards show what is published in Admin.
+    // First, because it saves the made-up LeetCode session that the other tests' pages show the problems of.
     // Its tests build on each other and its account can be created once, so a second try could never pass.
     { name: "admin", testMatch: "admin.spec.ts", use: devices["Desktop Chrome"] },
     // These only look at the site, so on a slow machine a failed one is tried again before it counts.

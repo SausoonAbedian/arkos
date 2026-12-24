@@ -1,29 +1,38 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import type { Block, PublicPage } from "@/lib/content";
+import type { Resume, ResumeEntry } from "@/lib/content";
 import { ResumeView } from "./resume-view";
 
 afterEach(cleanup);
 
-const block = (id: string, change: Partial<Block> = {}): Block => ({ id, text: { en: { title: id } }, ongoing: false, tags: [], blocks: [], ...change });
+const entry = (title: string, change: Partial<ResumeEntry> = {}): ResumeEntry => ({ title, ongoing: false, text: [], tags: [], entries: [], ...change });
 
-const page: PublicPage = {
-  body: {
-    header: { en: { title: "Ani Petrosyan", subtitle: "Engineer" } },
-    blocks: [
-      block("Experience", {
-        blocks: [
-          block("First job", { start: "2021", ongoing: true, tags: ["C#"], blocks: [block("Payments")] }),
-          block("Second job", { start: "2018", end: "2021", tags: ["SQL"], blocks: [block("Reports")] }),
-        ],
-      }),
-    ],
-  },
-  photos: {},
+const resume: Resume = {
+  name: "Ani Petrosyan",
+  headline: "Engineer",
+  details: "Yerevan, Armenia | ani@example.test",
+  summary: ["Builds systems that stay up."],
+  sections: [
+    entry("Experience", {
+      entries: [
+        entry("First job", { start: "2021-03", ongoing: true, place: "Yerevan", text: ["Led payments.", "", "- Cut costs by 40%"], tags: ["C#"], entries: [entry("Payments")] }),
+        entry("Second job", { start: "2018", end: "2021", tags: ["SQL"], entries: [entry("Reports")] }),
+      ],
+    }),
+    entry("Languages", { text: ["Armenian, English"] }),
+  ],
 };
 
+test("shows the resume as it is written, with lists where lines start with a dash", () => {
+  render(<ResumeView resume={resume} />);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Ani Petrosyan");
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Experience", "Languages"]);
+  for (const words of ["Engineer", "Yerevan, Armenia | ani@example.test", "Builds systems that stay up.", "Mar 2021 – Present · Yerevan", "Led payments.", "Armenian, English"]) expect(screen.getByText(words)).toBeTruthy();
+  expect(screen.getAllByRole("listitem").some((item) => item.textContent === "Cut costs by 40%")).toBe(true);
+});
+
 test("shows the first job's work at once, and the others on request", () => {
-  render(<ResumeView page={page} />);
+  render(<ResumeView resume={resume} />);
   const [first, second] = screen.getAllByRole("button", { name: "One piece of work" });
   expect(first.getAttribute("aria-expanded")).toBe("true");
   expect(second.getAttribute("aria-expanded")).toBe("false");
@@ -33,7 +42,7 @@ test("shows the first job's work at once, and the others on request", () => {
 });
 
 test("choosing a skill fades the work that didn't use it", () => {
-  render(<ResumeView page={page} />);
+  render(<ResumeView resume={resume} />);
   const faded = (name: string) => screen.getByRole("heading", { name }).closest("li.circuit-stop")!.className.includes("opacity-30");
   fireEvent.click(screen.getByRole("button", { name: "SQL" }));
   expect([faded("First job"), faded("Second job")]).toEqual([true, false]);
@@ -42,7 +51,7 @@ test("choosing a skill fades the work that didn't use it", () => {
 });
 
 test("offers the resume as two PDFs: the designed one and the plain one", () => {
-  render(<ResumeView page={page} />);
+  render(<ResumeView resume={resume} />);
   const downloads = within(screen.getByRole("list", { name: "Download the resume" })).getAllByRole("link");
   expect(downloads.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
     ["Designed PDFIn the Arkos look", "/api/resume/download/designed"],

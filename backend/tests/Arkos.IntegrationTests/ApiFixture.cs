@@ -8,6 +8,7 @@ using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
 using Arkos.IntegrationTests;
 using Azure.Core;
+using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -24,7 +25,7 @@ using Testcontainers.PostgreSql;
 
 namespace Arkos.IntegrationTests;
 
-/// <summary>One PostgreSQL and one photo store for the whole run; each test gets its own empty database.</summary>
+/// <summary>One PostgreSQL and one file storage for the whole run; each test gets its own empty database.</summary>
 public sealed class DatabaseServer : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
@@ -96,28 +97,27 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
         Assert.True(exitCode == 0, output);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await Api.DisposeAsync();
-        if (Directory.Exists(UploadFolder(_connectionString)))
-        {
-            Directory.Delete(UploadFolder(_connectionString), recursive: true);
-        }
-    }
+    public async ValueTask DisposeAsync() => await Api.DisposeAsync();
 
     /// <summary>The test's own database, for a test that looks into it or makes a backup of it by hand.</summary>
     public string ConnectionString => _connectionString;
 
-    private static string UploadFolder(string connectionString) =>
-        Path.Combine(Path.GetTempPath(), $"arkos-restore-{new NpgsqlConnectionStringBuilder(connectionString).Database}");
+    /// <summary>Where this test's backups go.</summary>
+    public BlobContainerClient Backups => new(server.Blobs, OwnContainer("backups", _connectionString));
 
     /// <summary>Stops the API and starts it again on the same database, as a new version does.</summary>
     /// <param name="version">The version it then says it is, when that matters.</param>
     /// <param name="wait">False to go on while it isn't ready, as when its database is away.</param>
-    public async Task RestartAsync(string? version = null, bool wait = true)
+    /// <param name="changed">Settings that are different from then on.</param>
+    public async Task RestartAsync(string? version = null, bool wait = true, IReadOnlyDictionary<string, string>? changed = null)
     {
         await Api.DisposeAsync();
         var all = new Dictionary<string, string>(settings ?? new Dictionary<string, string>());
+        foreach (var (key, value) in changed ?? new Dictionary<string, string>())
+        {
+            all[key] = value;
+        }
+
         if (version is not null)
         {
             all["ARKOS_VERSION"] = version;
@@ -142,6 +142,29 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
 
     public LogKeeper LogKeeper => Api.Services.GetRequiredService<LogKeeper>();
 
+    /// <summary>Waits until everyone who is followed has been looked at since the start, and no refresh is running.</summary>
+    public async Task WaitForTrackersAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var options = Api.Services.GetRequiredService<TrackerOptions>();
+        var scheduler = Api.Services.GetRequiredService<TrackerScheduler>();
+        var kinds = Enum.GetValues<TrackerKind>().Where(kind => options.UserFor(kind) is not null).ToList();
+        for (var i = 0; i < 400; i++)
+        {
+            var tried = await WithDatabaseAsync(async db => (
+                Row: await db.TrackerSettings.SingleOrDefaultAsync(ct),
+                Kinds: await db.TrackerStatuses.Where(status => status.LastTriedAt != null).Select(status => status.Kind).ToListAsync(ct)));
+            if (kinds.All(kind => tried.Row?.UserFor(kind) == options.UserFor(kind) && tried.Kinds.Contains(kind) && scheduler.Progress(kind) is null))
+            {
+                return;
+            }
+
+            await Task.Delay(25, ct);
+        }
+
+        throw new TimeoutException("A refresh never finished.");
+    }
+
     /// <summary>The whole long-term log from the oldest entry on, after the keeper had a look.</summary>
     public async Task<List<LogEntry>> LogAsync()
     {
@@ -154,14 +177,17 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
         new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
             .UseSetting("ConnectionStrings:Arkos", connectionString)
             .UseSetting("ConnectionStrings:Blobs", blobs)
-            // Tests run side by side on one storage, and each keeps its own waiting log entries.
-            .UseSetting("Logs:Container", $"logs-{new NpgsqlConnectionStringBuilder(connectionString).Database?.Replace('_', '-')}")
+            // Tests run side by side on one storage, and each keeps its own waiting log entries and its own backups.
+            .UseSetting("Logs:Container", OwnContainer("logs", connectionString))
+            .UseSetting("Backups:LocalContainer", OwnContainer("backups", connectionString))
+            // The daily backup comes when a test asks, not by itself.
+            .UseSetting("Backups:Daily", "false")
+            // Backups are named by the second, and two of a test can come in the same one. The next try has another name.
+            .UseSetting("Backups:SecondsBetweenTries", "1")
             .UseSetting("Trackers:LeetCodePauseMilliseconds", "0")
-            // Each test has its own backups and its own place for an upload. The daily backup comes when a test asks, not by itself.
-            .UseSetting("Backups:Container", $"backups-{new NpgsqlConnectionStringBuilder(connectionString).Database?.Replace('_', '-')}")
-            .UseSetting("Backups:UploadFolder", UploadFolder(connectionString))
-            .UseSetting("Backups:LookEverySeconds", "86400")
-            .UseSetting("Backups:SecondsBetweenTries", "0")
+            // Nobody is followed unless a test says who. The site's own settings would make every test ask for the owner's work.
+            .ConfigureAppConfiguration(config => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Trackers:GitHubUser"] = "", ["Trackers:LeetCodeUser"] = "", ["Trackers:IntervalMinutes"] = "60" }))
             .ConfigureAppConfiguration(config => config.AddInMemoryCollection((settings ?? new Dictionary<string, string>()).Select(pair => KeyValuePair.Create(pair.Key, (string?)pair.Value))))
             .ConfigureLogging(logging => logging.ClearProviders())
             .ConfigureTestServices(services =>
@@ -178,6 +204,9 @@ public sealed class ApiFixture(DatabaseServer server, HttpMessageHandler? intern
                     services.AddSingleton(clock);
                 }
             }));
+
+    private static string OwnContainer(string what, string connectionString) =>
+        $"{what}-{new NpgsqlConnectionStringBuilder(connectionString).Database?.Replace('_', '-')}";
 
     /// <summary>Hands every request to the stand-in, and fails without one.</summary>
     private sealed class Offline(HttpMessageHandler? internet) : DelegatingHandler(internet ?? new NoInternet())

@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Arkos.Api.Admin;
-using Arkos.Api.Content;
 using Arkos.Api.Logs;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
@@ -138,50 +137,36 @@ public sealed class LogTests(DatabaseServer server)
     }
 
     [Fact]
-    public async Task Publishing_and_each_saved_setting_leave_a_line_but_saving_the_same_again_does_not()
+    public async Task Saving_and_removing_the_session_leave_a_line_each_and_so_does_no_longer_following_someone()
     {
         using var internet = new FakeInternet();
-        await using var fixture = await StartAsync(internet);
+        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:GitHubUser"] = "ani", ["Trackers:LeetCodeUser"] = "ani" });
         using var admin = await fixture.CreateSignedInClientAsync();
-
-        var page = new ContentBody { Header = new Dictionary<string, HeaderText> { ["en"] = new() { Title = "Ani" } } };
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/content/resume", new SaveDraftRequest(page, 0), Ct));
-        await SentAsync(admin.PostAsJsonAsync("/api/admin/content/resume/publish", new PublishRequest(1), Ct));
+        await fixture.WaitForTrackersAsync();
+        await SentAsync(admin.PutAsJsonAsync("/api/admin/leetcode/session", new SessionRequest(FakeInternet.Session), Ct));
+        await fixture.WaitForTrackersAsync();
+        // Removing what is gone already is no event.
         for (var i = 0; i < 2; i++)
         {
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/contact", new ContactResponse("ani@example.test", null, null), Ct));
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/text", new Dictionary<string, string?> { ["hero.title"] = "Hello" }, Ct));
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest("ani", "ani", 60), Ct));
-            await IdleAsync(admin);
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/projects", new SaveProjectsRequest([2, 1]), Ct));
-            await IdleAsync(admin);
+            await SentAsync(admin.DeleteAsync(new Uri("/api/admin/leetcode/session", UriKind.Relative), Ct));
         }
 
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers/leetcode-session", new SessionRequest(FakeInternet.Session), Ct));
-        await IdleAsync(admin);
-        // GitHub is no longer followed: what was collected about it goes.
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest(null, "ani", 60), Ct));
-        for (var i = 0; i < 2; i++)
-        {
-            await SentAsync(admin.DeleteAsync(new Uri("/api/admin/trackers/leetcode-session", UriKind.Relative), Ct));
-        }
+        // A new version no longer follows GitHub: what was collected about it goes.
+        await fixture.LogAsync();
+        await fixture.RestartAsync(version: "1.0.1", changed: new Dictionary<string, string> { ["Trackers:GitHubUser"] = "" });
+        await UntilAsync(fixture, log => log.Any(entry => entry.Event == LogWords.DataRemoved) && log.Any(entry => entry.Details.StartsWith("1.0.1", StringComparison.Ordinal)));
 
-        // Two lines of one save have the same time, so their order isn't fixed.
+        // The two lines of the start can come in either order.
         Assert.Equal(
             new[]
             {
                 Started,
                 Created,
                 SignedIn,
-                "Important|Content|Content published|Resume, version 1",
-                "Important|Content|Settings saved|Contact changed",
-                "Important|Content|Settings saved|Homepage changed",
-                "Important|Content|Settings saved|Trackers changed",
-                "Important|Content|Settings saved|Projects changed",
-                "Important|Content|Settings saved|LeetCode session saved",
-                "Important|Content|Settings saved|Trackers changed",
+                "Important|Trackers|Settings saved|LeetCode session saved",
+                "Important|Trackers|Settings saved|LeetCode session removed",
+                "Important|Server|New version started|1.0.1, before it 1.0.0",
                 "Important|Trackers|Collected data removed|GitHub, the username changed",
-                "Important|Content|Settings saved|LeetCode session removed",
             }.Order(StringComparer.Ordinal),
             (await LinesAsync(fixture)).Order(StringComparer.Ordinal));
         // The session opens the whole LeetCode account, so the log only says that it was saved.
@@ -192,19 +177,23 @@ public sealed class LogTests(DatabaseServer server)
     public async Task A_failing_update_leaves_one_line_another_when_its_reason_changes_and_one_when_it_works_again()
     {
         using var internet = new FakeInternet();
-        await using var fixture = await StartAsync(internet);
+        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:LeetCodeUser"] = "ani" });
         using var admin = await fixture.CreateSignedInClientAsync();
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest(null, "ani", 60), Ct));
-        await IdleAsync(admin);
+        await fixture.WaitForTrackersAsync();
+        async Task RefreshAsync()
+        {
+            await SentAsync(admin.PostAsync(new Uri("/api/admin/leetcode/refresh", UriKind.Relative), null, Ct));
+            await fixture.WaitForTrackersAsync();
+        }
 
         internet.Broken = () => new(HttpStatusCode.TooManyRequests);
-        await RefreshAsync(admin);
-        await RefreshAsync(admin);
+        await RefreshAsync();
+        await RefreshAsync();
         internet.Broken = () => new(HttpStatusCode.Forbidden) { Content = new StringContent("<title>Just a moment...</title>", Encoding.UTF8, "text/html") };
-        await RefreshAsync(admin);
+        await RefreshAsync();
         internet.Broken = null;
-        await RefreshAsync(admin);
-        await RefreshAsync(admin);
+        await RefreshAsync();
+        await RefreshAsync();
 
         Assert.Equal(
             [
@@ -304,7 +293,7 @@ public sealed class LogTests(DatabaseServer server)
         var (winter, summer, spring) = (At("2020-01-15T10:00:00Z"), At("2020-07-15T10:00:00.400Z"), At("2020-03-01T00:00:00Z"));
         await fixture.WithDatabaseAsync(async db =>
         {
-            db.Add(LogEntry.Create(winter, EntryLevel.Important, LogWords.Content, LogWords.Published, "Resume, version 3"));
+            db.Add(LogEntry.Create(winter, EntryLevel.Important, LogWords.Server, LogWords.NewVersion, "1.2.0, before it 1.1.1"));
             db.Add(LogEntry.Create(summer, EntryLevel.Warning, LogWords.SignIn, LogWords.WrongCode, "someone may know the password"));
             db.Add(LogEntry.Create(summer.AddSeconds(1), EntryLevel.Info, LogWords.Server, LogWords.Restarted, "say \"hi\""));
             db.AddRange(Enumerable.Range(0, 60).Select(i => LogEntry.Create(spring.AddMinutes(i), EntryLevel.Info, LogWords.Server, LogWords.Restarted, $"{i}")));
@@ -338,7 +327,7 @@ public sealed class LogTests(DatabaseServer server)
         Assert.Equal(1 + 63 + 1, rows.Length);
         Assert.Equal("Time,UTC offset,Level,Area,Event,Details", rows[0]);
         // Winter and summer are a different distance from UTC, which each row says for itself.
-        Assert.Equal("2020-01-15 11:00:00,+01:00,Important,Content,Content published,\"Resume, version 3\"", rows[1]);
+        Assert.Equal("2020-01-15 11:00:00,+01:00,Important,Server,New version started,\"1.2.0, before it 1.1.1\"", rows[1]);
         Assert.Equal("2020-03-01 01:00:00,+01:00,Info,Server,Restarted with the same version,0", rows[2]);
         Assert.Equal("2020-07-15 12:00:00,+02:00,Warning,Sign-in,\"Right password, wrong code\",someone may know the password", rows[^3]);
         Assert.Equal("2020-07-15 12:00:01,+02:00,Info,Server,Restarted with the same version,\"say \"\"hi\"\"\"", rows[^2]);
@@ -407,28 +396,6 @@ public sealed class LogTests(DatabaseServer server)
     {
         using var response = await request;
         Assert.True(response.IsSuccessStatusCode, $"{response.RequestMessage?.RequestUri} answered {(int)response.StatusCode}");
-    }
-
-    private static async Task RefreshAsync(HttpClient admin)
-    {
-        await SentAsync(admin.PostAsync(new Uri("/api/admin/trackers/leetcode/refresh", UriKind.Relative), null, Ct));
-        await IdleAsync(admin);
-    }
-
-    /// <summary>Waits until no tracker is being refreshed.</summary>
-    private static async Task IdleAsync(HttpClient admin)
-    {
-        for (var i = 0; i < 200; i++)
-        {
-            if (await admin.GetFromJsonAsync<TrackersResponse>("/api/admin/trackers", Json, Ct) is { GitHub.Running: null, LeetCode.Running: null })
-            {
-                return;
-            }
-
-            await Task.Delay(50, Ct);
-        }
-
-        throw new TimeoutException("A refresh never finished.");
     }
 
     private sealed class Refuses : HttpMessageHandler

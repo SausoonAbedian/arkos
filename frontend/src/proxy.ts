@@ -16,7 +16,7 @@ function answer(request: NextRequest) {
     return NextResponse.rewrite(backendUrl(pathname, search), { request: { headers } });
   }
 
-  // Browsers ask again each time, so a change made in Admin shows on the next visit.
+  // Browsers ask again each time, so a new version of the site shows on the next visit.
   const response = NextResponse.next();
   response.headers.set("Cache-Control", "private, no-cache");
   return response;

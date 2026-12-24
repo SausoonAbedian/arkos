@@ -8,6 +8,7 @@ public static class TrackerSetup
     {
         Client<GitHubClient>(services, config["Trackers:GitHubAddress"] ?? "https://api.github.com/");
         Client<LeetCodeClient>(services, config["Trackers:LeetCodeAddress"] ?? "https://leetcode.com/");
+        services.AddSingleton(provider => TrackerOptions.From(provider.GetRequiredService<IConfiguration>()));
         services.AddSingleton<SessionProtector>();
         services.AddScoped<ITracker, GitHubTracker>();
         services.AddScoped<ITracker, LeetCodeTracker>();

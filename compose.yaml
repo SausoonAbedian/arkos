@@ -21,6 +21,7 @@ services:
       # Throwaway database on this machine only; real environments set their own password.
       ConnectionStrings__Arkos: Host=db;Database=arkos;Username=arkos;Password=local-only;GSS Encryption Mode=Disable
       ConnectionStrings__Blobs: UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://blobs
+      Backups__LocalContainer: backups
       # Optional: without them, visitors' countries are unknown.
       Countries__MaxMindAccount: ${MAXMIND_ACCOUNT:-}
       Countries__MaxMindKey: ${MAXMIND_KEY:-}
@@ -43,7 +44,7 @@ services:
       interval: 3s
       retries: 20
 
-  # Azure Blob Storage's emulator, for photos.
+  # Azure Blob Storage's emulator, for the country file and the backups.
   blobs:
     image: mcr.microsoft.com/azure-storage/azurite:3.38.0
     command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck --silent

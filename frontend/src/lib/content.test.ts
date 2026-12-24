@@ -1,16 +1,16 @@
 import { expect, test } from "vitest";
-import { formatDates, readableAddress, splitText, tagsIn, usesTag, type Block } from "./content";
+import { formatDates, readableAddress, splitText, tagsIn, usesTag, type ResumeEntry } from "./content";
 
-const block = (tags: string[], ...blocks: Block[]): Block => ({ id: tags.join(), text: {}, ongoing: false, tags, blocks });
+const entry = (tags: string[], ...entries: ResumeEntry[]): ResumeEntry => ({ ongoing: false, text: [], tags, entries });
 
 test("text splits into paragraphs and lists, the same way the downloads do it", () => {
-  expect(splitText("One line\r\njoined.\r\n- first\r\n- second\r\n\r\nAfter.")).toEqual([
+  expect(splitText(["One line", " joined. ", "- first", "- second", "", "After."])).toEqual([
     { kind: "paragraph", text: "One line joined." },
     { kind: "list", items: ["first", "second"] },
     { kind: "paragraph", text: "After." },
   ]);
-  expect(splitText("  \n ")).toEqual([]);
-  expect(splitText(null)).toEqual([]);
+  expect(splitText(["  ", " "])).toEqual([]);
+  expect(splitText([])).toEqual([]);
 });
 
 test("dates read naturally", () => {
@@ -22,10 +22,10 @@ test("dates read naturally", () => {
 });
 
 test("tags are gathered from every level, most used first", () => {
-  const blocks = [block(["C#"], block(["SQL", "C#"])), block(["SQL"]), block(["C#"])];
-  expect(tagsIn(blocks)).toEqual(["C#", "SQL"]);
-  expect(usesTag(blocks[0], "SQL")).toBe(true);
-  expect(usesTag(blocks[2], "SQL")).toBe(false);
+  const entries = [entry(["C#"], entry(["SQL", "C#"])), entry(["SQL"]), entry(["C#"])];
+  expect(tagsIn(entries)).toEqual(["C#", "SQL"]);
+  expect(usesTag(entries[0], "SQL")).toBe(true);
+  expect(usesTag(entries[2], "SQL")).toBe(false);
 });
 
 test("addresses are shown without the parts nobody reads", () => {

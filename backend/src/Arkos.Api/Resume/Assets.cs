@@ -1,6 +1,6 @@
 namespace Arkos.Api.Resume;
 
-/// <summary>The fonts and the A used in the files. They travel inside the program, because its container has none.</summary>
+/// <summary>The resume's text, and the fonts and the crest its files are drawn with. They travel inside the program.</summary>
 public static class Assets
 {
     public static byte[] Read(string name)

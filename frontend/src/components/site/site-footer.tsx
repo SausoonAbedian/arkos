@@ -2,8 +2,7 @@ import { Mail } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { en } from "@/content/en";
-import type { Contact } from "@/lib/content";
-import { getRemembered } from "@/lib/remembered";
+import { site } from "@/content/site";
 
 const { footer } = en;
 
@@ -23,18 +22,14 @@ function Mark({ path }: { path: string }) {
   );
 }
 
-/**
- * The ways to get in touch that are filled in under Admin's Contact, each as an icon. Email opens the visitor's mail
- * program, and the other two open in a new tab. One that is empty has no icon, and with none there is nothing here.
- */
-async function ContactIcons() {
-  const contact = await getRemembered<Contact>("contact", {});
+/** The ways to get in touch, each as an icon. Email opens the visitor's mail program, and the other two open in a new tab. */
+function ContactIcons() {
+  const { email, linkedIn, gitHub } = site.contact;
   const links = [
-    contact.email && { name: footer.email, href: `mailto:${contact.email}`, icon: <Mail aria-hidden size={21} strokeWidth={1.75} />, newTab: false },
-    contact.linkedIn && { name: footer.linkedIn, href: contact.linkedIn, icon: <Mark path={MARKS.linkedIn} />, newTab: true },
-    contact.gitHub && { name: footer.gitHub, href: contact.gitHub, icon: <Mark path={MARKS.gitHub} />, newTab: true },
-  ].filter((link) => !!link);
-  if (links.length === 0) return null;
+    { name: footer.email, href: `mailto:${email}`, icon: <Mail aria-hidden size={21} strokeWidth={1.75} />, newTab: false },
+    { name: footer.linkedIn, href: linkedIn, icon: <Mark path={MARKS.linkedIn} />, newTab: true },
+    { name: footer.gitHub, href: gitHub, icon: <Mark path={MARKS.gitHub} />, newTab: true },
+  ];
   return (
     <ul aria-label={footer.contact} className="flex shrink-0 items-center max-sm:col-start-3 max-sm:row-start-1 sm:ml-2 sm:gap-1 sm:border-l sm:border-gold/15 sm:pl-5">
       {links.map(({ name, href, icon, newTab }) => (

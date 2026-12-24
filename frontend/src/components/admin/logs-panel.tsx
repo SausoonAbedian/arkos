@@ -1,15 +1,18 @@
 "use client";
 
-import { Download, TriangleAlert } from "lucide-react";
+import { DatabaseBackup, Download, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { adminFetch, downloadFile } from "@/lib/admin-api";
-import { byDay, exportPath, lastDays, LEVEL_NAMES, logsPath, NEARLY_FULL, problemWith, QUICK, shownClock, shownTime, type Entry, type Logs, type Range } from "@/lib/logs";
+import {
+  backupText, byDay, exportPath, lastDays, LEVEL_NAMES, logsPath, NEARLY_FULL, problemWith, QUICK, shownClock, shownTime, type Entry, type LastBackup, type Logs, type Range,
+} from "@/lib/logs";
 import { deviceZone } from "@/lib/visits";
 import { fieldStyle, QuietButton } from "./ui";
 
 const START = QUICK[1];
 
-export function LogsPanel() {
+/** `backup` is how the last one went, once that is known. */
+export function LogsPanel({ backup }: { backup?: LastBackup }) {
   // Times are kept in UTC and shown on the clock of the device, wherever it is.
   const [zone] = useState(deviceZone);
   const [range, setRange] = useState<Range>(() => lastDays(START[1]));
@@ -67,6 +70,7 @@ export function LogsPanel() {
 
   return (
     <div className="pb-24">
+      {backup && <BackupLine backup={backup} />}
       {logs && logs.total >= logs.most * NEARLY_FULL && (
         <p role="status" className="mb-5 flex max-w-205 items-start gap-2.5 border border-gold/35 bg-amber/6 px-3.5 py-2.5 text-sm">
           <TriangleAlert aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-amber" />
@@ -200,6 +204,20 @@ export function LogsPanel() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Whether the site is backed up. The files themselves are in the backup storage, which only its owner opens, in Azure. */
+function BackupLine({ backup }: { backup: LastBackup }) {
+  const [state, details] = backupText(backup);
+  const Icon = backup.needsLook ? TriangleAlert : DatabaseBackup;
+  return (
+    <p role="status" aria-label="Backups" className={`mb-5 flex max-w-205 items-start gap-2.5 border px-3.5 py-2.5 text-sm ${backup.needsLook ? "border-gold/35 bg-amber/6" : "border-gold/15"}`}>
+      <Icon aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-amber" />
+      <span>
+        {state}. <span className="wrap-anywhere text-ash">{details}</span>
+      </span>
+    </p>
   );
 }
 

@@ -52,7 +52,6 @@ public sealed class LogEntry
 public static class LogWords
 {
     public const string SignIn = "Sign-in";
-    public const string Content = "Content";
     public const string Trackers = "Trackers";
     public const string Visits = "Visits";
     public const string Logs = "Logs";
@@ -62,7 +61,6 @@ public static class LogWords
     public const string SignedIn = "Signed in";
     public const string SignedOut = "Signed out";
     public const string AccountCommand = "Account command on the server";
-    public const string Published = "Content published";
     public const string SettingsSaved = "Settings saved";
     public const string DataRemoved = "Collected data removed";
     public const string FileDownloaded = "Log file downloaded";
@@ -77,14 +75,9 @@ public static class LogWords
     public const string DatabaseUnreachable = "Database was unreachable";
     public const string OldestRemoved = "Oldest entries removed";
     public const string BackupMade = "Backup made";
-    public const string BackupMadeAutomatically = "Backup made automatically";
-    public const string BackupDownloaded = "Backup downloaded";
     public const string BackupFailed = "Backup failed";
-    public const string BackupKeyChanged = "Backup key changed";
-    public const string ContentReplaced = "Content replaced";
+    public const string BackupRestored = "Backup restored";
     public const string RestoreFailed = "Restore failed";
-    public const string WrongBackupCode = "Wrong code for a restore or key change";
-    public const string MoreWrongBackupCodes = "More wrong codes for a restore or key change";
 
     /// <summary>"5 hours 10 minutes", as a person would say it.</summary>
     public static string Lasting(TimeSpan time)

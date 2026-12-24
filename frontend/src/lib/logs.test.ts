@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { byDay, exportPath, fieldValue, instant, lastDays, logsPath, problemWith, shownClock, shownTime, type Entry } from "./logs";
+import { backupText, byDay, exportPath, fieldValue, instant, lastDays, logsPath, problemWith, shownClock, shownTime, type Entry } from "./logs";
 
 test("a ready range counts back from now, to the second, and Everything has no start", () => {
   const now = new Date(2026, 11, 21, 15, 10, 7);
@@ -49,4 +49,21 @@ test("entries stand under their day, on the clock of the time zone", () => {
   expect(days.map(({ day, entries }) => [day, entries.map(({ id }) => id).join("")])).toEqual([["Today", "d"], ["Yesterday", "cb"], ["19 Dec 2026", "a"]]);
   expect(byDay([], "Asia/Yerevan")).toEqual([]);
   expect(shownClock(entries[0].at, "Asia/Yerevan")).toBe("00:30");
+});
+
+test("the line about backups says when the last good one was made, and what is wrong when there is none", () => {
+  const now = new Date("2026-12-24T09:00:00Z");
+  const made = (at: string) => ({ at, details: "arkos-2026-12-24-000007.zip, 25 KB" });
+  const failed = { at: "2026-12-24T00:01:00Z", details: "the backup storage could not be reached" };
+  const text = (state: Parameters<typeof backupText>[0]) => backupText(state, "Asia/Yerevan", now);
+  expect(text({ made: made("2026-12-24T00:00:07Z"), failed: null, needsLook: false })).toEqual(["Last backup: today, 04:00", "arkos-2026-12-24-000007.zip, 25 KB"]);
+  // Yesterday's is still a good one while today's is being made.
+  expect(text({ made: made("2026-12-23T00:00:07Z"), failed: null, needsLook: false })[0]).toBe("Last backup: yesterday, 04:00");
+  expect(text({ made: made("2026-12-22T00:00:07Z"), failed, needsLook: true })).toEqual([
+    "No backup since 22 Dec 2026, 04:00",
+    "The last try failed: the backup storage could not be reached. It is tried again every hour.",
+  ]);
+  expect(text({ made: null, failed, needsLook: true })[0]).toBe("No backup yet");
+  expect(text({ made: made("2026-12-20T00:00:07Z"), failed: null, needsLook: true })[1]).toMatch(/^The site hasn't tried for two days\./);
+  expect(text({ made: null, failed: null, needsLook: false })).toEqual(["No backup yet", "The first one is made a few minutes after the site starts."]);
 });

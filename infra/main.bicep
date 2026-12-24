@@ -1,10 +1,13 @@
 // Everything arkos.am runs on in Azure, in one resource group. Created and updated by deploy.sh.
 //
 // The website is the only part the internet can reach. The API answers only the website, the database only Azure's own
-// network with a password that lives in Key Vault, and the photos only the API.
+// network with a password that lives in Key Vault, and the storage only the API. The backups have a storage of their own.
 
-@description('Where everything is created.')
+@description('Where everything is created, except the backups.')
 param location string = resourceGroup().location
+
+@description('Where the backups lie: another region, so that one accident can\'t take the site and its backups.')
+param backupLocation string
 
 @description('The website\'s image, with its tag.')
 param webImage string
@@ -168,7 +171,7 @@ resource siteUsesKeys 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// ---- Photos and the country file
+// ---- The API's own files: the country file, and log entries that wait for the database
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: 'arkos${unique}'
@@ -182,13 +185,24 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
-// The site's own backups lie here, in a private container the API makes for itself. A file that was removed or
-// overwritten, by a mistake or by someone who got in, can be brought back for 14 days.
+// A file that was removed or overwritten, by a mistake or by someone who got in, can be brought back for 14 days.
 resource storedFiles 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
   parent: storage
   name: 'default'
   properties: {
     deleteRetentionPolicy: { enabled: true, days: 14 }
+  }
+}
+
+// ---- Backups
+
+module backups 'backups.bicep' = {
+  name: 'backups'
+  params: {
+    location: backupLocation
+    name: 'arkosbackup${unique}'
+    siteId: site.properties.principalId
+    ownerId: deployerId
   }
 }
 
@@ -263,6 +277,7 @@ var apiSettings = concat(
   [
     { name: 'ConnectionStrings__Arkos', secretRef: 'database' }
     { name: 'ConnectionStrings__Blobs', secretRef: 'blobs' }
+    { name: 'Backups__Address', value: backups.outputs.address }
     { name: 'DataProtection__KeyVaultKey', value: vault::siteKeys.properties.keyUri }
     // Which identity the API uses to open Key Vault.
     { name: 'AZURE_CLIENT_ID', value: site.properties.clientId }
@@ -461,6 +476,9 @@ output staticIp string = apps.properties.staticIp
 output domainProof string = web.properties.customDomainVerificationId
 
 output vaultName string = vault.name
+
+@description('The storage with the backups.')
+output backupsName string = split(split(backups.outputs.address, '//')[1], '.')[0]
 output databaseName string = postgres.name
 
 @description('For GitHub: who a release signs in as.')

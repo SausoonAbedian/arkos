@@ -4,7 +4,6 @@
     <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" />
     <PackageReference Include="Azure.Identity" />
     <PackageReference Include="Azure.Storage.Blobs" />
-    <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="MaxMind.Db" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
@@ -17,7 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resume/Assets/*" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resume/Assets/*;Resume/resume.json" LogicalName="%(Filename)%(Extension)" />
+    <Content Remove="Resume/resume.json" />
   </ItemGroup>
 
 </Project>

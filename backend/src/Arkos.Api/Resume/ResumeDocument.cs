@@ -1,11 +1,9 @@
 using System.Globalization;
-using Arkos.Api.Content;
 
 namespace Arkos.Api.Resume;
 
 /// <summary>A paragraph, or one line of a list.</summary>
 public sealed record TextPart(string Text, bool IsBullet);
-
 
 public sealed record ResumeNode(
     string? Title, string? Subtitle, string? When, string? Where, string? Link,
@@ -22,17 +20,15 @@ public sealed record ResumeNode(
 }
 
 /// <summary>
-/// The resume as the PDF has it. Photos are left out on purpose: they get in
-/// the way of the software many employers use to read resumes.
+/// The resume as the PDFs have it.
 /// </summary>
 public sealed record ResumeDocument(
     string Name, string? Headline, string? Details, IReadOnlyList<TextPart> Summary, IReadOnlyList<ResumeNode> Sections)
 {
-    public static ResumeDocument From(ContentBody body)
+    public static ResumeDocument From(ResumeContent resume)
     {
-        ArgumentNullException.ThrowIfNull(body);
-        var header = body.HeaderWords();
-        return new(Clean(header.Title) ?? "Resume", Clean(header.Subtitle), Clean(header.Details), Split(header.Summary), [.. body.Blocks.Select(Node)]);
+        ArgumentNullException.ThrowIfNull(resume);
+        return new(Clean(resume.Name) ?? "Resume", Clean(resume.Headline), Clean(resume.Details), Split(resume.Summary), [.. resume.Sections.Select(Node)]);
     }
 
     /// <summary>The name in the file names, such as "Ani-Petrosyan-Resume".</summary>
@@ -45,11 +41,11 @@ public sealed record ResumeDocument(
         }
     }
 
-    public static IReadOnlyList<TextPart> Split(string? text)
+    public static IReadOnlyList<TextPart> Split(IReadOnlyList<string> lines)
     {
         var parts = new List<TextPart>();
         var paragraph = new List<string>();
-        foreach (var raw in (text ?? "").ReplaceLineEndings("\n").Split('\n').Append(""))
+        foreach (var raw in lines.Append(""))
         {
             var line = raw.Trim();
             var bullet = line.StartsWith("- ", StringComparison.Ordinal);
@@ -83,13 +79,9 @@ public sealed record ResumeDocument(
         ? DateOnly.ParseExact(date, "yyyy-MM", CultureInfo.InvariantCulture).ToString("MMM yyyy", CultureInfo.InvariantCulture)
         : date;
 
-    private static ResumeNode Node(Block block)
-    {
-        var text = block.Words();
-        return new(
-            Clean(text.Title), Clean(text.Subtitle), Dates(block.Start, block.End, block.Ongoing), Clean(text.Location),
-            Clean(block.Link), Split(text.Body), block.Tags, [.. block.Blocks.Select(Node)]);
-    }
+    private static ResumeNode Node(ResumeEntry entry) => new(
+        Clean(entry.Title), Clean(entry.Subtitle), Dates(entry.Start, entry.End, entry.Ongoing), Clean(entry.Place),
+        Clean(entry.Link), Split(entry.Text), entry.Tags, [.. entry.Entries.Select(Node)]);
 
     public static string Readable(string address)
     {
