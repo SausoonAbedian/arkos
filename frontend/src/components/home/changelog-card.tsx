@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ChangeEntry, VersionTop } from "@/components/content/changelog-view";
 import { en } from "@/content/en";
 import type { Version } from "@/lib/changelog";
@@ -30,7 +31,13 @@ export function ChangelogCard({ version }: { version: Version }) {
                 </li>
               ))}
             </ul>
-            {more > 0 && <p className="rise-on-scroll mt-5 pl-6 text-sm text-ash [--wait:0.6s] low:mt-3">{changelog.more(more)}</p>}
+            {more > 0 && (
+              <p className="rise-on-scroll mt-5 pl-6 text-sm [--wait:0.6s] low:mt-3">
+                <Link href="/changelog" className="relative text-amber underline underline-offset-[3px] after:absolute after:-inset-x-2 after:-inset-y-4 hover:text-hot">
+                  {changelog.more(more)}
+                </Link>
+              </p>
+            )}
           </div>
         </div>
       </div>

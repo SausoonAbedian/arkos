@@ -106,7 +106,12 @@ test("the homepage has the newest version of the changelog, with its first four 
   await expect(card.getByRole("heading", { level: 3 })).toHaveText([number]);
   await expect(card.getByText(summary, { exact: true })).toBeAttached();
   await expect(card.getByRole("heading", { level: 4 })).toHaveText(changes.slice(0, 4).map(([, about]) => about));
-  await expect(card.getByText(/^and \d+ more$/)).toHaveText(changes.length > 4 ? [`and ${changes.length - 4} more`] : []);
+  const more = card.getByRole("link", { name: /^and \d+ more$/ });
+  await expect(more).toHaveText(changes.length > 4 ? [`and ${changes.length - 4} more`] : []);
+  if (changes.length > 4) {
+    await more.click();
+    await expect(page).toHaveURL("/changelog");
+  }
 });
 
 test("the changelog has every version, fits a phone and a computer, and its golden line fills at the very end of the page", async ({ page }) => {
