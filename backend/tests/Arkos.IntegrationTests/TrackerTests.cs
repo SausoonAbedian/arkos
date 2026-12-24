@@ -117,6 +117,17 @@ public sealed class TrackerTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_totals_are_never_gone_while_they_are_refreshed()
+    {
+        await StartAsync(leetCode: "ani");
+        var before = (await StateAsync()).UpdatedAt;
+        // A refresh that deletes them first fails here.
+        await _fixture.WithDatabaseAsync(db => db.Database.ExecuteSqlRawAsync("""CREATE RULE kept AS ON DELETE TO "LeetCodeTotals" DO INSTEAD NOTHING""", Ct));
+        await PressRefreshAsync();
+        Assert.True((await StateAsync()).UpdatedAt > before);
+    }
+
+    [Fact]
     public async Task An_expired_session_is_reported_while_the_public_part_keeps_going()
     {
         await StartAsync(leetCode: "ani");

@@ -46,5 +46,5 @@ export ARKOS_WEB_IMAGE ARKOS_API_IMAGE ARKOS_DATABASE_PASSWORD ARKOS_DEPLOYER
 
 echo "Running $ARKOS_WEB_IMAGE and $ARKOS_API_IMAGE in $ARKOS_GROUP ($ARKOS_LOCATION)…"
 az deployment group create --resource-group "$ARKOS_GROUP" --name arkos --parameters main.bicepparam \
-  --query '{address: properties.outputs.address.value, wwwPointsTo: properties.outputs.webName.value, domainPointsTo: properties.outputs.staticIp.value, domainProof: properties.outputs.domainProof.value, vault: properties.outputs.vaultName.value, backups: properties.outputs.backupsName.value, database: properties.outputs.databaseName.value, releaseClientId: properties.outputs.releaseClientId.value}' \
+  --query '{address: properties.outputs.address.value, wwwPointsTo: properties.outputs.webName.value, domainPointsTo: properties.outputs.staticIp.value, domainProof: properties.outputs.domainProof.value, vault: properties.outputs.vaultName.value, backups: properties.outputs.backupsName.value, database: properties.outputs.databaseName.value}' \
   --output json

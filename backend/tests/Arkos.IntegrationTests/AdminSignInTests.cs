@@ -112,15 +112,16 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Five_wrong_passwords_lock_the_account_even_for_the_right_one()
+    public async Task Wrong_passwords_never_lock_the_owner_out()
     {
-        using var client = _fixture.CreateClient();
+        using var stranger = _fixture.CreateClient();
         for (var i = 0; i < 5; i++)
         {
-            await EnterPasswordAsync(client, "wrong password here");
+            await EnterPasswordAsync(stranger, "wrong password here");
         }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await EnterPasswordAsync(client));
+        using var owner = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(owner));
     }
 
     [Fact]
