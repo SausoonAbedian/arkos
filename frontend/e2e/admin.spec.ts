@@ -301,6 +301,8 @@ test("the Performance page draws what Azure measured, shows one minute in full, 
   await page.getByRole("button", { name: "93 days" }).click();
   await expect(page.getByText("One point is the highest minute of 6 hours. Drag across a chart to look closer.")).toBeVisible();
   await expect(chart("Requests")).toHaveAccessibleName(/Highest: Website 412, API 290\.$/);
+  // The box above grows when its numbers arrive, and pushes the charts down.
+  await expect(row("Website")).toHaveText(/Website\s*412\s*21\s*24/);
 
   // Dragging across a chart looks closer, and Back returns.
   const period = page.locator("main p.font-display").first();
