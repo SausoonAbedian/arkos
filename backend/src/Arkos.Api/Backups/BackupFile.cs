@@ -14,7 +14,10 @@ namespace Arkos.Api.Backups;
 /// <param name="Version">The site's version then.</param>
 /// <param name="Database">The last database update the site had then. It decides which updates an older backup still needs.</param>
 /// <param name="Tables">How many rows each table's file holds.</param>
-public sealed record BackupManifest(int Format, DateTimeOffset MadeAt, string Version, string Database, IReadOnlyDictionary<string, long> Tables)
+/// <param name="GitHubUser">Whose work on GitHub it holds.</param>
+/// <param name="LeetCodeUser">Whose solved problems it holds.</param>
+public sealed record BackupManifest(
+    int Format, DateTimeOffset MadeAt, string Version, string Database, IReadOnlyDictionary<string, long> Tables, string? GitHubUser = null, string? LeetCodeUser = null)
 {
     /// <summary>The first format, of 1.1, also held photos and was locked with a key. No backup was ever made with it.</summary>
     public const int CurrentFormat = 2;
@@ -121,7 +124,9 @@ public static partial class BackupFile
             }
         }
 
-        var manifest = new BackupManifest(BackupManifest.CurrentFormat, madeAt.ToUniversalTime(), version, database, rows);
+        Task<string> Followed(string column) => ValueAsync<string>(frozen, $"SELECT {Quoted(column)} FROM \"TrackerSettings\"", ct);
+        var manifest = new BackupManifest(
+            BackupManifest.CurrentFormat, madeAt.ToUniversalTime(), version, database, rows, await Followed("GitHubUser"), await Followed("LeetCodeUser"));
         await using var about = await zip.CreateEntry(BackupManifest.FileName, CompressionLevel.Optimal).OpenAsync(ct);
         await JsonSerializer.SerializeAsync(about, manifest, JsonSerializerOptions.Web, ct);
         return manifest;
@@ -148,6 +153,11 @@ public static partial class BackupFile
             if (zip.Entries.Count > OpenedBackup.MostFiles || zip.Entries.Any(entry => !EntryName().IsMatch(entry.FullName) || !names.Add(entry.FullName)))
             {
                 throw new BackupRefusedException("the file holds something that doesn't belong in a backup");
+            }
+
+            if (zip.Entries.Sum(entry => (decimal)entry.Length) > OpenedBackup.MostUnpacked)
+            {
+                throw new BackupRefusedException("the file unpacks to far more than a backup holds");
             }
 
             if (zip.GetEntry(BackupManifest.FileName) is not { Length: < 1_000_000 } about)
@@ -198,10 +208,8 @@ public sealed class OpenedBackup(ZipArchive zip, BackupManifest manifest) : IAsy
 {
     public const int MostFiles = 1000;
 
-    /// <summary>More than any real backup unpacks to. A file that claims to be small and unpacks to more is refused.</summary>
+    /// <summary>More than any real backup unpacks to. .NET never unpacks more of a file than the zip says it holds.</summary>
     public const long MostUnpacked = 8L * 1024 * 1024 * 1024;
-
-    private long _unpacked;
 
     public BackupManifest Manifest => manifest;
 
@@ -210,7 +218,7 @@ public sealed class OpenedBackup(ZipArchive zip, BackupManifest manifest) : IAsy
         [.. zip.Entries.Where(entry => entry.FullName.StartsWith(BackupFile.TablesFolder, StringComparison.Ordinal)).Select(entry => Path.GetFileNameWithoutExtension(entry.Name))];
 
     public async Task<Stream> OpenTableAsync(string table, CancellationToken ct) =>
-        new Counted(await (zip.GetEntry($"{BackupFile.TablesFolder}{table}.csv") ?? throw new BackupRefusedException("the backup lacks a file it lists")).OpenAsync(ct), this);
+        await (zip.GetEntry($"{BackupFile.TablesFolder}{table}.csv") ?? throw new BackupRefusedException("the backup lacks a file it lists")).OpenAsync(ct);
 
     /// <summary>Reads every table from its first to its last byte, as a restore would, and compares the rows with what the backup says it holds.</summary>
     public async Task ReadThroughAsync(CancellationToken ct)
@@ -246,59 +254,4 @@ public sealed class OpenedBackup(ZipArchive zip, BackupManifest manifest) : IAsy
     }
 
     public ValueTask DisposeAsync() => zip.DisposeAsync();
-
-    /// <summary>Counts what is really unpacked, whatever the zip says about itself.</summary>
-    private sealed class Counted(Stream inner, OpenedBackup backup) : Stream
-    {
-        public override bool CanRead => true;
-
-        public override bool CanSeek => false;
-
-        public override bool CanWrite => false;
-
-        public override long Length => throw new NotSupportedException();
-
-        public override long Position
-        {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => Note(inner.Read(buffer, offset, count));
-
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            Note(await inner.ReadAsync(buffer, cancellationToken));
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
-            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override async ValueTask DisposeAsync()
-        {
-            await inner.DisposeAsync();
-            await base.DisposeAsync();
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                inner.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-
-        private int Note(int read) =>
-            Interlocked.Add(ref backup._unpacked, read) <= MostUnpacked ? read : throw new BackupRefusedException("the file unpacks to far more than a backup holds");
-    }
 }

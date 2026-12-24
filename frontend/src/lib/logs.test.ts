@@ -65,5 +65,5 @@ test("the line about backups says when the last good one was made, and what is w
   ]);
   expect(text({ made: null, failed, needsLook: true })[0]).toBe("No backup yet");
   expect(text({ made: made("2026-12-20T00:00:07Z"), failed: null, needsLook: true })[1]).toMatch(/^The site hasn't tried for two days\./);
-  expect(text({ made: null, failed: null, needsLook: false })).toEqual(["No backup yet", "The first one is made a few minutes after the site starts."]);
+  expect(text({ made: null, failed: null, needsLook: true })).toEqual(["No backup yet", "The first one is made a few minutes after the site starts."]);
 });

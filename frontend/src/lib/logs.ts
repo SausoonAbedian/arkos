@@ -93,7 +93,7 @@ export function byDay(entries: Entry[], timeZone?: string, now = new Date()): { 
 }
 
 type BackupNote = { at: string; details: string };
-/** `made` is the last good backup, with its name and size, and `failed` the last failure since then, with its reason. `needsLook`: that, or none for two days. */
+/** `made` is the last good backup, with its name and size, and `failed` the last failure since then, with its reason. `needsLook`: that, or none for two days, or none ever. */
 export type LastBackup = { made: BackupNote | null; failed: BackupNote | null; needsLook: boolean };
 
 /** What the page says about backups on top: how it stands, and the details behind it. */

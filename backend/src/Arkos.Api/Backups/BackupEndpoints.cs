@@ -13,7 +13,7 @@ public sealed record BackupNote(DateTimeOffset At, string Details);
 
 /// <param name="Made">The last good backup.</param>
 /// <param name="Failed">The last one that failed since then, if any did.</param>
-/// <param name="NeedsLook">Whether something is wrong: one failed, or there was none for two days.</param>
+/// <param name="NeedsLook">Whether something is wrong: one failed, or there was none for two days, or none ever.</param>
 public sealed record LastBackup(BackupNote? Made, BackupNote? Failed, bool NeedsLook);
 
 public static class BackupEndpoints
@@ -36,7 +36,7 @@ public static class BackupEndpoints
             var made = await LastAsync(db, LogWords.BackupMade, ct);
             var failed = await LastAsync(db, LogWords.BackupFailed, ct);
             failed = failed?.At > made?.At || made is null ? failed : null;
-            return new LastBackup(made, failed, failed is not null || clock.GetUtcNow() - made?.At > TooLong);
+            return new LastBackup(made, failed, failed is not null || made is null || clock.GetUtcNow() - made.At > TooLong);
         });
 
     private static Task<BackupNote?> LastAsync(ArkosDbContext db, string name, CancellationToken ct) =>

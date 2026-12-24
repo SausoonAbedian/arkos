@@ -106,10 +106,10 @@ public static class TrackerEndpoints
 
         admin.MapDelete("/leetcode/session", async (ArkosDbContext db, EventLog log, CancellationToken ct) =>
         {
-            if (await db.TrackerSettings.SingleOrDefaultAsync(ct) is { } settings)
+            if (await db.TrackerSettings.SingleOrDefaultAsync(ct) is { ProtectedLeetCodeSession: not null } settings)
             {
                 settings.ProtectedLeetCodeSession = null;
-                log.AddIfChanged(EntryLevel.Important, LogWords.Trackers, LogWords.SettingsSaved, "LeetCode session removed");
+                log.Add(EntryLevel.Important, LogWords.Trackers, LogWords.SettingsSaved, "LeetCode session removed");
                 await db.SaveChangesAsync(ct);
             }
 

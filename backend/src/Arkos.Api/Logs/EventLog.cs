@@ -17,15 +17,6 @@ public sealed class EventLog(ArkosDbContext db, TimeProvider clock, LogKeeper ke
         return entry;
     }
 
-    /// <summary>The same, but only when something is about to be saved: saving what was already there is no event.</summary>
-    public void AddIfChanged(EntryLevel level, string area, string name, string details)
-    {
-        if (db.ChangeTracker.HasChanges())
-        {
-            Add(level, area, name, details);
-        }
-    }
-
     /// <summary>For an event that changes nothing itself, such as a sign-in. It is written at once, and waits if the database is away.</summary>
     public Task WriteAsync(EntryLevel level, string area, string name, string details, CancellationToken ct) =>
         keeper.WriteAsync(LogEntry.Create(clock.GetUtcNow(), level, area, name, details), ct);

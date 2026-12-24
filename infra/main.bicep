@@ -478,7 +478,7 @@ output domainProof string = web.properties.customDomainVerificationId
 output vaultName string = vault.name
 
 @description('The storage with the backups.')
-output backupsName string = split(split(backups.outputs.address, '//')[1], '.')[0]
+output backupsName string = 'arkosbackup${unique}'
 output databaseName string = postgres.name
 
 @description('For GitHub: who a release signs in as.')
