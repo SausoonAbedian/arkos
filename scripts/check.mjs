@@ -1,14 +1,12 @@
-// node scripts/check.mjs            Runs every check on this machine, for what is committed right now.
+// node scripts/check.mjs            Runs every check on this machine, for what is committed right now. Before a release.
+// node scripts/check.mjs related "newest version of the changelog"
+//                                   Before a merge into dev: only what belongs to the change. The files it touches decide
+//                                   which tests run (see `related` below), and the words pick the whole-site tests by
+//                                   name, Admin's too. Without words none of those run.
+//                                   "admin" picks all of Admin's. The log's test needs them: it reads what they leave.
 // node scripts/check.mjs secrets    Only looks for passwords and keys. The pre-push hook does this.
 // node scripts/check.mjs report     Tells GitHub that the last commit passed. GitHub merges nothing into dev without that.
 //                                   Push first: GitHub has to know the commit. A check of a pushed commit reports by itself.
-// node scripts/check.mjs level 2 "card by card"
-//                                   Runs what a change of that level needs. The words pick the whole-site tests by name.
-//   level 1  settings, documents: passwords and keys
-//   level 2  the look or the texts of one page: also the frontend tests, and the whole-site tests with these words
-//   level 3  how one feature works: also the backend tests and the search for unsafe code. Words are optional here
-// Admin's whole-site tests build on each other and save what the other tests' pages show, so levels 2 to 4 always run all of those.
-//   level 4  shared parts, and every release: everything, the same as without a level
 //
 // The whole-site tests have their own copy of the site (arkos-check, port 3200), removed afterwards when they pass.
 // The result is kept in .checks, under the commit it belongs to. Needs Docker, .NET and Node, and gh to report.
@@ -19,25 +17,23 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-const [first, second, words] = process.argv.slice(2);
-const level = first === undefined ? 4 : first === "level" ? Number(second) : undefined;
-const only = level === undefined ? first : undefined;
-const filter = (level === 2 || level === 3) && words ? ` -- --project=desktop --project=phone -g "${words}"` : level === 3 ? " -- --project=admin" : "";
+const [first, words] = process.argv.slice(2);
+const isRelated = first === "related";
+const only = isRelated ? undefined : first;
 
 /** Tells GitHub that this commit passed. The "Protect dev" rule there asks for a status with exactly this name. */
 function report(commit) {
   const folder = join(root, ".checks");
   const tree = git("rev-parse", `${commit}^{tree}`);
-  const levels = (existsSync(folder) ? readdirSync(folder) : [])
+  const results = (existsSync(folder) ? readdirSync(folder) : [])
     .filter((file) => file.endsWith(".json"))
     .map((file) => JSON.parse(readFileSync(join(folder, file), "utf8")))
-    .filter((result) => result.passed && result.tree === tree)
-    .map((result) => result.level ?? 4);
-  if (!levels.length) {
-    console.error(`No check has passed for ${commit.slice(0, 7)}, so there is nothing to report. Run: node scripts/check.mjs level <1-4>`);
+    .filter((result) => result.passed && result.tree === tree);
+  if (!results.length) {
+    console.error(`No check has passed for ${commit.slice(0, 7)}, so there is nothing to report. Run: node scripts/check.mjs related "<words from the tests' names>"`);
     return false;
   }
-  const description = `Level ${Math.max(...levels)} passed on the owner's PC`;
+  const description = `${results.some(({ full }) => full) ? "Every check" : "The related tests"} passed on the owner's PC`;
   try {
     execFileSync("gh", ["api", `repos/{owner}/{repo}/statuses/${commit}`, "-f", "state=success", "-f", "context=Checked on the PC", "-f", `description=${description}`, "--silent"], { cwd: root, stdio: ["ignore", "ignore", "pipe"], encoding: "utf8" });
   } catch (error) {
@@ -55,7 +51,7 @@ const COPY = { COMPOSE_PROJECT_NAME: "arkos-check", ARKOS_PORT: "3200", ARKOS_DB
 /** Runs one command and returns everything it wrote. Commands are fixed text, so nothing from outside gets into a shell. */
 function run(command, folder = ".") {
   // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
-  const child = spawn(command, { cwd: join(root, folder), shell: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...COPY, FORCE_COLOR: "0", NO_COLOR: "1" } });
+  const child = spawn(command, { cwd: join(root, folder), shell: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...COPY, E2E_WORDS: words ?? "", FORCE_COLOR: "0", NO_COLOR: "1" } });
   return new Promise((resolve) => {
     let output = "";
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding("utf8").on("data", (text) => (output += text));
@@ -128,7 +124,7 @@ const checks = {
     name: "Frontend tests",
     covers: "Page components, code style and types",
     run: () =>
-      all([["npm ci", "frontend"], ["npm run lint", "frontend"], ["npm run typecheck", "frontend"], ["npm test", "frontend"]], (output) => `${output.match(/Tests\s+(\d+) passed/)?.[1]} tests passed`),
+      all([["npm ci", "frontend"], ["npm run lint", "frontend"], ["npm run typecheck", "frontend"], [`npm test${isRelated ? " -- --changed origin/dev" : ""}`, "frontend"]], (output) => output.match(/Tests\s+(\d+ passed)/)?.[1] ?? "Code style and types are fine, and no test belongs to this change"),
   },
   site: {
     name: "Whole-site tests",
@@ -136,7 +132,7 @@ const checks = {
     // Starts from nothing. After a failure the copy stays, to look at what went wrong.
     run: async () => {
       const result = await all(
-        [[`${site} down --volumes --remove-orphans`], [`${site} up --build --wait`], ["npx playwright install chromium", "frontend"], [`npm run e2e${filter}`, "frontend"]],
+        [[`${site} down --volumes --remove-orphans`], [`${site} up --build --wait`], ["npx playwright install chromium", "frontend"], ["npm run e2e", "frontend"]],
         (output) => `${output.match(/(\d+) passed/)?.[1]} tests passed${output.includes(" skipped") ? `, ${output.match(/(\d+) skipped/)[1]} skipped` : ""}`,
       );
       if (result.ok) await run(`${site} down --volumes --remove-orphans`);
@@ -149,23 +145,19 @@ if (only && !Object.hasOwn(checks, only)) {
   console.error(`There is no check called "${only}". Choose one of: ${Object.keys(checks).join(", ")}`);
   process.exit(2);
 }
-const levels = { 1: ["secrets"], 2: ["secrets", "frontend", "site"], 3: ["secrets", "unsafe", "backend", "frontend", "site"], 4: Object.keys(checks) };
-if (!only && !levels[level]) {
-  console.error("Choose a level from 1 to 4.");
-  process.exit(2);
-}
-// These words reach a shell, so only plain ones are let through.
-if ((level === 2 || (level === 3 && words !== undefined)) && !/^[\w |-]*\w[\w |-]*$/.test(words ?? "")) {
-  console.error(`Level ${level} needs words from the names of the homepage's whole-site tests to run, in plain letters. For example: level ${level} "card by card"`);
-  process.exit(2);
-}
 if (!only && git("status", "--porcelain")) {
   console.error("Commit your changes first, so that what is checked is what gets merged.");
   process.exit(2);
 }
 
 const commit = git("rev-parse", "HEAD");
-const wanted = only ? [only] : levels[level];
+/** What belongs to the change: passwords and keys always, and the rest by the files it touches. */
+function related() {
+  const files = git("diff", "--name-only", "origin/dev...HEAD").split("\n");
+  const touches = (pattern) => files.some((file) => pattern.test(file));
+  return ["secrets", touches(/^backend\//) && "backend", touches(/^frontend\//) && "frontend", touches(/packages?[-.]lock\.json$/) && "packages", words && "site"].filter(Boolean);
+}
+const wanted = only ? [only] : isRelated ? related() : Object.keys(checks);
 const results = [];
 async function perform(key) {
   const { name, covers, run: check } = checks[key];
@@ -196,10 +188,10 @@ if (!only) {
   }
   mkdirSync(join(root, ".checks"), { recursive: true });
   // The tree is the content itself. A squashed merge is another commit with the same one.
-  writeFileSync(join(root, ".checks", `${commit}.json`), JSON.stringify({ commit, tree: git("rev-parse", "HEAD^{tree}"), at: new Date().toISOString(), level, words: filter ? (words ?? "Admin") : undefined, passed, results }, null, 2));
+  writeFileSync(join(root, ".checks", `${commit}.json`), JSON.stringify({ commit, tree: git("rev-parse", "HEAD^{tree}"), at: new Date().toISOString(), full: !isRelated, words, passed, results }, null, 2));
   // Before the push GitHub doesn't know the commit yet.
   const pushed = passed && git("branch", "--remotes", "--contains", commit);
-  console.log(passed ? `\n${level === 4 ? "Every check" : `Level ${level}`} passed for ${commit.slice(0, 7)}.` : "\nAt least one check failed.");
+  console.log(passed ? `\n${isRelated ? "The related tests" : "Every check"} passed for ${commit.slice(0, 7)}.` : "\nAt least one check failed.");
   if (pushed) report(commit);
   else if (passed) console.log("After the push, tell GitHub: node scripts/check.mjs report");
 }
