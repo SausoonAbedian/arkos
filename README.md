@@ -107,7 +107,7 @@ Each change is made on a `feature/*` branch and goes to `dev` by pull request, o
 node scripts/check.mjs related "card by card"
 ```
 
-Passwords and keys are always looked for. The changed files decide the rest: a change in `backend` runs the backend tests, one in `frontend` the code style, the types and the tests of the changed parts, and one of the packages their known security holes. The words pick whole-site tests by name; without words none run.
+Passwords and keys are always looked for, and unsafe code unless only documents changed. The changed files decide the rest: a change in `backend` runs the backend tests, one in `frontend` the code style, the types and the tests of the changed parts, and one of the packages their known security holes. The words pick whole-site tests by name; without words none run.
 
 After the push, tell GitHub about the result. It merges nothing into `dev` without it:
 

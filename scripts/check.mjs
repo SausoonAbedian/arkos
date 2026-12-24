@@ -151,11 +151,11 @@ if (!only && git("status", "--porcelain")) {
 }
 
 const commit = git("rev-parse", "HEAD");
-/** What belongs to the change: passwords and keys always, and the rest by the files it touches. */
+/** What belongs to the change: passwords and keys always, unsafe code unless only documents changed, and the rest by the files it touches. */
 function related() {
   const files = git("diff", "--name-only", "origin/dev...HEAD").split("\n");
   const touches = (pattern) => files.some((file) => pattern.test(file));
-  return ["secrets", touches(/^backend\//) && "backend", touches(/^frontend\//) && "frontend", touches(/packages?[-.]lock\.json$/) && "packages", words && "site"].filter(Boolean);
+  return ["secrets", touches(/(?<!\.md)$/) && "unsafe", touches(/^backend\//) && "backend", touches(/^frontend\//) && "frontend", touches(/packages?[-.]lock\.json$/) && "packages", words && "site"].filter(Boolean);
 }
 const wanted = only ? [only] : isRelated ? related() : Object.keys(checks);
 const results = [];
