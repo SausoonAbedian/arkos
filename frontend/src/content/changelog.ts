@@ -8,7 +8,7 @@ import type { Version } from "@/lib/changelog";
 export const CHANGELOG: Version[] = [
   {
     number: "1.2.0",
-    date: "2026-12-24",
+    date: "2026-12-25",
     summary: "Admin is now for looking only, and backups have a storage of their own.",
     changes: [
       ["fixed", "Homepage", "The first visitor after a release now sees the Projects and LeetCode cards too."],
@@ -19,7 +19,7 @@ export const CHANGELOG: Version[] = [
       ["changed", "Admin", "Admin now shows how the site is doing and changes nothing on it. The pages for editing are gone, which leaves far less for anyone to break into. Only the LeetCode session is still entered there."],
       ["fixed", "Admin sign-in", "Signing in no longer hangs while the storage for the site's own files is away."],
       ["changed", "Security", "Once a browser has opened arkos.am, it uses only the secure connection for a year, not a day. And a stranger who keeps typing wrong passwords can no longer lock the owner out of Admin."],
-      ["changed", "Backups", "A backup is now made every hour, not every day, and goes to a storage of its own. The site can only add files there, and for 30 days no file can be changed or deleted."],
+      ["changed", "Backups", "A backup is now made every hour, not every day, and goes to a storage of its own. The site can only add files there, and for 30 days no file can be changed or deleted. Admin no longer has a tab for them."],
       ["changed", "Admin: Performance", "The page with the numbers of every minute is gone."],
     ],
   },
