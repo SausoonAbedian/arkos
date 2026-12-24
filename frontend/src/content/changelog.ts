@@ -16,6 +16,7 @@ export const CHANGELOG: Version[] = [
       ["changed", "Changelog", "On the homepage card, the line that says how many more changes there are is now a link to all of them."],
       ["changed", "Pages", "The headline, About, the contact details and this changelog are now part of the site itself, so they are there at once, whatever happens behind it."],
       ["changed", "Admin", "Admin now shows how the site is doing and changes nothing on it. The pages for editing are gone, which leaves far less for anyone to break into. Only the LeetCode session is still entered there."],
+      ["fixed", "Admin sign-in", "Signing in no longer hangs while the storage for the site's own files is away."],
       ["changed", "Security", "Once a browser has opened arkos.am, it uses only the secure connection for a year, not a day. And a stranger who keeps typing wrong passwords can no longer lock the owner out of Admin."],
       ["changed", "Backups", "A backup is now made every hour, not every day, and goes to a storage of its own. The site can only add files there, and for 30 days no file can be changed or deleted."],
       ["changed", "Admin: Performance", "The page with the numbers of every minute is gone."],
