@@ -127,7 +127,12 @@ test("LeetCode shows recent solves at first, and everything once there is a sess
   await expect(page.getByLabel("LEETCODE_SESSION")).toHaveValue("");
   // It never comes back out, and the button refreshes on the spot.
   expect(await page.evaluate(async () => (await fetch("/api/admin/leetcode", { headers: { "X-Arkos-Admin": "1" } })).text())).not.toContain("made-up-session");
+  // Saving started one too, which has to be over first.
+  await expect(page.getByRole("button", { name: "Refresh now" })).toBeEnabled();
+  // The page still says when it was updated before, until it hears that a refresh is running.
+  const over = page.waitForResponse(async (answer) => answer.url().endsWith("/api/admin/leetcode") && (await answer.json()).running === null);
   await page.getByRole("button", { name: "Refresh now" }).click();
+  await over;
   await expect(page.getByRole("region", { name: "Last refresh" }).getByText(/^Updated/)).toBeVisible();
   // As the API answers once the sign-in is over.
   await page.route("**/api/admin/leetcode**", (route) => route.fulfill({ status: 401 }));
