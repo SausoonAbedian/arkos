@@ -1,11 +1,11 @@
-using System.Text;
-using Arkos.Api.Content;
 using Arkos.Api.Resume;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace Arkos.UnitTests;
 
+// One at a time with OwnResumeTests: two designed files made at the same moment mix up their letters. The site makes each file once.
+[Collection("Resume files")]
 public class ResumeFileTests
 {
     [Fact]
@@ -25,8 +25,7 @@ public class ResumeFileTests
     public void Pdf_keeps_the_spaces_between_words()
     {
         const string text = "Built the routing service. I care about honest tests, and the support team still uses it at four times the load.";
-        var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = text }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(With(new ResumeEntry { Text = [text] })));
         var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
         Assert.Equal(text.Split(' '), words[^text.Split(' ').Length..]);
     }
@@ -36,9 +35,8 @@ public class ResumeFileTests
     [InlineData(true)]
     public void Pdf_runs_on_to_more_pages_without_losing_anything(bool designed)
     {
-        var entries = Enumerable.Range(1, 60).Select(i => new Block { Id = Guid.NewGuid(), Text = En(new() { Title = $"Entry number {i}", Body = "Some words about it." }) });
-        var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Many" }), Blocks = [.. entries] }] };
-        var resume = ResumeDocument.From(body);
+        var entries = Enumerable.Range(1, 60).Select(i => new ResumeEntry { Title = $"Entry number {i}", Text = ["Some words about it."] });
+        var resume = With(new ResumeEntry { Title = "Many", Entries = [.. entries] });
         using var pdf = PdfDocument.Open(designed ? DesignedResume.Write(resume) : PdfResume.Write(resume));
         var text = string.Join('\n', pdf.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
         Assert.True(pdf.NumberOfPages > 2);
@@ -82,10 +80,9 @@ public class ResumeFileTests
         // Pushes the last section down one line at a time, across the end of the page.
         for (var lines = 25; lines < 50; lines++)
         {
-            var filler = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Filler", Body = string.Join('\n', Enumerable.Repeat("- a line", lines)) }) };
-            var child = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Firstentry" }) };
-            var last = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Lastsection" }), Blocks = [child] };
-            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] })));
+            var filler = new ResumeEntry { Title = "Filler", Text = [.. Enumerable.Repeat("- a line", lines)] };
+            var last = new ResumeEntry { Title = "Lastsection", Entries = [new ResumeEntry { Title = "Firstentry" }] };
+            using var pdf = PdfDocument.Open(PdfResume.Write(With(filler, last)));
             int PageOf(string word) => pdf.GetPages().Single(page => page.GetWords().Any(w => w.Text == word)).Number;
             Assert.Equal(PageOf("Lastsection"), PageOf("Firstentry"));
         }
@@ -97,9 +94,9 @@ public class ResumeFileTests
         // The same, for a section that has only a line of text and no entries.
         for (var lines = 25; lines < 50; lines++)
         {
-            var filler = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Filler", Body = string.Join('\n', Enumerable.Repeat("- a line", lines)) }) };
-            var last = new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Lastsection", Body = "Firstline" }) };
-            using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [filler, last] })));
+            var filler = new ResumeEntry { Title = "Filler", Text = [.. Enumerable.Repeat("- a line", lines)] };
+            var last = new ResumeEntry { Title = "Lastsection", Text = ["Firstline"] };
+            using var pdf = PdfDocument.Open(PdfResume.Write(With(filler, last)));
             int PageOf(string word) => pdf.GetPages().Single(page => page.GetWords().Any(w => w.Text == word)).Number;
             Assert.Equal(PageOf("Lastsection"), PageOf("Firstline"));
         }
@@ -108,8 +105,7 @@ public class ResumeFileTests
     [Fact]
     public void Pdf_breaks_a_word_that_is_wider_than_the_page()
     {
-        var body = Body() with { Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Body = new string('w', 500) }) }] };
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(body)));
+        using var pdf = PdfDocument.Open(PdfResume.Write(With(new ResumeEntry { Text = [new string('w', 500)] })));
         var letters = pdf.GetPage(1).Letters.Where(letter => letter.Value == "w").ToList();
         Assert.Equal(500, letters.Count - CountInHeader('w'));
         Assert.All(letters, letter => Assert.InRange(letter.BoundingBox.Right, 0, 595 - 50));
@@ -118,7 +114,7 @@ public class ResumeFileTests
     [Fact]
     public void An_empty_resume_still_makes_both_files()
     {
-        var resume = ResumeDocument.From(new ContentBody());
+        var resume = ResumeDocument.From(new ResumeContent { Name = "" });
         Assert.NotEmpty(PdfResume.Write(resume));
         Assert.NotEmpty(DesignedResume.Write(resume));
         Assert.Equal("Resume", resume.FileName);
@@ -141,45 +137,33 @@ public class ResumeFileTests
     public void Text_splits_into_paragraphs_and_lists()
     {
         TextPart[] expected = [new("One line joined.", false), new("first", true), new("second", true), new("After.", false)];
-        Assert.Equal(expected, ResumeDocument.Split("One line\r\njoined.\r\n- first\r\n- second\r\n\r\nAfter."));
+        Assert.Equal(expected, ResumeDocument.Split(["One line", " joined. ", "- first", "- second", "", "After."]));
     }
 
     private static int CountInHeader(char letter)
     {
-        using var pdf = PdfDocument.Open(PdfResume.Write(ResumeDocument.From(Body() with { Blocks = [] })));
+        using var pdf = PdfDocument.Open(PdfResume.Write(With()));
         return pdf.GetPage(1).Letters.Count(l => l.Value == letter.ToString());
     }
 
-    private static Dictionary<string, BlockText> En(BlockText text) => new() { ["en"] = text };
-
-    private static ContentBody Body() => new()
+    private static ResumeDocument Resume() => With(new ResumeEntry
     {
-        Header = new Dictionary<string, HeaderText>
-        {
-            ["en"] = new() { Title = "Ani Petrosyan", Subtitle = "Backend engineer", Details = "Yerevan, Armenia | ani@example.test | github.com/ani-example", Summary = "Builds systems that stay up." },
-        },
-        Blocks =
+        Title = "Experience",
+        Entries =
         [
-            new Block
+            new ResumeEntry
             {
-                Id = Guid.NewGuid(),
-                Text = En(new() { Title = "Experience" }),
-                Blocks =
-                [
-                    new Block
-                    {
-                        Id = Guid.NewGuid(),
-                        Text = En(new() { Title = "Example Works", Subtitle = "Senior engineer", Location = "Yerevan", Body = "Led the payments team.\n\n- Cut costs by 40%\n- Wrote *the* guide" }),
-                        Start = "2021-03",
-                        Ongoing = true,
-                        Link = "https://example.com/work",
-                        Tags = ["C#", "PostgreSQL"],
-                        Blocks = [new Block { Id = Guid.NewGuid(), Text = En(new() { Title = "Պահեստի համակարգ", Body = "Система склада" }) }],
-                    },
-                ],
+                Title = "Example Works", Subtitle = "Senior engineer", Place = "Yerevan", Start = "2021-03", Ongoing = true, Link = "https://example.com/work",
+                Text = ["Led the payments team.", "", "- Cut costs by 40%", "- Wrote *the* guide"],
+                Tags = ["C#", "PostgreSQL"],
+                Entries = [new ResumeEntry { Title = "Պահեստի համակարգ", Text = ["Система склада"] }],
             },
         ],
-    };
+    });
 
-    private static ResumeDocument Resume() => ResumeDocument.From(Body());
+    private static ResumeDocument With(params ResumeEntry[] sections) => ResumeDocument.From(new ResumeContent
+    {
+        Name = "Ani Petrosyan", Headline = "Backend engineer", Details = "Yerevan, Armenia | ani@example.test | github.com/ani-example",
+        Summary = ["Builds systems that stay up."], Sections = sections,
+    });
 }

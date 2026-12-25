@@ -1,17 +1,15 @@
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { addMonths, hourName, isRange, longDay, monthDays, monthName, percent, presets, sameRange, type NamedCount, type Range } from "@/lib/visits";
+import { Check } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { hourName, isRange, percent, presets, sameRange, type NamedCount, type Range } from "@/lib/visits";
+import { Calendar } from "./calendar";
 import { fieldStyle } from "./ui";
 import { Swatch } from "./visits-chart";
-
-const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** The period: ready ones, a calendar to click the first and the last day, and the hour each of them starts and ends at. */
 export function PeriodPicker({ range, today, onChange }: { range: Range; today: string; onChange: (range: Range) => void }) {
   const [month, setMonth] = useState(range.to.slice(0, 7));
   /** The first of two clicks in the calendar. The second one closes the range. */
   const [first, setFirst] = useState<string>();
-  const { lead, days } = monthDays(month);
 
   function pick(day: string) {
     if (first === undefined) {
@@ -43,53 +41,13 @@ export function PeriodPicker({ range, today, onChange }: { range: Range; today: 
         ))}
       </div>
 
-      <div className="mt-3.5 flex h-7 items-center justify-between font-medium">
-        <MonthButton label="Month before" icon={<ChevronLeft aria-hidden size={16} />} onClick={() => setMonth(addMonths(month, -1))} />
-        <span aria-live="polite">{monthName(month)}</span>
-        <MonthButton label="Next month" icon={<ChevronRight aria-hidden size={16} />} onClick={() => setMonth(addMonths(month, 1))} />
-      </div>
-      <div role="group" aria-label={`Days of ${monthName(month)}`} className="mt-1.5 grid grid-cols-7 gap-y-0.5 text-center">
-        {WEEK.map((name) => (
-          <abbr key={name} title={name} className="py-1 text-[0.6875rem] text-ash no-underline">
-            {name[0]}
-          </abbr>
-        ))}
-        {Array.from({ length: lead }, (_, i) => (
-          <span key={i} />
-        ))}
-        {days.map((day) => {
-          const [start, end] = [day === range.from, day === range.to];
-          return (
-            <button
-              key={day}
-              type="button"
-              aria-label={longDay(day)}
-              aria-pressed={day >= range.from && day <= range.to}
-              disabled={day > today}
-              onClick={() => pick(day)}
-              className={`h-8 text-sm tabular-nums -outline-offset-2 enabled:hover:shadow-[inset_0_0_0_1px_var(--color-amber)] ${
-                start || end ? "bg-amber font-semibold text-[#17130a]" : day > range.from && day < range.to ? "bg-amber/14" : day > today ? "text-[#6b6862]" : ""
-              }`}
-            >
-              {Number(day.slice(8))}
-            </button>
-          );
-        })}
-      </div>
+      <Calendar month={month} onMonth={setMonth} from={range.from} to={range.to} isOff={(day) => day > today} onPick={pick} />
 
       <div className="mt-2.5 flex justify-between gap-2">
         <HourField label="From" value={range.fromHour} hours={Array.from({ length: 24 }, (_, hour) => hour)} onChange={(fromHour) => onChange({ ...range, fromHour })} allowed={(fromHour) => isRange({ ...range, fromHour })} />
         <HourField label="To" value={range.toHour} hours={Array.from({ length: 24 }, (_, hour) => hour + 1)} onChange={(toHour) => onChange({ ...range, toHour })} allowed={(toHour) => isRange({ ...range, toHour })} />
       </div>
     </div>
-  );
-}
-
-function MonthButton({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) {
-  return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-7 place-items-center outline-offset-0 transition-colors hover:bg-white/7 hover:text-amber">
-      {icon}
-    </button>
   );
 }
 

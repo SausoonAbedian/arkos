@@ -1,0 +1,128 @@
+{
+  "name": "Sausoon Abedian",
+  "headline": "Senior Backend Engineer | C# / .NET | SQL Server | Real-Time Services",
+  "details": "Yerevan, Armenia (UTC+4) | Remote | US & Armenian citizen (no sponsorship needed for US roles) | abedian.sausoon@gmail.com | +374 55 443 313 | linkedin.com/in/sausoonabedian | github.com/SausoonAbedian",
+  "summary": [
+    "Senior Backend Software Engineer with 11+ years of C# and .NET development, including SQL Server data layers at three employers, seven of those years building real-time services for a data platform in the energy sector. Rewrote a research prototype into a C# real-time streaming service released to production, publishing 30 updates per second to two downstream services. Currently building a full-stack web platform end to end (Next.js, ASP.NET Core, PostgreSQL), working with coding agents."
+  ],
+  "sections": [
+    {
+      "title": "Technical Skills",
+      "entries": [
+        {
+          "title": "Languages",
+          "tags": ["C#", "TypeScript", "SQL"]
+        },
+        {
+          "title": "Frameworks & Platforms",
+          "tags": [".NET 10", "ASP.NET Core", "Entity Framework Core", "Next.js", "React", "Tailwind CSS", ".NET Framework"]
+        },
+        {
+          "title": "Data",
+          "tags": ["Microsoft SQL Server", "T-SQL", "PostgreSQL", "stored procedures", "table design", "data access layer refactoring", "real-time data ingestion", "report generation"]
+        },
+        {
+          "title": "Architecture & Performance",
+          "tags": ["real-time data processing", "multithreading", "parallel processing", "REST APIs", "background services", "centralized error handling", "structured logging"]
+        },
+        {
+          "title": "Testing & Security",
+          "tags": ["xUnit", "Vitest", "Playwright end-to-end tests", "secret scanning (Gitleaks)", "static analysis (Semgrep)", "dependency vulnerability audits"]
+        },
+        {
+          "title": "Cloud & DevOps",
+          "tags": ["Docker", "Docker Compose", "GitHub Actions", "CI/CD", "Azure Container Apps", "Azure Database for PostgreSQL", "Azure Key Vault", "Azure Blob Storage", "infrastructure as code"]
+        },
+        {
+          "title": "AI-Assisted Development",
+          "tags": ["Claude Code", "coding agents", "task specification", "directing implementation", "automated quality gates"]
+        },
+        {
+          "title": "Practices & Tools",
+          "tags": ["Agile / Scrum", "production support", "Git", "pull-request workflow"]
+        }
+      ]
+    },
+    {
+      "title": "Professional Experience",
+      "entries": [
+        {
+          "title": "Senior Full Stack Engineer (contract)",
+          "subtitle": "Arkos",
+          "place": "Yerevan, Armenia (Remote)",
+          "start": "2026-11",
+          "ongoing": true,
+          "text": [
+            "Brand and portfolio web platform, arkos.am",
+            "",
+            "- Designed and built the platform end to end as the sole engineer: a responsive Next.js, React and TypeScript front end with an animated WebGL (three.js) intro, an ASP.NET Core (.NET 10) API and a PostgreSQL database through Entity Framework Core, all running as Docker containers.",
+            "- Built an Admin area secured with ASP.NET Core Identity, with visit statistics and a long-term log, and background services that sync GitHub repositories and LeetCode submissions into PostgreSQL on a schedule, shown with per-column sorting, filtering and charts.",
+            "- Generated two resume PDFs on the server from the same stored content with SkiaSharp: a designed version in the site's style and a plain version that applicant tracking systems can read.",
+            "- Set up the quality gates: 250+ automated tests (xUnit, Vitest, Playwright end-to-end) with secret scanning, static analysis and dependency audits in one check before every merge, and pull requests into protected branches.",
+            "- Work with coding agents (Claude Code) as part of daily development: breaking work into specified tasks, directing the implementation, and accepting each change only after the automated checks and a hands-on review of the result.",
+            "- Deployed to Azure Container Apps with Azure Database for PostgreSQL, Key Vault and Blob Storage, defined as infrastructure as code, with container images built and released through GitHub Actions."
+          ]
+        },
+        {
+          "title": "Senior Software Engineer",
+          "subtitle": "Electric Power Group, LLC",
+          "place": "Pasadena, CA, USA",
+          "start": "2019-11",
+          "end": "2026-11",
+          "text": [
+            "Real-time data platform, energy sector",
+            "",
+            "- Rewrote a research team's local prototype from scratch as a C# real-time streaming service released to production in 2024, redesigning its data model and data relationships, publishing data at 30 updates per second to two downstream services.",
+            "- Replaced the prototype's silently swallowed errors, missing reports and slow code with parallel multithreaded calculations, automated reporting, centralized error handling and structured logging, verified with manual test cases and packaged as an installer for deployment on servers.",
+            "- Built a C# ingestion module from the ground up (not released to production) that maps data from six input sources to the required PSS/E (PSS®E) RAW fields, a mapping the R&D team's earlier version could not achieve.",
+            "- Assembled power-flow case files of 1,000 to 12,000 records, refreshed every second through partial updates, and passed them to the solver.",
+            "- Designed the module's SQL Server tables and wrote its T-SQL queries and stored procedures for data storage, and built the module as a shared component intended to replace duplicated parsing logic across services.",
+            "- Served as the team's go-to engineer for the streaming service and ingestion module, helping colleagues resolve technical questions on both systems."
+          ]
+        },
+        {
+          "title": "Software Engineer",
+          "subtitle": "Digitain Holding Limited",
+          "place": "Yerevan, Armenia",
+          "start": "2017-02",
+          "end": "2019-09",
+          "text": [
+            "Enterprise iGaming platform",
+            "",
+            "- Developed and shipped features across varied areas of the company's C# .NET platform.",
+            "- Contributed, as part of the team, to the SQL Server integration layer (structured storage, report generation) and to the Data Access Layer refactor that decoupled data access from business logic, improving data retrieval performance and query efficiency.",
+            "- Helped resolve high-priority production incidents under tight SLAs as part of the team's escalation group."
+          ]
+        },
+        {
+          "title": "Software Engineer",
+          "subtitle": "Soft Construct",
+          "place": "Yerevan, Armenia",
+          "start": "2015-04",
+          "end": "2017-02",
+          "text": [
+            "Enterprise iGaming platform",
+            "",
+            "- C# .NET development across features, SQL Server data layer, defect fixes and production incident support."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Education",
+      "entries": [
+        {
+          "title": "M.S., Computer Science",
+          "subtitle": "Islamic Azad University (Karaj)",
+          "start": "2014"
+        }
+      ]
+    },
+    {
+      "title": "Spoken Languages",
+      "text": [
+        "English (fluent), Armenian (native), Farsi (fluent)"
+      ]
+    }
+  ]
+}

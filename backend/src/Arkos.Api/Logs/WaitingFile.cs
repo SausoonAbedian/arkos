@@ -12,7 +12,7 @@ namespace Arkos.Api.Logs;
 public sealed record Waiting(DateTimeOffset? DownSince, IReadOnlyList<LogEntry> Entries);
 
 /// <summary>
-/// Where log entries wait while the database is away: one small file in private storage, beside the photos. A restart of
+/// Where log entries wait while the database is away: one small file in private storage. A restart of
 /// the server loses nothing that way. It is deleted as soon as its entries are in the log.
 /// </summary>
 public sealed class WaitingFile(IConfiguration config)

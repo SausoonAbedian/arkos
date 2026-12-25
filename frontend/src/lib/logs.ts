@@ -67,17 +67,25 @@ export function shownClock(at: string, timeZone?: string): string {
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(at));
 }
 
-/** The entries in the order they came, under "Today", "Yesterday" or "20 Dec 2026", on the device's clock unless a time zone is named. */
-export function byDay(entries: Entry[], timeZone?: string, now = new Date()): { day: string; entries: Entry[] }[] {
+/** Gives a moment's day a name: "Today", "Yesterday" or "20 Dec 2026", on the device's clock unless a time zone is named. */
+function dayNames(timeZone: string | undefined, now: Date): (at: string) => string {
   const format = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
   const today = format.format(now);
   // Noon of the calendar's day before: 24 hours back can miss it where the clock was just changed.
   const [year, month, day] = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(now).split("-").map(Number);
   const yesterday = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(Date.UTC(year, month - 1, day - 1, 12));
+  return (at) => {
+    const date = format.format(new Date(at));
+    return date === today ? "Today" : date === yesterday ? "Yesterday" : date;
+  };
+}
+
+/** The entries in the order they came, each day's under its name. */
+export function byDay(entries: Entry[], timeZone?: string, now = new Date()): { day: string; entries: Entry[] }[] {
+  const nameOf = dayNames(timeZone, now);
   const days: { day: string; entries: Entry[] }[] = [];
   for (const entry of entries) {
-    const date = format.format(new Date(entry.at));
-    const name = date === today ? "Today" : date === yesterday ? "Yesterday" : date;
+    const name = nameOf(entry.at);
     if (days.at(-1)?.day === name) days.at(-1)!.entries.push(entry);
     else days.push({ day: name, entries: [entry] });
   }

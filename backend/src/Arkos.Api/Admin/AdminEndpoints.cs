@@ -32,8 +32,9 @@ public static class AdminEndpoints
                 : Results.StatusCode(StatusCodes.Status403Forbidden);
         });
 
-        all.MapPost("/sign-in", SignInAsync).RequireRateLimiting(SecuritySetup.SignInLimit);
-        all.MapPost("/sign-in/code", EnterCodeAsync).RequireRateLimiting(SecuritySetup.SignInLimit);
+        // How often these can be tried is limited by their address: see SecuritySetup.
+        all.MapPost("/sign-in", SignInAsync);
+        all.MapPost("/sign-in/code", EnterCodeAsync);
         if (automaticSignIn)
         {
             all.MapAutomaticSignIn();
@@ -71,15 +72,14 @@ public static class AdminEndpoints
             return await RefusedAsync(log, user is null ? "wrong email address" : "the account isn't set up yet");
         }
 
-        var wasLocked = await users.IsLockedOutAsync(user);
-        var result = await signIn.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
+        // Wrong passwords don't lock the account, or any stranger could keep its owner out. Wrong codes do.
+        var result = await signIn.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: false);
         if (result.RequiresTwoFactor)
         {
             return Results.NoContent();
         }
 
-        await log.SignInFailedAsync(LogWords.SignInFailed, wasLocked ? "the account is locked" : "wrong password", CancellationToken.None);
-        await NoteLockAsync(log, users, result.IsLockedOut && !wasLocked);
+        await log.SignInFailedAsync(LogWords.SignInFailed, result.IsLockedOut ? "the account is locked" : "wrong password", CancellationToken.None);
         return Refused();
     }
 
@@ -116,19 +116,15 @@ public static class AdminEndpoints
         }
 
         await log.SignInFailedAsync(LogWords.WrongCode, "someone may know the password", CancellationToken.None);
-        await NoteLockAsync(log, signIn.UserManager, result.IsLockedOut);
-        return Refused();
-    }
-
-    private static async Task NoteLockAsync(EventLog log, UserManager<AdminUser> users, bool lockedNow)
-    {
-        if (lockedNow)
+        if (result.IsLockedOut)
         {
-            var rule = users.Options.Lockout;
+            var rule = signIn.UserManager.Options.Lockout;
             await log.WriteAsync(
                 EntryLevel.Warning, LogWords.SignIn, LogWords.AccountLocked,
-                $"{(int)rule.DefaultLockoutTimeSpan.TotalMinutes} minutes, after {rule.MaxFailedAccessAttempts} wrong tries", CancellationToken.None);
+                $"{(int)rule.DefaultLockoutTimeSpan.TotalMinutes} minutes, after {rule.MaxFailedAccessAttempts} wrong codes", CancellationToken.None);
         }
+
+        return Refused();
     }
 
     private static async Task<IResult> RefusedAsync(EventLog log, string reason)

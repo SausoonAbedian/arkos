@@ -10,7 +10,7 @@ namespace Arkos.Api.Trackers;
 /// from LeetCode doesn't hold up GitHub.
 /// </summary>
 public sealed partial class TrackerScheduler(
-    IServiceScopeFactory scopes, DatabaseMigrator database, TimeProvider clock, ILogger<TrackerScheduler> logger) : BackgroundService
+    IServiceScopeFactory scopes, DatabaseMigrator database, TrackerOptions options, TimeProvider clock, ILogger<TrackerScheduler> logger) : BackgroundService
 {
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(30);
     private readonly Dictionary<TrackerKind, SemaphoreSlim> _asked = Enum.GetValues<TrackerKind>().ToDictionary(kind => kind, _ => new SemaphoreSlim(0));
@@ -43,14 +43,72 @@ public sealed partial class TrackerScheduler(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await database.Done.WaitAsync(stoppingToken);
+        while (!await FollowAsync(stoppingToken))
+        {
+            await Task.Delay(LookEvery, stoppingToken);
+        }
+
         await Task.WhenAll(Enum.GetValues<TrackerKind>().Select(kind => RunAsync(kind, stoppingToken)));
+    }
+
+    /// <summary>
+    /// Once at each start, brings what is saved in line with the settings, which a new version can bring along. Someone
+    /// else's work must not stay on the site, nor someone else's session be kept. False when it has to be tried again.
+    /// </summary>
+    private async Task<bool> FollowAsync(CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ArkosDbContext>();
+            var log = scope.ServiceProvider.GetRequiredService<EventLog>();
+            await using var all = await db.Database.BeginTransactionAsync(ct);
+            var saved = await db.TrackerSettings.SingleOrDefaultAsync(ct);
+            if (saved is null)
+            {
+                saved = new TrackerSettings();
+                db.Add(saved);
+            }
+
+            foreach (var kind in Enum.GetValues<TrackerKind>())
+            {
+                // Only someone who was followed before can have left anything to remove.
+                if (saved.UserFor(kind) is { } before && !before.Equals(options.UserFor(kind), StringComparison.OrdinalIgnoreCase))
+                {
+                    await db.ForgetTrackedAsync(kind, ct);
+                    saved.ProtectedLeetCodeSession = kind == TrackerKind.LeetCode ? null : saved.ProtectedLeetCodeSession;
+                    log.Add(EntryLevel.Important, LogWords.Trackers, LogWords.DataRemoved, $"{kind}, the username changed");
+                }
+            }
+
+            (saved.GitHubUser, saved.LeetCodeUser, saved.IntervalMinutes) = (options.GitHubUser, options.LeetCodeUser, options.IntervalMinutes);
+            var repositories = await db.Repositories.ToListAsync(ct);
+            repositories.ForEach(repository => repository.Position = options.PlaceOf(repository.Name));
+            // One that is newly shown has no languages yet.
+            if (repositories.Any(repository => repository.Position is not null && repository.LanguagesAt is null))
+            {
+                RefreshNow(TrackerKind.GitHub);
+            }
+
+            await db.SaveChangesAsync(ct);
+            await all.CommitAsync(ct);
+            return true;
+        }
+#pragma warning disable CA1031 // Whatever it was, it is tried again, and nothing is refreshed before it worked.
+        catch (Exception exception) when (!ct.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogNotFollowed(logger, exception);
+            return false;
+        }
     }
 
     private async Task RunAsync(TrackerKind kind, CancellationToken ct)
     {
+        // Looks at once, and takes along what was asked for in the meantime.
+        var asked = await _asked[kind].WaitAsync(TimeSpan.Zero, ct);
         while (!ct.IsCancellationRequested)
         {
-            var asked = await _asked[kind].WaitAsync(LookEvery, ct);
             try
             {
                 await RefreshIfDueAsync(kind, asked, ct);
@@ -68,6 +126,8 @@ public sealed partial class TrackerScheduler(
                     _running.TryRemove(kind, out _);
                 }
             }
+
+            asked = await _asked[kind].WaitAsync(LookEvery, ct);
         }
     }
 
@@ -82,7 +142,7 @@ public sealed partial class TrackerScheduler(
         }
 
         var last = await db.TrackerStatuses.AsNoTracking().SingleOrDefaultAsync(status => status.Kind == kind, ct);
-        if (!asked && last?.LastTriedAt + TimeSpan.FromMinutes(settings.IntervalMinutes) > clock.GetUtcNow())
+        if (!asked && last?.LastTriedAt + TimeSpan.FromMinutes(options.IntervalMinutes) > clock.GetUtcNow())
         {
             return;
         }
@@ -106,13 +166,6 @@ public sealed partial class TrackerScheduler(
         // A context of its own, because the tracker's may hold half-finished changes after a failure.
         await using var after = scopes.CreateAsyncScope();
         var fresh = after.ServiceProvider.GetRequiredService<ArkosDbContext>();
-        // The username was changed meanwhile: what was just saved is about someone else.
-        if ((await fresh.TrackerSettings.AsNoTracking().SingleOrDefaultAsync(ct))?.UserFor(kind) != settings.UserFor(kind))
-        {
-            await fresh.ForgetTrackedAsync(kind, ct);
-            return;
-        }
-
         var status = await fresh.TrackerStatuses.SingleOrDefaultAsync(candidate => candidate.Kind == kind, ct);
         if (status is null)
         {
@@ -123,7 +176,19 @@ public sealed partial class TrackerScheduler(
         status.LastTriedAt = started;
         status.Problem = problem;
         status.UpdatedAt = updated ? clock.GetUtcNow() : status.UpdatedAt;
-        await after.ServiceProvider.GetRequiredService<EventLog>().NoteUpdateAsync(LogWords.Trackers, kind.ToString(), problem is { } reason ? InWords(reason) : null, ct);
+        var log = after.ServiceProvider.GetRequiredService<EventLog>();
+        await log.NoteUpdateAsync(LogWords.Trackers, kind.ToString(), problem is { } reason ? InWords(reason) : null, ct);
+        if (updated && kind == TrackerKind.GitHub)
+        {
+            // The settings name the projects, so one that was renamed on GitHub leaves the site.
+            var names = await fresh.Repositories.Select(repository => repository.Name).ToListAsync(ct);
+            foreach (var project in options.Projects)
+            {
+                var isThere = names.Contains(project, StringComparer.OrdinalIgnoreCase);
+                await log.NoteUpdateAsync(LogWords.Trackers, $"Project {project}", isThere ? null : "GitHub has no public repository with this name", ct);
+            }
+        }
+
         await fresh.SaveChangesAsync(ct);
     }
 
@@ -144,4 +209,7 @@ public sealed partial class TrackerScheduler(
 
     [LoggerMessage(LogLevel.Warning, "Refreshing {Kind} failed.")]
     private static partial void LogFailure(ILogger logger, TrackerKind kind, Exception exception);
+
+    [LoggerMessage(LogLevel.Warning, "What the trackers saved couldn't be brought in line with the settings; trying again shortly.")]
+    private static partial void LogNotFollowed(ILogger logger, Exception exception);
 }

@@ -9,7 +9,7 @@ const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const STEP_MS = 30_000;
 
 /** What an authenticator app does (RFC 6238). */
-export function codeFor(key: string, step = 0): string {
+function codeFor(key: string, step = 0): string {
   const bits = [...key].map((c) => BASE32.indexOf(c).toString(2).padStart(5, "0")).join("");
   const secret = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
   const counter = Buffer.alloc(8);
@@ -21,11 +21,11 @@ export function codeFor(key: string, step = 0): string {
 const handedOut = new Set<string>();
 
 /**
- * A code the site takes now and that this run hasn't sent yet. The site takes each code once, so a second sign-in or a
- * restore right after a sign-in needs another one. An app shows the next one half a minute later; the site also takes
+ * A code the site takes now and that this run hasn't sent yet. The site takes each code once, so a second sign-in right
+ * after another needs a new one. An app shows the next one half a minute later; the site also takes
  * the codes just before and after the current one, and those are used first, so the tests rarely wait.
  */
-export async function freshCode(key: string): Promise<string> {
+async function freshCode(key: string): Promise<string> {
   for (;;) {
     for (const step of [0, -1, 1]) {
       const code = codeFor(key, step);

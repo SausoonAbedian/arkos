@@ -1,10 +1,13 @@
 // Everything arkos.am runs on in Azure, in one resource group. Created and updated by deploy.sh.
 //
 // The website is the only part the internet can reach. The API answers only the website, the database only Azure's own
-// network with a password that lives in Key Vault, and the photos only the API.
+// network with a password that lives in Key Vault, and the storage only the API. The backups have a storage of their own.
 
-@description('Where everything is created.')
+@description('Where everything is created, except the backups.')
 param location string = resourceGroup().location
+
+@description('Where the backups lie: another region, so that one accident can\'t take the site and its backups.')
+param backupLocation string
 
 @description('The website\'s image, with its tag.')
 param webImage string
@@ -18,12 +21,6 @@ param databasePassword string
 
 @description('Who runs this deployment. They may read and change what is in Key Vault.')
 param deployerId string
-
-@description('The GitHub repository whose releases may update the two apps, as owner/name.')
-param repository string
-
-@description('How many proxies in front of the API add a visitor\'s address. See ForwardedHeaders in the API.')
-param forwardedHeadersLimit int = 2
 
 @description('Keeps one copy of the website running, so the first visitor after a quiet hour doesn\'t wait.')
 param keepWebAwake bool = true
@@ -44,9 +41,6 @@ param domainStep string = 'added'
 
 var unique = uniqueString(resourceGroup().id)
 var roles = {
-  contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c'
-  identityOperator: 'f1a07417-d97a-45cb-824c-7a7467783830'
-  monitoringReader: '43d0d8ad-25c7-4714-9337-8ba259a9fe05'
   vaultAdministrator: '00482a5a-887f-4fb3-b363-3b7fe8e74483'
   vaultCrypto: '12338af0-0e69-4776-bea7-57ae8d297424'
   vaultReader: '4633458b-17de-408a-b874-0445c86b69e6'
@@ -64,26 +58,11 @@ resource keep 'Microsoft.Authorization/locks@2020-05-01' = {
   }
 }
 
-// ---- Who the site is, and who may release it
+// ---- Who the site is
 
 resource site 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'arkos-site'
   location: location
-}
-
-// GitHub proves who it is with a short-lived token for the "production" environment, so no password is kept there.
-resource release 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: 'arkos-release'
-  location: location
-
-  resource github 'federatedIdentityCredentials' = {
-    name: 'github-production'
-    properties: {
-      issuer: 'https://token.actions.githubusercontent.com'
-      subject: 'repo:${repository}:environment:production'
-      audiences: ['api://AzureADTokenExchange']
-    }
-  }
 }
 
 // ---- Logs
@@ -168,7 +147,7 @@ resource siteUsesKeys 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// ---- Photos and the country file
+// ---- The API's own files: the country file, and log entries that wait for the database
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: 'arkos${unique}'
@@ -182,13 +161,24 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
-// The site's own backups lie here, in a private container the API makes for itself. A file that was removed or
-// overwritten, by a mistake or by someone who got in, can be brought back for 14 days.
+// A file that was removed or overwritten, by a mistake or by someone who got in, can be brought back for 14 days.
 resource storedFiles 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
   parent: storage
   name: 'default'
   properties: {
     deleteRetentionPolicy: { enabled: true, days: 14 }
+  }
+}
+
+// ---- Backups
+
+module backups 'backups.bicep' = {
+  name: 'backups'
+  params: {
+    location: backupLocation
+    name: 'arkosbackup${unique}'
+    siteId: site.properties.principalId
+    ownerId: deployerId
   }
 }
 
@@ -243,7 +233,7 @@ resource apps 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-// What each of the two apps may use. Admin's Performance page shows the processor and the memory in % of it.
+// What each of the two apps may use.
 var appSize = { cores: '0.25', gigabytes: '0.5' }
 
 var vaultSecrets = concat(
@@ -263,17 +253,10 @@ var apiSettings = concat(
   [
     { name: 'ConnectionStrings__Arkos', secretRef: 'database' }
     { name: 'ConnectionStrings__Blobs', secretRef: 'blobs' }
+    { name: 'Backups__Address', value: backups.outputs.address }
     { name: 'DataProtection__KeyVaultKey', value: vault::siteKeys.properties.keyUri }
     // Which identity the API uses to open Key Vault.
     { name: 'AZURE_CLIENT_ID', value: site.properties.clientId }
-    { name: 'ForwardedHeaders__Limit', value: string(forwardedHeadersLimit) }
-    // Where Azure measures the site, for Admin's Performance page. The two apps are named here, not referenced, because
-    // these settings are part of one of them.
-    { name: 'Performance__Website', value: resourceId('Microsoft.App/containerApps', 'arkos-web') }
-    { name: 'Performance__Api', value: resourceId('Microsoft.App/containerApps', 'arkos-api') }
-    { name: 'Performance__Database', value: postgres.id }
-    { name: 'Performance__Cores', value: appSize.cores }
-    { name: 'Performance__MemoryGigabytes', value: appSize.gigabytes }
   ],
   countries
     ? [
@@ -372,77 +355,13 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'HSTS_SECONDS', value: string(hstsSeconds) }
           ]
           probes: [
-            { type: 'Startup', tcpSocket: { port: 3000 }, periodSeconds: 5, failureThreshold: 10 }
+            // Asks for the homepage, which also makes it fetch the projects and solved problems it couldn't have while it was built.
+            { type: 'Startup', httpGet: { path: '/', port: 3000 }, timeoutSeconds: 5, periodSeconds: 5, failureThreshold: 10 }
           ]
         }
       ]
       scale: { minReplicas: keepWebAwake ? 1 : 0, maxReplicas: 1 }
     }
-  }
-}
-
-// ---- The API reads how the site is doing, for Admin's Performance page: the numbers of these three, and nothing else
-
-resource siteMeasuresApi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: api
-  name: guid(api.id, site.id, roles.monitoringReader)
-  properties: {
-    principalId: site.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
-  }
-}
-
-resource siteMeasuresWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: web
-  name: guid(web.id, site.id, roles.monitoringReader)
-  properties: {
-    principalId: site.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
-  }
-}
-
-resource siteMeasuresDatabase 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: postgres
-  name: guid(postgres.id, site.id, roles.monitoringReader)
-  properties: {
-    principalId: site.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringReader)
-  }
-}
-
-// ---- What a release may do: put a new image on the two apps, and nothing else
-
-resource releaseUpdatesApi 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: api
-  name: guid(api.id, release.id, roles.contributor)
-  properties: {
-    principalId: release.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.contributor)
-  }
-}
-
-resource releaseUpdatesWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: web
-  name: guid(web.id, release.id, roles.contributor)
-  properties: {
-    principalId: release.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.contributor)
-  }
-}
-
-// Updating the API means handing it its identity again, which Azure asks permission for.
-resource releaseKeepsIdentity 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: site
-  name: guid(site.id, release.id, roles.identityOperator)
-  properties: {
-    principalId: release.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.identityOperator)
   }
 }
 
@@ -461,7 +380,7 @@ output staticIp string = apps.properties.staticIp
 output domainProof string = web.properties.customDomainVerificationId
 
 output vaultName string = vault.name
-output databaseName string = postgres.name
 
-@description('For GitHub: who a release signs in as.')
-output releaseClientId string = release.properties.clientId
+@description('The storage with the backups.')
+output backupsName string = 'arkosbackup${unique}'
+output databaseName string = postgres.name

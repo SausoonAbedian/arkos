@@ -17,8 +17,8 @@ public sealed class LeetCodeTracker(ArkosDbContext db, LeetCodeClient leetCode, 
         try
         {
             var totals = await leetCode.GetTotalsAsync(settings.LeetCodeUser!, ct);
-            await db.LeetCodeTotals.ExecuteDeleteAsync(ct);
-            db.Add(totals);
+            // Written over the old ones, not after deleting them: whoever asked in between was told that there is no page.
+            db.Entry(totals).State = await db.LeetCodeTotals.AnyAsync(ct) ? EntityState.Modified : EntityState.Added;
             await db.SaveChangesAsync(ct);
 
             var problem = await AddEverythingAsync(settings, progress, ct);

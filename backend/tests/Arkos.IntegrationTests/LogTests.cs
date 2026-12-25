@@ -1,13 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Arkos.Api.Admin;
-using Arkos.Api.Content;
 using Arkos.Api.Logs;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Arkos.IntegrationTests;
@@ -85,13 +86,14 @@ public sealed class LogTests(DatabaseServer server)
     }
 
     [Fact]
-    public async Task Five_wrong_passwords_leave_five_lines_and_one_about_the_lock()
+    public async Task Five_wrong_codes_leave_five_lines_and_one_about_the_lock()
     {
         await using var fixture = await StartAsync();
         using var client = fixture.CreateClient();
+        await PasswordAsync(client);
         for (var i = 0; i < 5; i++)
         {
-            await PasswordAsync(client, "wrong password here");
+            await CodeAsync(client, "000000");
         }
 
         await PasswordAsync(client);
@@ -100,8 +102,8 @@ public sealed class LogTests(DatabaseServer server)
             [
                 Started,
                 Created,
-                .. Enumerable.Repeat("Warning|Sign-in|Sign-in failed|wrong password", 5),
-                "Warning|Sign-in|Account locked|15 minutes, after 5 wrong tries",
+                .. Enumerable.Repeat("Warning|Sign-in|Right password, wrong code|someone may know the password", 5),
+                "Warning|Sign-in|Account locked|15 minutes, after 5 wrong codes",
                 "Warning|Sign-in|Sign-in failed|the account is locked",
             ],
             await LinesAsync(fixture));
@@ -135,53 +137,74 @@ public sealed class LogTests(DatabaseServer server)
         Assert.Equal(10, lines.Count(line => line == "Warning|Sign-in|Right password, wrong code|someone may know the password"));
         Assert.Single(lines, line => line.StartsWith("Warning|Sign-in|More failed sign-ins|2 more since ", StringComparison.Ordinal));
         Assert.Equal(2, lines.Count(line => line.Contains(LogWords.MoreFailedSignIns, StringComparison.Ordinal)));
+
+        // An hour also ends with the first failed sign-in after it, when that comes before the next look.
+        for (var i = 0; i < 13; i++)
+        {
+            await fixture.LogKeeper.SignInFailedAsync(LogWords.SignInFailed, "wrong password", Ct);
+        }
+
+        clock.Ahead += TimeSpan.FromMinutes(61);
+        await fixture.LogKeeper.SignInFailedAsync(LogWords.SignInFailed, "wrong password", Ct);
+        Assert.Single(await LinesAsync(fixture), line => line.StartsWith("Warning|Sign-in|More failed sign-ins|3 more since ", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task Publishing_and_each_saved_setting_leave_a_line_but_saving_the_same_again_does_not()
+    public async Task Whoever_stops_the_server_waits_until_the_count_of_failed_sign_ins_is_written()
+    {
+        await using var fixture = await StartAsync();
+        for (var i = 0; i < 12; i++)
+        {
+            await fixture.LogKeeper.SignInFailedAsync(LogWords.SignInFailed, "wrong password", Ct);
+        }
+
+        // Two at once, as when these tests throw the site away, while the database takes its time.
+        var stops = await fixture.WithDatabaseAsync(async db =>
+        {
+            await using var busy = await db.Database.BeginTransactionAsync(Ct);
+            await db.Database.ExecuteSqlAsync($"""LOCK TABLE "LogEntries" IN EXCLUSIVE MODE""", Ct);
+            Task[] both = [fixture.LogKeeper.StopAsync(Ct), fixture.LogKeeper.StopAsync(Ct)];
+            await Task.Delay(500, Ct);
+            Assert.All(both, stop => Assert.False(stop.IsCompleted));
+            return both;
+        });
+        await Task.WhenAll(stops);
+
+        await fixture.RestartAsync();
+        Assert.Single(await LinesAsync(fixture), line => line.StartsWith("Warning|Sign-in|More failed sign-ins|2 more since ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Saving_and_removing_the_session_leave_a_line_each_and_so_does_no_longer_following_someone()
     {
         using var internet = new FakeInternet();
-        await using var fixture = await StartAsync(internet);
+        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:GitHubUser"] = "ani", ["Trackers:LeetCodeUser"] = "ani", ["Trackers:Projects:0"] = "payments" });
         using var admin = await fixture.CreateSignedInClientAsync();
-
-        var page = new ContentBody { Header = new Dictionary<string, HeaderText> { ["en"] = new() { Title = "Ani" } } };
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/content/resume", new SaveDraftRequest(page, 0), Ct));
-        await SentAsync(admin.PostAsJsonAsync("/api/admin/content/resume/publish", new PublishRequest(1), Ct));
+        await fixture.WaitForTrackersAsync();
+        await SentAsync(admin.PutAsJsonAsync("/api/admin/leetcode/session", new SessionRequest(FakeInternet.Session), Ct));
+        await fixture.WaitForTrackersAsync();
+        // Removing what is gone already is no event.
         for (var i = 0; i < 2; i++)
         {
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/contact", new ContactResponse("ani@example.test", null, null), Ct));
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/text", new Dictionary<string, string?> { ["hero.title"] = "Hello" }, Ct));
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest("ani", "ani", 60), Ct));
-            await IdleAsync(admin);
-            await SentAsync(admin.PutAsJsonAsync("/api/admin/projects", new SaveProjectsRequest([2, 1]), Ct));
-            await IdleAsync(admin);
+            await SentAsync(admin.DeleteAsync(new Uri("/api/admin/leetcode/session", UriKind.Relative), Ct));
         }
 
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers/leetcode-session", new SessionRequest(FakeInternet.Session), Ct));
-        await IdleAsync(admin);
-        // GitHub is no longer followed: what was collected about it goes.
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest(null, "ani", 60), Ct));
-        for (var i = 0; i < 2; i++)
-        {
-            await SentAsync(admin.DeleteAsync(new Uri("/api/admin/trackers/leetcode-session", UriKind.Relative), Ct));
-        }
+        // A new version no longer follows GitHub: what was collected about it goes.
+        await fixture.LogAsync();
+        await fixture.RestartAsync(version: "1.0.1", changed: new Dictionary<string, string> { ["Trackers:GitHubUser"] = "" });
+        await UntilAsync(fixture, log => log.Any(entry => entry.Event == LogWords.DataRemoved) && log.Any(entry => entry.Details.StartsWith("1.0.1", StringComparison.Ordinal)));
 
-        // Two lines of one save have the same time, so their order isn't fixed.
+        // The two lines of the start can come in either order.
         Assert.Equal(
             new[]
             {
                 Started,
                 Created,
                 SignedIn,
-                "Important|Content|Content published|Resume, version 1",
-                "Important|Content|Settings saved|Contact changed",
-                "Important|Content|Settings saved|Homepage changed",
-                "Important|Content|Settings saved|Trackers changed",
-                "Important|Content|Settings saved|Projects changed",
-                "Important|Content|Settings saved|LeetCode session saved",
-                "Important|Content|Settings saved|Trackers changed",
+                "Important|Trackers|Settings saved|LeetCode session saved",
+                "Important|Trackers|Settings saved|LeetCode session removed",
+                "Important|Server|New version started|1.0.1, before it 1.0.0",
                 "Important|Trackers|Collected data removed|GitHub, the username changed",
-                "Important|Content|Settings saved|LeetCode session removed",
             }.Order(StringComparer.Ordinal),
             (await LinesAsync(fixture)).Order(StringComparer.Ordinal));
         // The session opens the whole LeetCode account, so the log only says that it was saved.
@@ -192,19 +215,23 @@ public sealed class LogTests(DatabaseServer server)
     public async Task A_failing_update_leaves_one_line_another_when_its_reason_changes_and_one_when_it_works_again()
     {
         using var internet = new FakeInternet();
-        await using var fixture = await StartAsync(internet);
+        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:LeetCodeUser"] = "ani" });
         using var admin = await fixture.CreateSignedInClientAsync();
-        await SentAsync(admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest(null, "ani", 60), Ct));
-        await IdleAsync(admin);
+        await fixture.WaitForTrackersAsync();
+        async Task RefreshAsync()
+        {
+            await SentAsync(admin.PostAsync(new Uri("/api/admin/leetcode/refresh", UriKind.Relative), null, Ct));
+            await fixture.WaitForTrackersAsync();
+        }
 
         internet.Broken = () => new(HttpStatusCode.TooManyRequests);
-        await RefreshAsync(admin);
-        await RefreshAsync(admin);
+        await RefreshAsync();
+        await RefreshAsync();
         internet.Broken = () => new(HttpStatusCode.Forbidden) { Content = new StringContent("<title>Just a moment...</title>", Encoding.UTF8, "text/html") };
-        await RefreshAsync(admin);
+        await RefreshAsync();
         internet.Broken = null;
-        await RefreshAsync(admin);
-        await RefreshAsync(admin);
+        await RefreshAsync();
+        await RefreshAsync();
 
         Assert.Equal(
             [
@@ -212,6 +239,19 @@ public sealed class LogTests(DatabaseServer server)
                 "Warning|Trackers|Update failed|LeetCode, stopped by the check for robots",
                 "Info|Trackers|Update works again|LeetCode, after less than a minute",
             ],
+            (await LinesAsync(fixture)).Where(line => line.Contains("|Trackers|", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_project_that_GitHub_has_under_another_name_now_leaves_one_line()
+    {
+        using var internet = new FakeInternet();
+        await using var fixture = await StartAsync(internet, settings: new() { ["Trackers:GitHubUser"] = "ani", ["Trackers:Projects:0"] = "payments", ["Trackers:Projects:1"] = "its-old-name" });
+        await fixture.WaitForTrackersAsync();
+        fixture.Api.Services.GetRequiredService<TrackerScheduler>().RefreshNow(TrackerKind.GitHub);
+        await fixture.WaitForTrackersAsync();
+        Assert.Equal(
+            ["Warning|Trackers|Update failed|Project its-old-name, GitHub has no public repository with this name"],
             (await LinesAsync(fixture)).Where(line => line.Contains("|Trackers|", StringComparison.Ordinal)));
     }
 
@@ -274,6 +314,30 @@ public sealed class LogTests(DatabaseServer server)
     }
 
     [Fact]
+    public async Task Signing_in_never_waits_for_the_storage()
+    {
+        // Takes every connection and never answers.
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        var blobs = $"DefaultEndpointsProtocol=http;AccountName=silent;AccountKey=c2lsZW50;BlobEndpoint=http://127.0.0.1:{((IPEndPoint)silent.LocalEndpoint).Port}/silent;";
+        await using var fixture = new ApiFixture(server, settings: new Dictionary<string, string> { ["ConnectionStrings:Blobs"] = blobs, ["ARKOS_VERSION"] = "1.0.0" });
+        await SignInAsync().WaitAsync(TimeSpan.FromSeconds(20), Ct);
+
+        async Task SignInAsync()
+        {
+            await fixture.InitializeAsync();
+            using var stranger = fixture.CreateClient();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsJsonAsync("/api/admin/sign-in", new SignInRequest(ApiFixture.Email, "wrong password"), Ct)).StatusCode);
+            using (await fixture.CreateSignedInClientAsync())
+            {
+            }
+
+            var events = await fixture.WithDatabaseAsync(db => db.LogEntries.OrderBy(entry => entry.At).Select(entry => entry.Event).ToListAsync(Ct));
+            Assert.Equal([LogWords.AccountCommand, LogWords.SignInFailed, LogWords.SignedIn], events);
+        }
+    }
+
+    [Fact]
     public async Task Over_its_limit_the_log_loses_its_oldest_entries_once_a_day_and_says_how_many()
     {
         var clock = new MovableClock();
@@ -304,7 +368,7 @@ public sealed class LogTests(DatabaseServer server)
         var (winter, summer, spring) = (At("2020-01-15T10:00:00Z"), At("2020-07-15T10:00:00.400Z"), At("2020-03-01T00:00:00Z"));
         await fixture.WithDatabaseAsync(async db =>
         {
-            db.Add(LogEntry.Create(winter, EntryLevel.Important, LogWords.Content, LogWords.Published, "Resume, version 3"));
+            db.Add(LogEntry.Create(winter, EntryLevel.Important, LogWords.Server, LogWords.NewVersion, "1.2.0, before it 1.1.1"));
             db.Add(LogEntry.Create(summer, EntryLevel.Warning, LogWords.SignIn, LogWords.WrongCode, "someone may know the password"));
             db.Add(LogEntry.Create(summer.AddSeconds(1), EntryLevel.Info, LogWords.Server, LogWords.Restarted, "say \"hi\""));
             db.AddRange(Enumerable.Range(0, 60).Select(i => LogEntry.Create(spring.AddMinutes(i), EntryLevel.Info, LogWords.Server, LogWords.Restarted, $"{i}")));
@@ -338,7 +402,7 @@ public sealed class LogTests(DatabaseServer server)
         Assert.Equal(1 + 63 + 1, rows.Length);
         Assert.Equal("Time,UTC offset,Level,Area,Event,Details", rows[0]);
         // Winter and summer are a different distance from UTC, which each row says for itself.
-        Assert.Equal("2020-01-15 11:00:00,+01:00,Important,Content,Content published,\"Resume, version 3\"", rows[1]);
+        Assert.Equal("2020-01-15 11:00:00,+01:00,Important,Server,New version started,\"1.2.0, before it 1.1.1\"", rows[1]);
         Assert.Equal("2020-03-01 01:00:00,+01:00,Info,Server,Restarted with the same version,0", rows[2]);
         Assert.Equal("2020-07-15 12:00:00,+02:00,Warning,Sign-in,\"Right password, wrong code\",someone may know the password", rows[^3]);
         Assert.Equal("2020-07-15 12:00:01,+02:00,Info,Server,Restarted with the same version,\"say \"\"hi\"\"\"", rows[^2]);
@@ -407,28 +471,6 @@ public sealed class LogTests(DatabaseServer server)
     {
         using var response = await request;
         Assert.True(response.IsSuccessStatusCode, $"{response.RequestMessage?.RequestUri} answered {(int)response.StatusCode}");
-    }
-
-    private static async Task RefreshAsync(HttpClient admin)
-    {
-        await SentAsync(admin.PostAsync(new Uri("/api/admin/trackers/leetcode/refresh", UriKind.Relative), null, Ct));
-        await IdleAsync(admin);
-    }
-
-    /// <summary>Waits until no tracker is being refreshed.</summary>
-    private static async Task IdleAsync(HttpClient admin)
-    {
-        for (var i = 0; i < 200; i++)
-        {
-            if (await admin.GetFromJsonAsync<TrackersResponse>("/api/admin/trackers", Json, Ct) is { GitHub.Running: null, LeetCode.Running: null })
-            {
-                return;
-            }
-
-            await Task.Delay(50, Ct);
-        }
-
-        throw new TimeoutException("A refresh never finished.");
     }
 
     private sealed class Refuses : HttpMessageHandler

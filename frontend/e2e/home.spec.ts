@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { CHANGELOG } from "../src/content/changelog";
+import { site } from "../src/content/site";
+import { everyWhile } from "../src/lib/tracked";
 import { expect, test, type Page } from "./browser";
 
 /** The one at the top. The cards may show photos of it too. */
@@ -10,6 +14,62 @@ test("the homepage shows the brand, and a card for everything there is to see", 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
   await expect(theCrest(page)).toBeAttached();
   expect(await page.locator("main > section").evaluateAll((cards) => cards.slice(1).map(({ id }) => id))).toEqual(["about", "projects", "leetcode", "changelog"]);
+});
+
+test("the homepage and the footer say what the code says", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(`Arkos: ${site.headline}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(site.headline);
+  await expect(page.getByRole("main").getByText(site.subheadline, { exact: true })).toBeAttached();
+  const about = page.locator("#about");
+  const { arkos, person, left, right } = site.about;
+  await expect(about.getByRole("heading", { level: 2 })).toHaveText([arkos.title, person.title, left.title, right.title]);
+  for (const text of [arkos.role, arkos.text, person.role, person.text, left.text, right.text]) await expect(about.getByText(text, { exact: true })).toBeAttached();
+  // The ways to get in touch are icons in the footer, on every page. Email opens the mail program, the others a new tab.
+  for (const path of ["/", "/projects", "/changelog"]) {
+    await page.goto(path);
+    const links = page.getByRole("contentinfo").getByRole("list", { name: "Get in touch" }).getByRole("link");
+    expect(await links.evaluateAll((all) => all.map((link) => [link.ariaLabel, link.getAttribute("href"), link.getAttribute("target")]))).toEqual([
+      ["Email", `mailto:${site.contact.email}`, null],
+      ["LinkedIn", site.contact.linkedIn, "_blank"],
+      ["GitHub", site.contact.gitHub, "_blank"],
+    ]);
+  }
+});
+
+test("the resume shows what is written in the code, and comes as two PDFs", async ({ page, request }) => {
+  const resume = (await (await request.get("/api/resume")).json()) as { name: string; details: string; sections: { title: string; entries: { title: string }[] }[] };
+  await page.goto("/resume");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(resume.name);
+  await expect(page.getByRole("main").getByText(resume.details, { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(resume.sections.map(({ title }) => title));
+  await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText(resume.sections.flatMap(({ entries }) => entries.map(({ title }) => title)));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const downloads = page.getByRole("list", { name: "Download the resume" }).getByRole("link");
+  await expect(downloads).toHaveCount(2);
+  const files = `${resume.name.replaceAll(" ", "-")}-Resume`;
+  for (const [name, fileName] of [["Designed PDF", `${files}-Designed.pdf`], ["Plain PDF", `${files}.pdf`]]) {
+    const download = page.waitForEvent("download");
+    await downloads.filter({ hasText: name }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(fileName);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString("latin1").startsWith("%PDF")).toBe(true);
+  }
+});
+
+test("projects come from GitHub in the order of the settings, with their languages", async ({ page }) => {
+  test.skip(!!process.env.BASE_URL, "a real site has the real GitHub's numbers");
+  const { GitHubUser, IntervalMinutes, Projects } = JSON.parse(readFileSync("../backend/src/Arkos.Api/appsettings.json", "utf8")).Trackers as { GitHubUser: string; IntervalMinutes: number; Projects: string[] };
+  await page.goto("/");
+  await expect(page.locator("#projects").getByRole("heading", { level: 3 })).toHaveText(Projects.slice(0, 3));
+  await page.goto("/projects");
+  // The made-up GitHub has one more, which the settings don't name.
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(Projects);
+  await expect(page.getByRole("main").getByText("C# 90%")).toHaveCount(Projects.length);
+  await expect(page.getByRole("main").getByText(/^Updated /)).toContainText(`Checked ${everyWhile(IntervalMinutes)}.`);
+  for (const name of Projects) await expect(page.getByRole("link", { name: `View the code: ${name}`, exact: true })).toHaveAttribute("href", `https://github.com/${GitHubUser}/${name}`);
 });
 
 test("the cards lead to the pages that have everything", async ({ page }) => {
@@ -39,21 +99,37 @@ test("every page in the menu opens", async ({ page, isMobile }) => {
   }
 });
 
-test("the changelog fits a phone and a computer, and its golden line fills at the very end of the page", async ({ page }) => {
-  await page.goto("/changelog?page=2");
-  // The page has its content before anything is measured.
-  await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText(["1.0.1", "1.0.0"]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  // Every link among the page numbers is big enough for a finger.
-  for (const link of await page.getByRole("navigation", { name: "Pages of versions" }).getByRole("link").all()) {
-    const box = (await link.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+test("the homepage has the newest version of the changelog, with its first four changes", async ({ page }) => {
+  const [{ number, summary, changes }] = CHANGELOG;
+  await page.goto("/");
+  const card = page.locator("#changelog");
+  await expect(card.getByRole("heading", { level: 3 })).toHaveText([number]);
+  await expect(card.getByText(summary, { exact: true })).toBeAttached();
+  await expect(card.getByRole("heading", { level: 4 })).toHaveText(changes.slice(0, 4).map(([, about]) => about));
+  const more = card.getByRole("link", { name: /^and \d+ more$/ });
+  await expect(more).toHaveText(changes.length > 4 ? [`and ${changes.length - 4} more`] : []);
+  if (changes.length > 4) {
+    await more.click();
+    await expect(page).toHaveURL("/changelog");
   }
+});
+
+test("the changelog has every version, fits a phone and a computer, and its golden line fills at the very end of the page", async ({ page }) => {
+  await page.goto("/changelog");
+  // The page has its content before anything is measured.
+  const shown = CHANGELOG.slice(0, 10);
+  await expect(page.getByRole("main").getByRole("heading", { level: 3 })).toHaveText(shown.map(({ number }) => number));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   const filled = () => page.locator("main .circuit-rail").last().evaluate((rail) => getComputedStyle(rail, "::after").scale);
   expect(await filled()).not.toBe("1");
   await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   await expect.poll(filled).toBe("1");
   await expect(page.getByRole("contentinfo")).toBeInViewport({ ratio: 0.95 });
+  // Only the newest is open. An older one opens on request.
+  const changes = page.getByRole("main").getByRole("heading", { level: 4 }).filter({ visible: true });
+  await expect(changes).toHaveText(shown[0].changes.map(([, about]) => about));
+  await page.getByRole("button", { name: /^Show \d+ changes?$/ }).last().click();
+  await expect(changes).toHaveText([...shown[0].changes, ...shown.at(-1)!.changes].map(([, about]) => about));
 });
 
 test("the old address of About leads to its card", async ({ page }) => {
@@ -80,6 +156,13 @@ test("on phones, About's crest stands between Arkos and the person", async ({ pa
 
 test.describe("addresses that don't exist", () => {
   test.use({ allowedErrors: [/status of 404/] });
+  test("a page of the changelog past the last one, or one that isn't a number, leads nowhere", async ({ page }) => {
+    for (const number of [Math.ceil(CHANGELOG.length / 10) + 1, 0, "two"]) {
+      await page.goto(`/changelog?page=${number}`);
+      await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("There's nothing here");
+    }
+  });
+
   test("get the site's own page, and say so to search engines", async ({ page }) => {
     const response = await page.goto("/no-such-page");
     expect(response!.status()).toBe(404);

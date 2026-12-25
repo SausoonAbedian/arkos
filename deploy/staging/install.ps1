@@ -41,12 +41,6 @@ foreach ($part in @(@('arkos-web', 'frontend'), @('arkos-api', 'backend'))) {
 
 foreach ($volume in $volumes) { if ($existing -notcontains $volume) { docker volume create $volume | Out-Null } }
 
-# Two databases on the same files would damage them, so the copy under the old name goes first. Its data stays.
-if (docker ps --all --quiet --filter 'label=com.docker.compose.project=arkos-dev') {
-  docker compose --project-name arkos-dev down
-  if ($LASTEXITCODE -ne 0) { throw 'The copy under the old name, arkos-dev, did not stop.' }
-}
-
 Push-Location $target
 try {
   docker compose --file compose.yaml up --detach --wait

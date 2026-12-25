@@ -11,6 +11,20 @@ Source code for [arkos.am](https://arkos.am), the Arkos website.
 | `scripts` | `check.mjs`, which runs every check on your own machine |
 | `design` | The Arkos logo files |
 
+## Where the content is
+
+What the site says is in its code, so a change of a text is a change like any other. Admin only shows how the site is doing.
+
+| What | Where |
+| --- | --- |
+| Headline, About, contact details | `frontend/src/content/site.ts` |
+| Changelog | `frontend/src/content/changelog.ts` |
+| Resume, for the page and both PDFs | `backend/src/Arkos.Api/Resume/resume.json` |
+| Whose GitHub and LeetCode are followed, how often, and which projects are shown | `Trackers` in `backend/src/Arkos.Api/appsettings.json` |
+| Labels, buttons, the privacy page | `frontend/src/content/en.ts` |
+
+The only thing entered in Admin is the LeetCode session, because it is a secret.
+
 ## Run it
 
 With Docker running:
@@ -27,7 +41,7 @@ Then open http://localhost:3100.
 | --- | --- | --- |
 | Local copy | `localhost:3100` | Started by the command above. Its data is throwaway |
 | Check copy | `localhost:3200` | Made by `scripts/check.mjs` for its tests, and removed when they pass |
-| Staging | `localhost:3000` | The `dev` branch with real content, before a release |
+| Staging | `localhost:3000` | The `dev` branch, before a release |
 | Prod | [arkos.am](https://arkos.am) | What visitors see. Only a release changes it |
 
 To run one more copy beside these, give it a project name and ports of its own:
@@ -52,6 +66,26 @@ Staging signs in by itself, because only the computer it runs on can open its Ad
 
 Visits are counted anonymously per hour (in UTC), page, country and device. Admin shows the hours in the time zone of the device it is opened on. The country comes from MaxMind's free GeoLite file, which each installation downloads for itself. To turn it on, set `MAXMIND_ACCOUNT` and `MAXMIND_KEY` in a `.env` file beside the Compose file. Without them, countries are unknown and everything else works. On your own machine, `PRETEND_COUNTRY=AM` makes every visitor come from Armenia.
 
+## Backups
+
+The API backs up its database every hour, and each time it starts. In production the files go to a storage of their own in another region (`infra/backups.bicep`), where the site can add files and do nothing else, and where none can be changed or deleted for 30 days. They are plain zips with one CSV file for each table; the Admin account, the sign-in keys and the LeetCode session are never in them.
+
+Only the owner of the Azure subscription can open them: in the Azure portal, or with two scripts that use the sign-in of `az login`. The first copies every backup that isn't on this computer yet, and says so when the newest is older than three hours. The second looks into one or puts it back:
+
+```
+bash infra/download-backups.sh
+bash infra/restore.sh
+```
+
+On your own machine the same commands run in the API's container. The backups are in the storage emulator, in the container `backups`:
+
+```
+docker compose exec api dotnet Arkos.Api.dll backup make
+docker compose cp my-backup.zip api:/tmp/my-backup.zip
+docker compose exec api dotnet Arkos.Api.dll backup check /tmp/my-backup.zip
+docker compose exec api dotnet Arkos.Api.dll backup restore /tmp/my-backup.zip
+```
+
 ## Test it
 
 ```
@@ -59,7 +93,7 @@ cd backend && dotnet test
 cd frontend && npm test
 ```
 
-The browser tests need the site running with a made-up GitHub, LeetCode and Azure Monitor:
+The browser tests need the site running with a made-up GitHub and LeetCode:
 
 ```
 docker compose -f compose.yaml -f compose.test.yaml up --build --wait
@@ -68,21 +102,13 @@ cd frontend && npm run e2e
 
 ## How changes get in
 
-Each change is made on a `feature/*` branch and goes to `dev` by pull request, once the checks it needs pass on the machine it was made on. What the change touches decides which:
-
-| Level | The change touches | Checks |
-| --- | --- | --- |
-| 1 | Settings, texts, documents | Passwords and keys |
-| 2 | The look of one page | Also the frontend tests, and that page's whole-site tests |
-| 3 | How one feature works | Also the backend tests, the search for unsafe code and Admin's whole-site tests |
-| 4 | Shared parts, such as sign-in, the database or packages | Everything |
+Each change is made on a `feature/*` branch and goes to `dev` by pull request, once the tests that belong to it pass on the machine it was made on:
 
 ```
-node scripts/check.mjs level 2 "card by card"
-node scripts/check.mjs
+node scripts/check.mjs related "card by card"
 ```
 
-The words pick the homepage's whole-site tests by name; Admin's always run together. Level 3 can go without words. Without a level, everything runs.
+Passwords and keys are always looked for, and unsafe code unless only documents changed. The changed files decide the rest: a change in `backend` runs the backend tests, one in `frontend` the code style, the types and the tests of the changed parts, and one of the packages their known security holes. The words pick whole-site tests by name; without words none run.
 
 After the push, tell GitHub about the result. It merges nothing into `dev` without it:
 
@@ -90,7 +116,7 @@ After the push, tell GitHub about the result. It merges nothing into `dev` witho
 node scripts/check.mjs report
 ```
 
-A pull request from `dev` to `main` is a release. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
+A pull request from `dev` to `main` is a release. Before it every check runs, with `node scripts/check.mjs`. Only then do the checks also run on GitHub, with CodeQL for the search for unsafe code, and all of them must pass.
 
 After a merge, `deploy/staging/install.ps1` builds staging from `dev` and updates it.
 

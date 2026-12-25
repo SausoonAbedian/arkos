@@ -2,15 +2,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Arkos.Api.Admin;
 using Arkos.Api.Backups;
-using Arkos.Api.Content;
 using Arkos.Api.Data;
 using Arkos.Api.Logs;
-using Arkos.Api.Performance;
-using Arkos.Api.Photos;
 using Arkos.Api.Resume;
 using Arkos.Api.Security;
 using Arkos.Api.Status;
-using Arkos.Api.Texts;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -36,19 +32,19 @@ builder.Services.AddTrackers(builder.Configuration);
 builder.Services.AddVisits();
 builder.Services.AddEventLog();
 builder.Services.AddBackups();
-builder.Services.AddPerformance();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
-builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<ContentService>();
-builder.Services.AddScoped<PhotoService>();
-builder.Services.AddSingleton<PhotoStorage>();
 
 var app = builder.Build();
 
 if (args is ["admin", .. var command])
 {
     return await AdminCommands.RunAsync(app.Services, command);
+}
+
+if (args is ["backup", .. var order])
+{
+    return await BackupCommands.RunAsync(app.Services, order);
 }
 
 app.UseForwardedHeaders();
@@ -60,23 +56,15 @@ app.UseAuthorization();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");
 app.MapStatus();
-app.MapPublicContent();
-app.MapPhotos();
 app.MapResume();
 app.MapTrackedPages();
 app.MapVisits();
-app.MapTexts();
 
+// Admin is for looking. The only thing that can be entered there is the LeetCode session.
 var admin = app.MapAdmin(AutomaticSignIn.IsOn(app.Configuration));
-admin.MapAdminContent();
-admin.MapAdminPhotos();
-admin.MapAdminResume();
-admin.MapAdminTrackers();
 admin.MapAdminVisits();
-admin.MapAdminTexts();
 admin.MapAdminLogs();
-admin.MapAdminBackups();
-admin.MapAdminPerformance();
+admin.MapAdminLeetCode();
 
 await app.RunAsync();
 return 0;

@@ -112,15 +112,16 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Five_wrong_passwords_lock_the_account_even_for_the_right_one()
+    public async Task Wrong_passwords_never_lock_the_owner_out()
     {
-        using var client = _fixture.CreateClient();
+        using var stranger = _fixture.CreateClient();
         for (var i = 0; i < 5; i++)
         {
-            await EnterPasswordAsync(client, "wrong password here");
+            await EnterPasswordAsync(stranger, "wrong password here");
         }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await EnterPasswordAsync(client));
+        using var owner = _fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.NoContent, await EnterPasswordAsync(owner));
     }
 
     [Fact]
@@ -147,6 +148,24 @@ public sealed class AdminSignInTests(DatabaseServer server) : IAsyncLifetime
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, last);
+    }
+
+    [Fact]
+    public async Task One_stranger_does_not_use_up_the_attempts_of_everyone()
+    {
+        for (var i = 0; i < 60; i++)
+        {
+            await TryFromAsync("203.0.113.9");
+        }
+
+        Assert.Equal((HttpStatusCode.TooManyRequests, HttpStatusCode.Unauthorized), (await TryFromAsync("203.0.113.9"), await TryFromAsync("198.51.100.7")));
+
+        async Task<HttpStatusCode> TryFromAsync(string address)
+        {
+            using var client = _fixture.CreateClient();
+            client.DefaultRequestHeaders.Add("X-Forwarded-For", address);
+            return await EnterPasswordAsync(client, email: "someone@example.test");
+        }
     }
 
     [Fact]

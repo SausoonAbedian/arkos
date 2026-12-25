@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ChangeEntry, VersionTop } from "@/components/content/changelog-view";
 import { en } from "@/content/en";
 import type { Version } from "@/lib/changelog";
@@ -23,16 +24,20 @@ export function ChangelogCard({ version }: { version: Version }) {
             <div className="rise-on-scroll [--wait:0.17s]">
               <VersionTop version={version} level={3} card />
             </div>
-            {shown.length > 0 && (
-              <ul className="mt-6 grid gap-x-10 gap-y-6 border-l border-gold/25 pl-6 [--first:0.26s] cards:lg:grid-cols-2 low:mt-3 low:gap-y-3">
-                {shown.map((change) => (
-                  <li key={change.id} className="rise-on-scroll min-w-0">
-                    <ChangeEntry change={change} level={4} short />
-                  </li>
-                ))}
-              </ul>
+            <ul className="mt-6 grid gap-x-10 gap-y-6 border-l border-gold/25 pl-6 [--first:0.26s] cards:lg:grid-cols-2 low:mt-3 low:gap-y-3">
+              {shown.map((change) => (
+                <li key={change[1]} className="rise-on-scroll min-w-0">
+                  <ChangeEntry change={change} short />
+                </li>
+              ))}
+            </ul>
+            {more > 0 && (
+              <p className="rise-on-scroll mt-5 pl-6 text-sm [--wait:0.6s] low:mt-3">
+                <Link href="/changelog" className="relative text-amber underline underline-offset-[3px] after:absolute after:-inset-x-2 after:-inset-y-4 hover:text-hot">
+                  {changelog.more(more)}
+                </Link>
+              </p>
             )}
-            {more > 0 && <p className="rise-on-scroll mt-5 pl-6 text-sm text-ash [--wait:0.6s] low:mt-3">{changelog.more(more)}</p>}
           </div>
         </div>
       </div>

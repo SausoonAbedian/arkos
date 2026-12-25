@@ -4,25 +4,27 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Arkos.Api.Photos;
 using Npgsql;
 
 namespace Arkos.Api.Backups;
 
 /// <summary>The small file in every backup that says what it is.</summary>
-/// <param name="Format">How the zip is laid out. Only <see cref="CurrentFormat"/> exists so far.</param>
+/// <param name="Format">How the zip is laid out. Only <see cref="CurrentFormat"/> is known here.</param>
 /// <param name="MadeAt">The moment the backup shows the site at.</param>
-/// <param name="Version">The site's version then, as its footer showed it.</param>
+/// <param name="Version">The site's version then.</param>
 /// <param name="Database">The last database update the site had then. It decides which updates an older backup still needs.</param>
 /// <param name="Tables">How many rows each table's file holds.</param>
-/// <param name="Photos">How many photos it holds, each in two sizes.</param>
-public sealed record BackupManifest(int Format, DateTimeOffset MadeAt, string Version, string Database, IReadOnlyDictionary<string, long> Tables, int Photos)
+/// <param name="GitHubUser">Whose work on GitHub it holds.</param>
+/// <param name="LeetCodeUser">Whose solved problems it holds.</param>
+public sealed record BackupManifest(
+    int Format, DateTimeOffset MadeAt, string Version, string Database, IReadOnlyDictionary<string, long> Tables, string? GitHubUser = null, string? LeetCodeUser = null)
 {
-    public const int CurrentFormat = 1;
+    /// <summary>The first format, of 1.1, also held photos and was locked with a key. No backup was ever made with it.</summary>
+    public const int CurrentFormat = 2;
     public const string FileName = "backup.json";
 }
 
-/// <summary>A backup that can't be used, with the reason in words for the page and the log.</summary>
+/// <summary>A backup that can't be used or made, with the reason in words for the log and the command line.</summary>
 public sealed class BackupRefusedException(string reason) : Exception(reason)
 {
     public BackupRefusedException()
@@ -35,22 +37,25 @@ public sealed class BackupRefusedException(string reason) : Exception(reason)
 }
 
 /// <summary>
-/// What a backup's zip looks like: "backup.json", one "tables/Name.csv" for each table, and "photos/id/size.webp". It
-/// holds data only, never commands, so a forged file can't make the database do anything.
+/// What a backup's zip looks like: "backup.json", and one "tables/Name.csv" for each table. It holds data only, never
+/// commands, so a forged file can't make the database do anything. The site's texts aren't in it: they are in the code.
 /// </summary>
 public static partial class BackupFile
 {
     public const string TablesFolder = "tables/";
-    public const string PhotosFolder = "photos/";
+
+    /// <summary>Taken by whatever makes or restores a backup, so that the two never overlap, not even in two programs.</summary>
+    public const string WaitForTurn = "SELECT pg_advisory_xact_lock(20261224)";
 
     /// <summary>
-    /// Tables that never go into a backup and are never touched by a restore: the Admin account, the keys that protect
-    /// the sign-in, and the list of database updates. So a backup can't sign anyone in, and a restore can't sign the admin out.
+    /// Tables that never go into a backup and are never touched by a restore: the Admin account, the keys that protect the
+    /// sign-in, the LeetCode session, and the list of database updates. A backup isn't locked, so nothing in it may open
+    /// anything, and a restore can't sign the admin out.
     /// </summary>
     public static bool IsKeptOut(string table)
     {
         ArgumentNullException.ThrowIfNull(table);
-        return table.StartsWith("AspNet", StringComparison.Ordinal) || table == "DataProtectionKeys" || table.StartsWith("__EF", StringComparison.Ordinal);
+        return table.StartsWith("AspNet", StringComparison.Ordinal) || table.StartsWith("__EF", StringComparison.Ordinal) || table is "DataProtectionKeys" or "TrackerSettings";
     }
 
     /// <summary>A table's or column's name as SQL takes it. Names come from the database itself; this refuses anything that isn't a plain name all the same.</summary>
@@ -85,93 +90,61 @@ public static partial class BackupFile
     }
 
     /// <summary>
-    /// Writes the site as it is at one moment: every table as it was when this began, whatever changes meanwhile.
+    /// Writes the site's data as it is at one moment: every table as it was when this began, whatever changes meanwhile.
     /// </summary>
-    /// <param name="output">Where the zip goes. It is written from start to end, never backwards.</param>
+    /// <param name="output">Where the zip goes.</param>
     /// <param name="connectionString">The site's database.</param>
-    /// <param name="photos">Where the pictures are.</param>
     /// <param name="version">The site's version.</param>
     /// <param name="madeAt">Now.</param>
     /// <param name="ct">Stops it.</param>
-    public static async Task<BackupManifest> WriteAsync(Stream output, string connectionString, PhotoStorage photos, string version, DateTimeOffset madeAt, CancellationToken ct)
+    public static async Task<BackupManifest> WriteAsync(Stream output, string connectionString, string version, DateTimeOffset madeAt, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(photos);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(ct);
-        await using var moment = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var database = await ValueAsync<string>(connection, """SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1""", ct);
+        await using var turn = await connection.BeginTransactionAsync(ct);
+        await RunAsync(connection, WaitForTurn, ct);
+        // The moment starts only once it is this backup's turn, so it has its own connection.
+        await using var frozen = new NpgsqlConnection(connectionString);
+        await frozen.OpenAsync(ct);
+        await using var moment = await frozen.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var database = await ValueAsync<string>(frozen, """SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1""", ct);
         var rows = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        var stored = 0;
 
-        await using (var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, ct))
+        await using var zip = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, ct);
+        foreach (var table in await TablesAsync(frozen, ct))
         {
-            foreach (var table in await TablesAsync(connection, ct))
+            rows[table] = await ValueAsync<long>(frozen, $"SELECT count(*) FROM {Quoted(table)}", ct);
+            await using var file = await zip.CreateEntry($"{TablesFolder}{table}.csv", CompressionLevel.Optimal).OpenAsync(ct);
+            await using var text = new StreamWriter(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            using var reader = await frozen.BeginTextExportAsync($"COPY {Quoted(table)} TO STDOUT (FORMAT csv, HEADER true)", ct);
+            var buffer = new char[32 * 1024];
+            for (int read; (read = await reader.ReadAsync(buffer, ct)) > 0;)
             {
-                rows[table] = await ValueAsync<long>(connection, $"SELECT count(*) FROM {Quoted(table)}", ct);
-                await using var file = await zip.CreateEntry($"{TablesFolder}{table}.csv", CompressionLevel.Optimal).OpenAsync(ct);
-                await using var text = new StreamWriter(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-                using var reader = await connection.BeginTextExportAsync($"COPY {Quoted(table)} TO STDOUT (FORMAT csv, HEADER true)", ct);
-                var buffer = new char[32 * 1024];
-                for (int read; (read = await reader.ReadAsync(buffer, ct)) > 0;)
-                {
-                    await text.WriteAsync(buffer.AsMemory(0, read), ct);
-                }
+                await text.WriteAsync(buffer.AsMemory(0, read), ct);
             }
-
-            foreach (var id in rows.ContainsKey("Photos") ? await IdsAsync(connection, ct) : [])
-            {
-                // Both sizes or none: half a photo is of no use.
-                var sizes = new List<(string Size, Stream Content)>();
-                try
-                {
-                    foreach (var size in PhotoStorage.Sizes)
-                    {
-                        if (await photos.OpenAsync(id, size, ct) is { } content)
-                        {
-                            sizes.Add((size, content));
-                        }
-                    }
-
-                    if (sizes.Count != PhotoStorage.Sizes.Count)
-                    {
-                        continue;
-                    }
-
-                    foreach (var (size, content) in sizes)
-                    {
-                        await using var file = await zip.CreateEntry($"{PhotosFolder}{id:N}/{size}.webp", CompressionLevel.NoCompression).OpenAsync(ct);
-                        await content.CopyToAsync(file, ct);
-                    }
-
-                    stored++;
-                }
-                finally
-                {
-                    foreach (var (_, content) in sizes)
-                    {
-                        await content.DisposeAsync();
-                    }
-                }
-            }
-
-            var manifest = new BackupManifest(BackupManifest.CurrentFormat, madeAt.ToUniversalTime(), version, database, rows, stored);
-            await using var about = await zip.CreateEntry(BackupManifest.FileName, CompressionLevel.Optimal).OpenAsync(ct);
-            await JsonSerializer.SerializeAsync(about, manifest, JsonSerializerOptions.Web, ct);
-            return manifest;
         }
+
+        Task<string> Followed(string column) => ValueAsync<string>(frozen, $"SELECT {Quoted(column)} FROM \"TrackerSettings\"", ct);
+        var manifest = new BackupManifest(
+            BackupManifest.CurrentFormat, madeAt.ToUniversalTime(), version, database, rows, await Followed("GitHubUser"), await Followed("LeetCodeUser"));
+        await using var about = await zip.CreateEntry(BackupManifest.FileName, CompressionLevel.Optimal).OpenAsync(ct);
+        await JsonSerializer.SerializeAsync(about, manifest, JsonSerializerOptions.Web, ct);
+        return manifest;
     }
 
-    /// <summary>Opens an unlocked backup and checks that it is laid out as one. Its tables' content is checked when it is read.</summary>
-    public static async Task<OpenedBackup> OpenAsync(string path, CancellationToken ct)
+    /// <summary>Opens a backup and checks that it is laid out as one. What its tables hold is checked by reading them.</summary>
+    public static async Task<OpenedBackup> OpenAsync(Stream file, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(file);
+        file.Position = 0;
         ZipArchive zip;
         try
         {
-            zip = await ZipFile.OpenReadAsync(path, ct);
+            zip = await ZipArchive.CreateAsync(file, ZipArchiveMode.Read, leaveOpen: true, entryNameEncoding: null, ct);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException)
         {
-            throw new BackupRefusedException("the file is not an opened backup; a wrong backup key leaves it unreadable", exception);
+            throw new BackupRefusedException("the file is not a backup, or it is damaged", exception);
         }
 
         try
@@ -180,6 +153,11 @@ public static partial class BackupFile
             if (zip.Entries.Count > OpenedBackup.MostFiles || zip.Entries.Any(entry => !EntryName().IsMatch(entry.FullName) || !names.Add(entry.FullName)))
             {
                 throw new BackupRefusedException("the file holds something that doesn't belong in a backup");
+            }
+
+            if (zip.Entries.Sum(entry => (decimal)entry.Length) > OpenedBackup.MostUnpacked)
+            {
+                throw new BackupRefusedException("the file unpacks to far more than a backup holds");
             }
 
             if (zip.GetEntry(BackupManifest.FileName) is not { Length: < 1_000_000 } about)
@@ -193,12 +171,15 @@ public static partial class BackupFile
                 manifest = await JsonSerializer.DeserializeAsync<BackupManifest>(content, JsonSerializerOptions.Web, ct);
             }
 
-            if (manifest is not { Format: BackupManifest.CurrentFormat, Version.Length: <= 60, Database.Length: <= 150, Tables: not null, Photos: >= 0 })
+            if (manifest is not { Format: BackupManifest.CurrentFormat, Version.Length: <= 60, Database.Length: <= 150, Tables: not null })
             {
                 throw new BackupRefusedException("the backup is of a kind this version of the site doesn't know");
             }
 
-            return new OpenedBackup(zip, manifest);
+            var backup = new OpenedBackup(zip, manifest);
+            return manifest.Tables.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(backup.Tables) && !backup.Tables.Any(IsKeptOut)
+                ? backup
+                : throw new BackupRefusedException("the backup's files are not the ones it lists");
         }
         catch (Exception exception)
         {
@@ -207,35 +188,28 @@ public static partial class BackupFile
         }
     }
 
-    private static async Task<List<Guid>> IdsAsync(NpgsqlConnection connection, CancellationToken ct)
+    public static async Task<int> RunAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
     {
-        var ids = new List<Guid>();
-        await using var command = new NpgsqlCommand("""SELECT "Id" FROM "Photos" ORDER BY "Id" """, connection);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            ids.Add(reader.GetGuid(0));
-        }
-
-        return ids;
+#pragma warning disable CA2100 // Built from names that Quoted() checked, never from what a file or a person wrote.
+        await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = 30 * 60 };
+#pragma warning restore CA2100
+        return await command.ExecuteNonQueryAsync(ct);
     }
 
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]{0,62}\z")]
     private static partial Regex PlainName();
 
-    [GeneratedRegex(@"^(backup\.json|tables/[A-Za-z_][A-Za-z0-9_]{0,62}\.csv|photos/[0-9a-f]{32}/(large|small)\.webp)\z")]
+    [GeneratedRegex(@"^(backup\.json|tables/[A-Za-z_][A-Za-z0-9_]{0,62}\.csv)\z")]
     private static partial Regex EntryName();
 }
 
-/// <summary>An unlocked backup that is laid out as it should be.</summary>
+/// <summary>A backup that is laid out as it should be.</summary>
 public sealed class OpenedBackup(ZipArchive zip, BackupManifest manifest) : IAsyncDisposable
 {
-    public const int MostFiles = 200_000;
+    public const int MostFiles = 1000;
 
-    /// <summary>More than any real backup unpacks to. A file that claims to be small and unpacks to more is refused.</summary>
+    /// <summary>More than any real backup unpacks to. .NET never unpacks more of a file than the zip says it holds.</summary>
     public const long MostUnpacked = 8L * 1024 * 1024 * 1024;
-
-    private long _unpacked;
 
     public BackupManifest Manifest => manifest;
 
@@ -243,73 +217,41 @@ public sealed class OpenedBackup(ZipArchive zip, BackupManifest manifest) : IAsy
     public IReadOnlyList<string> Tables { get; } =
         [.. zip.Entries.Where(entry => entry.FullName.StartsWith(BackupFile.TablesFolder, StringComparison.Ordinal)).Select(entry => Path.GetFileNameWithoutExtension(entry.Name))];
 
-    /// <summary>The photos it has both sizes of.</summary>
-    public IReadOnlyList<Guid> Photos { get; } =
-        [.. zip.Entries.Where(entry => entry.FullName.StartsWith(BackupFile.PhotosFolder, StringComparison.Ordinal))
-            .GroupBy(entry => entry.FullName.Split('/')[1]).Where(sizes => sizes.Count() == PhotoStorage.Sizes.Count)
-            .Select(sizes => Guid.ParseExact(sizes.Key, "N"))];
+    public async Task<Stream> OpenTableAsync(string table, CancellationToken ct) =>
+        await (zip.GetEntry($"{BackupFile.TablesFolder}{table}.csv") ?? throw new BackupRefusedException("the backup lacks a file it lists")).OpenAsync(ct);
 
-    public Task<Stream> OpenTableAsync(string table, CancellationToken ct) => OpenAsync($"{BackupFile.TablesFolder}{table}.csv", ct);
-
-    public Task<Stream> OpenPhotoAsync(Guid id, string size, CancellationToken ct) => OpenAsync($"{BackupFile.PhotosFolder}{id:N}/{size}.webp", ct);
-
-    public ValueTask DisposeAsync() => zip.DisposeAsync();
-
-    private async Task<Stream> OpenAsync(string name, CancellationToken ct) =>
-        new Counted(await (zip.GetEntry(name) ?? throw new BackupRefusedException("the backup lacks a file it lists")).OpenAsync(ct), this);
-
-    /// <summary>Counts what is really unpacked, whatever the zip says about itself.</summary>
-    private sealed class Counted(Stream inner, OpenedBackup backup) : Stream
+    /// <summary>Reads every table from its first to its last byte, as a restore would, and compares the rows with what the backup says it holds.</summary>
+    public async Task ReadThroughAsync(CancellationToken ct)
     {
-        public override bool CanRead => true;
-
-        public override bool CanSeek => false;
-
-        public override bool CanWrite => false;
-
-        public override long Length => throw new NotSupportedException();
-
-        public override long Position
+        var buffer = new byte[64 * 1024];
+        foreach (var table in Tables)
         {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => Note(inner.Read(buffer, offset, count));
-
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            Note(await inner.ReadAsync(buffer, cancellationToken));
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
-            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override async ValueTask DisposeAsync()
-        {
-            await inner.DisposeAsync();
-            await base.DisposeAsync();
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
+            var (lines, quoted) = (0L, false);
+            try
             {
-                inner.Dispose();
+                await using var file = await OpenTableAsync(table, ct);
+                for (int read; (read = await file.ReadAsync(buffer, ct)) > 0;)
+                {
+                    foreach (var letter in buffer.AsSpan(0, read))
+                    {
+                        // A line break inside quotes belongs to a value. A quote in a value is doubled, which changes nothing here.
+                        quoted ^= letter == (byte)'"';
+                        lines += letter == (byte)'\n' && !quoted ? 1 : 0;
+                    }
+                }
+            }
+            catch (InvalidDataException exception)
+            {
+                throw new BackupRefusedException($"the table {table} in the backup is damaged", exception);
             }
 
-            base.Dispose(disposing);
+            // The first line has the columns' names.
+            if (quoted || lines - 1 != Manifest.Tables[table])
+            {
+                throw new BackupRefusedException($"the table {table} in the backup doesn't hold the rows it says");
+            }
         }
-
-        private int Note(int read) =>
-            Interlocked.Add(ref backup._unpacked, read) <= MostUnpacked ? read : throw new BackupRefusedException("the file unpacks to far more than a backup holds");
     }
+
+    public ValueTask DisposeAsync() => zip.DisposeAsync();
 }

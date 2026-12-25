@@ -30,6 +30,7 @@ public sealed partial class LogKeeper(
     // Never disposed: where two things stop the site at once, as its tests do, StopAsync can still be using it while the
     // site's parts are thrown away. A SemaphoreSlim that nobody asks for its wait handle holds nothing to free.
     private readonly SemaphoreSlim _one = new(1, 1);
+    private readonly Lock _hour = new();
     private readonly List<LogEntry> _waiting = [];
     private readonly DateTimeOffset _startedAt = clock.GetUtcNow();
     private DateTimeOffset? _downSince;
@@ -37,14 +38,23 @@ public sealed partial class LogKeeper(
     private bool _fileHolds;
     private bool _startWritten;
     private DateTimeOffset? _sizeCheckedAt;
-    private readonly CappedHour _signIns = new(LogWords.SignIn, LogWords.MoreFailedSignIns, "more");
-    private readonly CappedHour _backupCodes = new(LogWords.Backups, LogWords.MoreWrongBackupCodes, "more wrong codes");
+    private DateTimeOffset? _hourStart;
+    private int _failedThisHour;
 
     /// <summary>When there are more, the oldest go.</summary>
     public int MostEntries { get; } = Math.Max(1, config.GetValue("Logs:MostEntries", DefaultMostEntries));
 
+    /// <summary>
+    /// Straight into the database. Only an entry it doesn't take waits for its turn and for the storage, which can be away
+    /// too: nobody's sign-in may hang on that.
+    /// </summary>
     public async Task WriteAsync(LogEntry entry, CancellationToken ct)
     {
+        if (await InsertAsync(entry, ct))
+        {
+            return;
+        }
+
         await _one.WaitAsync(ct);
         try
         {
@@ -57,27 +67,26 @@ public sealed partial class LogKeeper(
     }
 
     /// <summary>The first ten of an hour get a line each. The rest are counted, and the hour ends with one line that says how many.</summary>
-    public Task SignInFailedAsync(string name, string details, CancellationToken ct) => CountAsync(_signIns, name, details, ct);
-
-    /// <summary>A wrong authenticator code where a restore or a new backup key asks for one again. Counted by the hour like failed sign-ins, but apart from them.</summary>
-    public Task WrongBackupCodeAsync(string details, CancellationToken ct) => CountAsync(_backupCodes, LogWords.WrongBackupCode, details, ct);
-
-    private async Task CountAsync(CappedHour hour, string name, string details, CancellationToken ct)
+    public async Task SignInFailedAsync(string name, string details, CancellationToken ct)
     {
-        await _one.WaitAsync(ct);
-        try
+        var now = clock.GetUtcNow();
+        LogEntry? hourBefore;
+        bool isListed;
+        lock (_hour)
         {
-            var now = clock.GetUtcNow();
-            CloseHour(now, early: false);
-            hour.Start ??= now;
-            if (++hour.Count <= FailedSignInsAnHour)
-            {
-                await WriteHeldAsync(LogEntry.Create(now, EntryLevel.Warning, hour.Area, name, details), ct);
-            }
+            hourBefore = CloseHour(now, early: false);
+            _hourStart ??= now;
+            isListed = ++_failedThisHour <= FailedSignInsAnHour;
         }
-        finally
+
+        if (hourBefore is not null)
         {
-            _one.Release();
+            await WriteAsync(hourBefore, ct);
+        }
+
+        if (isListed)
+        {
+            await WriteAsync(LogEntry.Create(now, EntryLevel.Warning, LogWords.SignIn, name, details), ct);
         }
     }
 
@@ -118,7 +127,11 @@ public sealed partial class LogKeeper(
                 _downSince = null;
             }
 
-            CloseHour(now, early: false);
+            if (CloseHour(now, early: false) is { } hourBefore)
+            {
+                _waiting.Add(hourBefore);
+            }
+
             await EmptyAsync(ct);
             if (_waiting.Count == 0)
             {
@@ -135,13 +148,21 @@ public sealed partial class LogKeeper(
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        // The count of this hour's failed sign-ins is only in memory.
-        await _one.WaitAsync(cancellationToken);
         try
         {
-            if (CloseHour(clock.GetUtcNow(), early: true))
+            // The count of this hour's failed sign-ins is only in memory. If two stop the site at once, both wait until it
+            // is written, or the one that finds nothing to write would throw the site away under the other.
+            await _one.WaitAsync(cancellationToken);
+            try
             {
-                await EmptyAsync(cancellationToken);
+                if (CloseHour(clock.GetUtcNow(), early: true) is { } hour && !await InsertAsync(hour, cancellationToken))
+                {
+                    await WriteHeldAsync(hour, cancellationToken);
+                }
+            }
+            finally
+            {
+                _one.Release();
             }
         }
 #pragma warning disable CA1031 // Stopping must not fail over a line in the log.
@@ -149,10 +170,6 @@ public sealed partial class LogKeeper(
 #pragma warning restore CA1031
         {
             LogFailure(logger, exception);
-        }
-        finally
-        {
-            _one.Release();
         }
     }
 
@@ -195,8 +212,11 @@ public sealed partial class LogKeeper(
     {
         if (_waiting.Count > 0 && _downSince is null)
         {
-            var written = await InsertAsync(ct);
-            _waiting.RemoveRange(0, written);
+            while (_waiting.Count > 0 && await InsertAsync(_waiting[0], ct))
+            {
+                _waiting.RemoveAt(0);
+            }
+
             // Before the database is up to date nothing can be written yet, and that isn't the database being away.
             if (_waiting.Count > 0 && database.Done.IsCompleted)
             {
@@ -207,46 +227,37 @@ public sealed partial class LogKeeper(
         await SaveFileAsync(ct);
     }
 
-    /// <summary>Returns how many of the waiting entries are dealt with, from the first one on.</summary>
-    private async Task<int> InsertAsync(CancellationToken ct)
+    /// <summary>True when the entry is dealt with, false when it has to wait for the database.</summary>
+    private async Task<bool> InsertAsync(LogEntry entry, CancellationToken ct)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ArkosDbContext>();
-        var done = 0;
-        foreach (var entry in _waiting)
+        try
         {
-            try
-            {
-                var level = entry.Level.ToString();
-                // One that is already there was written before the file could be deleted.
-                await db.Database.ExecuteSqlAsync(
-                    $"""
-                    INSERT INTO "LogEntries" ("Id", "At", "Level", "Area", "Event", "Details")
-                    VALUES ({entry.Id}, {entry.At.ToUniversalTime()}, {level}, {entry.Area}, {entry.Event}, {entry.Details})
-                    ON CONFLICT ("Id") DO NOTHING
-                    """, ct);
-            }
-#pragma warning disable CA1031 // Whatever the database's problem is, the entry waits.
-            catch (Exception exception) when (exception is not OperationCanceledException)
-#pragma warning restore CA1031
-            {
-                // A command on the server's command line updates the database itself, without the service that reports it.
-                if (database.Done.IsCompleted && await CanConnectAsync(ct))
-                {
-                    // The database is there and refuses this one. Waiting wouldn't change that, and it must not hold up the rest.
-                    LogRefused(logger, entry.Event, exception);
-                }
-                else
-                {
-                    LogHeld(logger, exception);
-                    return done;
-                }
-            }
-
-            done++;
+            await using var scope = scopes.CreateAsyncScope();
+            var level = entry.Level.ToString();
+            // One that is already there was written before the file could be deleted.
+            await scope.ServiceProvider.GetRequiredService<ArkosDbContext>().Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO "LogEntries" ("Id", "At", "Level", "Area", "Event", "Details")
+                VALUES ({entry.Id}, {entry.At.ToUniversalTime()}, {level}, {entry.Area}, {entry.Event}, {entry.Details})
+                ON CONFLICT ("Id") DO NOTHING
+                """, ct);
+            return true;
         }
+#pragma warning disable CA1031 // Whatever the database's problem is, the entry waits.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            // A command on the server's command line updates the database itself, without the service that reports it.
+            if (database.Done.IsCompleted && await CanConnectAsync(ct))
+            {
+                // The database is there and refuses this one. Waiting wouldn't change that, and it must not hold up the rest.
+                LogRefused(logger, entry.Event, exception);
+                return true;
+            }
 
-        return done;
+            LogHeld(logger, exception);
+            return false;
+        }
     }
 
     private async Task<bool> CanConnectAsync(CancellationToken ct)
@@ -360,42 +371,23 @@ public sealed partial class LogKeeper(
         _sizeCheckedAt = now;
     }
 
-    /// <summary>Ends each hour of counted failures when it is over, or <paramref name="early"/>. True when that left a line to write.</summary>
-    private bool CloseHour(DateTimeOffset now, bool early)
+    /// <summary>Ends the hour of failed sign-ins when it is over, or <paramref name="early"/>. Returns the line to write, if that left one.</summary>
+    private LogEntry? CloseHour(DateTimeOffset now, bool early)
     {
-        var left = false;
-        foreach (var hour in (CappedHour[])[_signIns, _backupCodes])
+        lock (_hour)
         {
-            if (hour.Start is not { } start || (!early && now - start < Hour))
+            if (_hourStart is not { } start || (!early && now - start < Hour))
             {
-                continue;
+                return null;
             }
 
-            var more = hour.Count - FailedSignInsAnHour;
-            (hour.Start, hour.Count) = (null, 0);
-            if (more > 0)
-            {
-                _waiting.Add(LogEntry.Create(early ? now : start + Hour, EntryLevel.Warning, hour.Area, hour.MoreEvent, string.Create(
-                    CultureInfo.InvariantCulture, $"{more:N0} {hour.More} since {start.UtcDateTime:HH:mm:ss} UTC, not listed one by one")));
-                left = true;
-            }
+            var more = _failedThisHour - FailedSignInsAnHour;
+            (_hourStart, _failedThisHour) = (null, 0);
+            return more <= 0
+                ? null
+                : LogEntry.Create(early ? now : start + Hour, EntryLevel.Warning, LogWords.SignIn, LogWords.MoreFailedSignIns, string.Create(
+                    CultureInfo.InvariantCulture, $"{more:N0} more since {start.UtcDateTime:HH:mm:ss} UTC, not listed one by one"));
         }
-
-        return left;
-    }
-
-    /// <summary>Failures of one kind, of which the first ten in an hour get a line each and the rest one line together.</summary>
-    private sealed class CappedHour(string area, string moreEvent, string more)
-    {
-        public string Area => area;
-
-        public string MoreEvent => moreEvent;
-
-        public string More => more;
-
-        public DateTimeOffset? Start { get; set; }
-
-        public int Count { get; set; }
     }
 
     private static string Between(DateTimeOffset from, DateTimeOffset to)

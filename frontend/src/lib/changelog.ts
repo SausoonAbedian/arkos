@@ -1,57 +1,20 @@
-import { textOf, type Block } from "./content";
-
 export type ChangeKind = "new" | "fixed" | "changed";
-export type Change = { id: string; kind: ChangeKind; title?: string | null; text?: string | null };
-/** `date` is "2026-12-19". Only Admin's preview has versions without one. */
-export type Version = { id: string; number: string; date: string; summary?: string | null; changes: Change[] };
-/** What the API sends: ten versions at a time, the newest first. */
-export type ChangelogPage = { versions: Version[]; page: number; pages: number };
+/** What kind of change it is, what it is about, and a sentence or two. */
+export type Change = [kind: ChangeKind, about: string, text: string];
+/** `date` is "2026-12-19". */
+export type Version = { number: string; date: string; summary: string; changes: Change[] };
 
-export const KINDS: ChangeKind[] = ["new", "fixed", "changed"];
+const VERSIONS_PER_PAGE = 10;
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-export const isDay = (date: string | null | undefined): date is string => !!date && DAY.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`));
+/** One page of the versions, or null where there is none. */
+export function pageOf(all: Version[], page: number): { versions: Version[]; page: number; pages: number } | null {
+  const pages = Math.ceil(all.length / VERSIONS_PER_PAGE);
+  return page < 1 || page > pages ? null : { versions: all.slice((page - 1) * VERSIONS_PER_PAGE, page * VERSIONS_PER_PAGE), page, pages };
+}
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 /** "19 December 2026" */
 export const formatDay = (date: string) => dayFormat.format(new Date(`${date}T00:00:00Z`));
-
-const numberOf = (block: Block) => (textOf(block).title ?? "").trim().split(".").map((part) => Number(part) || 0);
-
-/** The higher version number first. */
-function byNumber(a: Block, b: Block): number {
-  const [one, other] = [numberOf(a), numberOf(b)];
-  for (let i = 0; i < Math.max(one.length, other.length); i++) {
-    const difference = (other[i] ?? -1) - (one[i] ?? -1);
-    if (difference !== 0) return difference;
-  }
-  return 0;
-}
-
-/**
- * The versions as Admin lists them: those without a date first, because they are still being written, then the newest
- * first, as the site shows them. The order they are stored in doesn't matter.
- */
-export function inOrder(versions: Block[]): Block[] {
-  return [...versions].sort((a, b) => {
-    const [one, other] = [isDay(a.start) ? a.start : "9999", isDay(b.start) ? b.start : "9999"];
-    return one === other ? byNumber(a, b) : one < other ? 1 : -1;
-  });
-}
-
-/** A version as the site shows it, from the block Admin stores. */
-export const versionOf = (block: Block): Version => ({
-  id: block.id,
-  number: textOf(block).title?.trim() ?? "",
-  date: isDay(block.start) ? block.start : "",
-  summary: textOf(block).subtitle?.trim(),
-  changes: block.blocks.map((change) => ({
-    id: change.id,
-    kind: KINDS.find((kind) => kind === change.kind) ?? "changed",
-    title: textOf(change).title?.trim(),
-    text: textOf(change).body?.trim(),
-  })),
-});
 
 /** Versions under the year they came out in, in the order given. */
 export function byYear(versions: Version[]): { year: string; versions: Version[] }[] {

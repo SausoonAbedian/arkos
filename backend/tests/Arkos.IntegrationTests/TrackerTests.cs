@@ -5,77 +5,90 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Arkos.Api.Trackers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Arkos.IntegrationTests;
 
-public sealed class TrackerTests : IAsyncLifetime
+/// <summary>
+/// Projects and solved problems: whose they are and which are shown comes from the settings, and the LeetCode session
+/// from Admin.
+/// </summary>
+public sealed class TrackerTests(DatabaseServer server) : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
 
     private readonly FakeInternet _internet = new();
-    private readonly ApiFixture _fixture;
+    private ApiFixture _fixture = null!;
     private HttpClient _admin = null!;
-
-    public TrackerTests(DatabaseServer server) => _fixture = new ApiFixture(server, _internet);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync()
-    {
-        await _fixture.InitializeAsync();
-        _admin = await _fixture.CreateSignedInClientAsync();
-    }
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
     public async ValueTask DisposeAsync()
     {
-        _admin.Dispose();
-        await _fixture.DisposeAsync();
+        _admin?.Dispose();
+        if (_fixture is not null)
+        {
+            await _fixture.DisposeAsync();
+        }
+
         _internet.Dispose();
     }
 
     [Fact]
-    public async Task Projects_show_only_what_was_picked_in_that_order_and_never_a_private_repository()
+    public async Task Projects_show_only_what_the_settings_name_in_that_order_and_never_a_private_repository()
     {
-        await SaveUsersAsync(gitHub: "https://github.com/ani/");
-        Assert.Null((await WaitAsync()).GitHub.Problem);
-        var all = (await _admin.GetFromJsonAsync<List<AdminRepository>>("/api/admin/projects", Json, Ct))!;
-        Assert.Equal(["payments", "route-planner"], all.Select(repository => repository.Name));
-        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync("/api/projects"));
-
-        await PickAsync(2, 1, 3);
-        await WaitAsync();
+        await StartAsync(gitHub: "ani", projects: ["Route-Planner", "secret-plans", "payments"]);
         var page = (await _admin.GetFromJsonAsync<ProjectsPage>("/api/projects", Json, Ct))!;
         Assert.Equal(["route-planner", "payments"], page.Projects.Select(project => project.Name));
-        Assert.Equal(60, page.IntervalMinutes);
+        Assert.Equal(("ani", 60), (page.User, page.IntervalMinutes));
         Assert.Equal(new LanguageShare("C#", 900), page.Projects[0].Languages[0]);
         // A link that could run code is dropped.
         Assert.Null(page.Projects[0].Homepage);
     }
 
     [Fact]
+    public async Task Without_a_chosen_project_there_is_no_page()
+    {
+        await StartAsync(gitHub: "ani");
+        Assert.Equal(2, await _fixture.WithDatabaseAsync(db => db.Repositories.CountAsync(Ct)));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync("/api/projects"));
+    }
+
+    [Fact]
+    public async Task Another_choice_in_the_settings_shows_right_after_the_start_that_brings_it()
+    {
+        await StartAsync(gitHub: "ani", projects: ["payments"]);
+        await RestartAsync(new() { ["Trackers:Projects:0"] = "route-planner", ["Trackers:Projects:1"] = "payments" });
+        // The refresh isn't due yet, but the languages of the new one are missing, so GitHub is asked at once.
+        var page = (await _admin.GetFromJsonAsync<ProjectsPage>("/api/projects", Json, Ct))!;
+        Assert.Equal(["route-planner", "payments"], page.Projects.Select(project => project.Name));
+        Assert.All(page.Projects, project => Assert.NotEmpty(project.Languages));
+    }
+
+    [Fact]
     public async Task A_repository_made_private_leaves_the_site_and_languages_are_only_counted_after_a_push()
     {
-        await SaveUsersAsync(gitHub: "ani");
-        await WaitAsync();
-        await PickAsync(1, 2);
-        await WaitAsync();
+        await StartAsync(gitHub: "ani", projects: ["payments", "route-planner"]);
 
         _internet.Repositories[0] = (1, "payments", true, "2026-05-01T10:00:00Z");
         _internet.Asked.Clear();
-        await RefreshAsync("github");
+        await RefreshAsync(TrackerKind.GitHub);
         Assert.Equal("route-planner", Assert.Single((await _admin.GetFromJsonAsync<ProjectsPage>("/api/projects", Json, Ct))!.Projects).Name);
         Assert.DoesNotContain(_internet.Asked, path => path.EndsWith("/languages", StringComparison.Ordinal));
 
         _internet.Repositories[1] = (2, "route-planner", false, "2026-07-01T10:00:00Z");
-        await RefreshAsync("github");
+        await RefreshAsync(TrackerKind.GitHub);
         Assert.Contains("/repos/ani/route-planner/languages", _internet.Asked);
     }
 
     [Fact]
     public async Task Without_a_session_LeetCode_shows_the_totals_and_the_recently_solved()
     {
-        await SaveUsersAsync(leetCode: "ani");
-        Assert.Null((await WaitAsync()).LeetCode.Problem);
+        await StartAsync(leetCode: "ani");
+        var state = await StateAsync();
+        Assert.Equal(("ani", null, null, false), (state.User, state.Problem, state.Running, state.HasSession));
         var page = await LeetCodeAsync();
         Assert.Equal(new CountByDifficulty(1, 1, 0), page.Solved);
         Assert.Equal(new CountByDifficulty(900, 2000, 800), page.Available);
@@ -85,10 +98,9 @@ public sealed class TrackerTests : IAsyncLifetime
     [Fact]
     public async Task With_a_session_every_submission_is_collected_and_later_only_new_ones_are_asked_for()
     {
-        await SaveUsersAsync(leetCode: "ani");
-        await WaitAsync();
+        await StartAsync(leetCode: "ani");
         await SaveSessionAsync($"LEETCODE_SESSION={FakeInternet.Session}; path=/");
-        Assert.Null((await WaitAsync()).LeetCode.Problem);
+        Assert.Null((await StateAsync()).Problem);
 
         var history = (await _admin.GetFromJsonAsync<List<PublicSubmission>>("/api/leetcode/two-sum/submissions", Json, Ct))!;
         Assert.Equal(["Accepted", "Wrong Answer", "Accepted"], history.Select(submission => submission.Result));
@@ -97,7 +109,7 @@ public sealed class TrackerTests : IAsyncLifetime
 
         _internet.Asked.Clear();
         _internet.Solved["lru-cache"].Submissions.Insert(0, (202, 1_700_009_000, "Time Limit Exceeded"));
-        await RefreshAsync("leetcode");
+        await PressRefreshAsync();
         Assert.Equal(["lru-cache"], _internet.Asked);
         var problem = (await LeetCodeAsync()).Problems.Single(problem => problem.Slug == "lru-cache");
         // A failed try is part of the history, but doesn't count as solving it again.
@@ -105,12 +117,23 @@ public sealed class TrackerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_totals_are_never_gone_while_they_are_refreshed()
+    {
+        await StartAsync(leetCode: "ani");
+        var before = (await StateAsync()).UpdatedAt;
+        // A refresh that deletes them first fails here.
+        await _fixture.WithDatabaseAsync(db => db.Database.ExecuteSqlRawAsync("""CREATE RULE kept AS ON DELETE TO "LeetCodeTotals" DO INSTEAD NOTHING""", Ct));
+        await PressRefreshAsync();
+        Assert.True((await StateAsync()).UpdatedAt > before);
+    }
+
+    [Fact]
     public async Task An_expired_session_is_reported_while_the_public_part_keeps_going()
     {
-        await SaveUsersAsync(leetCode: "ani");
+        await StartAsync(leetCode: "ani");
         _internet.SessionOwner = null;
         await SaveSessionAsync(FakeInternet.Session);
-        var state = (await WaitAsync()).LeetCode;
+        var state = await StateAsync();
         Assert.Equal(TrackerProblem.SessionExpired, state.Problem);
         Assert.NotNull(state.UpdatedAt);
         Assert.Equal(2, (await LeetCodeAsync()).Problems.Count);
@@ -119,27 +142,26 @@ public sealed class TrackerTests : IAsyncLifetime
     [Fact]
     public async Task A_session_of_someone_else_is_not_used()
     {
-        await SaveUsersAsync(leetCode: "ani");
+        await StartAsync(leetCode: "ani");
         _internet.SessionOwner = "somebody-else";
         await SaveSessionAsync(FakeInternet.Session);
-        Assert.Equal(TrackerProblem.SessionOfAnotherUser, (await WaitAsync()).LeetCode.Problem);
+        Assert.Equal(TrackerProblem.SessionOfAnotherUser, (await StateAsync()).Problem);
         Assert.Empty(_internet.Asked);
     }
 
     [Fact]
     public async Task The_session_is_encrypted_never_sent_back_and_can_be_removed()
     {
-        await SaveUsersAsync(leetCode: "ani");
+        await StartAsync(leetCode: "ani");
         await SaveSessionAsync(FakeInternet.Session);
-        await WaitAsync();
-        var answer = await _admin.GetStringAsync(new Uri("/api/admin/trackers", UriKind.Relative), Ct);
+        var answer = await _admin.GetStringAsync(new Uri("/api/admin/leetcode", UriKind.Relative), Ct);
         Assert.DoesNotContain("made-up-session", answer, StringComparison.Ordinal);
-        Assert.Contains("\"hasLeetCodeSession\":true", answer, StringComparison.Ordinal);
+        Assert.Contains("\"hasSession\":true", answer, StringComparison.Ordinal);
         var stored = await _fixture.WithDatabaseAsync(db => db.TrackerSettings.Select(settings => settings.ProtectedLeetCodeSession).SingleAsync(Ct));
         Assert.DoesNotContain("made-up-session", stored, StringComparison.Ordinal);
 
-        await _admin.DeleteAsync(new Uri("/api/admin/trackers/leetcode-session", UriKind.Relative), Ct);
-        Assert.False((await StateAsync()).HasLeetCodeSession);
+        await _admin.DeleteAsync(new Uri("/api/admin/leetcode/session", UriKind.Relative), Ct);
+        Assert.False((await StateAsync()).HasSession);
     }
 
     [Theory]
@@ -149,8 +171,11 @@ public sealed class TrackerTests : IAsyncLifetime
     [InlineData("abcdefghijklmnopqrstuvwxyz\r\nX-Injected: yes")]
     public async Task Something_that_is_not_a_session_is_refused(string pasted)
     {
-        var response = await _admin.PutAsJsonAsync("/api/admin/trackers/leetcode-session", new SessionRequest(pasted), Ct);
+        await StartAsync(leetCode: "ani");
+        var response = await _admin.PutAsJsonAsync("/api/admin/leetcode/session", new SessionRequest(pasted), Ct);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.StartsWith("That doesn't look like a LeetCode session.", (await response.Content.ReadFromJsonAsync<SessionRefused>(Json, Ct))!.Message, StringComparison.Ordinal);
+        Assert.False((await StateAsync()).HasSession);
     }
 
     public static TheoryData<string, TrackerProblem> Failures => new()
@@ -162,8 +187,8 @@ public sealed class TrackerTests : IAsyncLifetime
     [MemberData(nameof(Failures))]
     public async Task When_LeetCode_fails_the_page_keeps_its_last_good_numbers_and_date(string failure, TrackerProblem expected)
     {
-        await SaveUsersAsync(leetCode: "ani");
-        var before = (await WaitAsync()).LeetCode.UpdatedAt;
+        await StartAsync(leetCode: "ani");
+        var before = (await StateAsync()).UpdatedAt;
         _internet.Broken = () => failure switch
         {
             "robot check" => new(HttpStatusCode.Forbidden) { Content = new StringContent("<title>Just a moment...</title>", Encoding.UTF8, "text/html") },
@@ -171,9 +196,10 @@ public sealed class TrackerTests : IAsyncLifetime
             "new shape" => FakeInternet.Json(new { data = new { something = "else" } }),
             _ => throw new HttpRequestException("No route to host"),
         };
-        var state = await RefreshAsync("leetcode");
-        Assert.Equal(expected, state.LeetCode.Problem);
-        Assert.Equal(before, state.LeetCode.UpdatedAt);
+        await PressRefreshAsync();
+        var state = await StateAsync();
+        Assert.Equal(expected, state.Problem);
+        Assert.Equal(before, state.UpdatedAt);
         Assert.Equal(2, (await LeetCodeAsync()).Problems.Count);
         Assert.Equal(before, (await LeetCodeAsync()).UpdatedAt);
     }
@@ -181,76 +207,78 @@ public sealed class TrackerTests : IAsyncLifetime
     [Fact]
     public async Task Unknown_users_are_reported()
     {
-        await SaveUsersAsync(gitHub: "nobody", leetCode: "nobody");
-        var state = await WaitAsync();
-        Assert.Equal((TrackerProblem.UserNotFound, TrackerProblem.UserNotFound), (state.GitHub.Problem, state.LeetCode.Problem));
+        await StartAsync(gitHub: "nobody", leetCode: "nobody");
+        Assert.Equal(
+            [TrackerProblem.UserNotFound, TrackerProblem.UserNotFound],
+            await _fixture.WithDatabaseAsync(db => db.TrackerStatuses.Select(status => status.Problem).ToListAsync(Ct)));
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync("/api/leetcode"));
     }
 
     [Fact]
-    public async Task Changing_the_username_removes_the_old_ones_work_and_session()
+    public async Task Another_username_in_the_settings_removes_the_old_ones_work_and_session()
     {
-        await SaveUsersAsync(gitHub: "ani", leetCode: "ani");
+        await StartAsync(gitHub: "ani", leetCode: "ani", projects: ["payments"]);
         await SaveSessionAsync(FakeInternet.Session);
-        await WaitAsync();
-        await SaveUsersAsync(gitHub: "nobody", leetCode: "nobody");
-        Assert.False((await WaitAsync()).HasLeetCodeSession);
+        // The same names keep everything.
+        await RestartAsync([]);
+        Assert.True((await StateAsync()).HasSession);
+        Assert.NotEmpty((await LeetCodeAsync()).Problems);
+
+        await RestartAsync(new() { ["Trackers:GitHubUser"] = "nobody", ["Trackers:LeetCodeUser"] = "nobody" });
+        Assert.False((await StateAsync()).HasSession);
         Assert.Equal((0, 0), await _fixture.WithDatabaseAsync(async db => (await db.Repositories.CountAsync(Ct), await db.LeetCodeSubmissions.CountAsync(Ct))));
-    }
-
-    [Theory]
-    [InlineData("not a name", null, 60)]
-    [InlineData(null, "../../graphql", 60)]
-    [InlineData("ani", null, 5)]
-    [InlineData("ani", null, 999999)]
-    public async Task Settings_that_make_no_sense_are_refused(string? gitHub, string? leetCode, int minutes)
-    {
-        // A path is cut down to its last part, so this one is a fine name; only the bad settings count here.
-        var expected = leetCode == "../../graphql" ? HttpStatusCode.NoContent : HttpStatusCode.UnprocessableEntity;
-        Assert.Equal(expected, (await _admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest(gitHub, leetCode, minutes), Ct)).StatusCode);
-    }
-
-    [Theory]
-    [InlineData("/api/admin/trackers")]
-    [InlineData("/api/admin/projects")]
-    public async Task Signed_out_visitors_get_nothing_from_admin(string address)
-    {
-        using var visitor = _fixture.CreateClient();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync(new Uri(address, UriKind.Relative), Ct)).StatusCode);
-    }
-
-    private async Task SaveUsersAsync(string? gitHub = null, string? leetCode = null) =>
-        Assert.Equal(HttpStatusCode.NoContent, (await _admin.PutAsJsonAsync("/api/admin/trackers", new SaveTrackersRequest(gitHub, leetCode, 60), Ct)).StatusCode);
-
-    private async Task SaveSessionAsync(string session) =>
-        Assert.Equal(HttpStatusCode.NoContent, (await _admin.PutAsJsonAsync("/api/admin/trackers/leetcode-session", new SessionRequest(session), Ct)).StatusCode);
-
-    private async Task PickAsync(params long[] ids) =>
-        Assert.Equal(HttpStatusCode.NoContent, (await _admin.PutAsJsonAsync("/api/admin/projects", new SaveProjectsRequest(ids), Ct)).StatusCode);
-
-    private async Task<TrackersResponse> RefreshAsync(string kind)
-    {
-        Assert.Equal(HttpStatusCode.Accepted, (await _admin.PostAsync(new Uri($"/api/admin/trackers/{kind}/refresh", UriKind.Relative), null, Ct)).StatusCode);
-        return await WaitAsync();
-    }
-
-    /// <summary>Waits until nothing is being refreshed.</summary>
-    private async Task<TrackersResponse> WaitAsync()
-    {
-        for (var i = 0; i < 200; i++)
+        // What an older version goes by follows too, so that it can be put back.
+        Assert.Equal(("nobody", "nobody", 60), await _fixture.WithDatabaseAsync(async db =>
         {
-            if (await StateAsync() is { GitHub.Running: null, LeetCode.Running: null } state)
-            {
-                return state;
-            }
+            var saved = await db.TrackerSettings.SingleAsync(Ct);
+            return (saved.GitHubUser, saved.LeetCodeUser, saved.IntervalMinutes);
+        }));
+    }
 
-            await Task.Delay(50, Ct);
+    private async Task StartAsync(string? gitHub = null, string? leetCode = null, string[]? projects = null)
+    {
+        var settings = new Dictionary<string, string> { ["Trackers:GitHubUser"] = gitHub ?? "", ["Trackers:LeetCodeUser"] = leetCode ?? "", ["Trackers:Projects:0"] = "none-of-them" };
+        foreach (var (name, i) in (projects ?? []).Select((name, i) => (name, i)))
+        {
+            settings[$"Trackers:Projects:{i}"] = name;
         }
 
-        throw new TimeoutException("A refresh never finished.");
+        _fixture = new ApiFixture(server, _internet, settings);
+        await _fixture.InitializeAsync();
+        _admin = await _fixture.CreateSignedInClientAsync();
+        await WaitAsync();
     }
 
-    private async Task<TrackersResponse> StateAsync() => (await _admin.GetFromJsonAsync<TrackersResponse>("/api/admin/trackers", Json, Ct))!;
+    private async Task RestartAsync(Dictionary<string, string> changed)
+    {
+        _admin.Dispose();
+        await _fixture.RestartAsync(changed: changed);
+        _admin = await _fixture.CreateSignedInClientAsync();
+        await WaitAsync();
+    }
+
+    private async Task SaveSessionAsync(string session)
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await _admin.PutAsJsonAsync("/api/admin/leetcode/session", new SessionRequest(session), Ct)).StatusCode);
+        await WaitAsync();
+    }
+
+    /// <summary>What the button in Admin does.</summary>
+    private async Task PressRefreshAsync()
+    {
+        Assert.Equal(HttpStatusCode.Accepted, (await _admin.PostAsync(new Uri("/api/admin/leetcode/refresh", UriKind.Relative), null, Ct)).StatusCode);
+        await WaitAsync();
+    }
+
+    private async Task RefreshAsync(TrackerKind kind)
+    {
+        _fixture.Api.Services.GetRequiredService<TrackerScheduler>().RefreshNow(kind);
+        await WaitAsync();
+    }
+
+    private Task WaitAsync() => _fixture.WaitForTrackersAsync();
+
+    private async Task<LeetCodeState> StateAsync() => (await _admin.GetFromJsonAsync<LeetCodeState>("/api/admin/leetcode", Json, Ct))!;
 
     private async Task<LeetCodePage> LeetCodeAsync() => (await _admin.GetFromJsonAsync<LeetCodePage>("/api/leetcode", Json, Ct))!;
 

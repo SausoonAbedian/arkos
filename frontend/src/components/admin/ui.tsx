@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, type ComponentProps } from "react";
 
 const focus = "outline-offset-2";
 
@@ -41,47 +41,20 @@ export function IconButton({ icon: Icon, label, ...props }: { icon: LucideIcon; 
 export const fieldStyle =
   "w-full border border-ivory/20 bg-board px-3 py-2.5 text-base text-ivory transition-colors hover:border-gold/50 focus:border-gold focus-visible:outline-none aria-invalid:border-red-400";
 
-type Labelled = { label: string; hint?: string; error?: string };
-
-/** The hint and the error are read out after the field's name, not as part of it. */
-function Labels({ id, label, hint, error, children }: Labelled & { id: string; children: ReactNode }) {
+/** The error is read out after the field's name, not as part of it. */
+export function Field({ label, error, ...props }: ComponentProps<"input"> & { label: string; error?: string }) {
+  const id = useId();
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm text-ivory/85">
         {label}
       </label>
-      {children}
-      {(error ?? hint) && (
-        <p id={`${id}-note`} className={`mt-1.5 text-sm ${error ? "text-red-300" : "text-ash"}`}>
-          {error ?? hint}
+      <input {...props} id={id} aria-invalid={error ? true : undefined} aria-describedby={`${id}-note`} className={fieldStyle} />
+      {error && (
+        <p id={`${id}-note`} className="mt-1.5 text-sm text-red-300">
+          {error}
         </p>
       )}
     </div>
-  );
-}
-
-export function Field({ label, hint, error, ...props }: ComponentProps<"input"> & Labelled) {
-  const id = useId();
-  return (
-    <Labels {...{ id, label, hint, error }}>
-      <input {...props} id={id} aria-invalid={error ? true : undefined} aria-describedby={`${id}-note`} className={fieldStyle} />
-    </Labels>
-  );
-}
-
-/** `className` sets its smallest height, for a field that holds a sentence rather than a text. */
-export function TextArea({ label, hint, error, className = "min-h-32", ...props }: ComponentProps<"textarea"> & Labelled) {
-  const id = useId();
-  return (
-    <Labels {...{ id, label, hint, error }}>
-      <textarea
-        rows={8}
-        {...props}
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-note`}
-        className={`${fieldStyle} field-sizing-content leading-relaxed ${className}`}
-      />
-    </Labels>
   );
 }

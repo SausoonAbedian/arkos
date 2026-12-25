@@ -1,8 +1,9 @@
 import { en } from "@/content/en";
-import { formatDates, readableAddress, splitText, textOf, type Block } from "@/lib/content";
+import { formatDates, readableAddress, splitText, type ResumeEntry } from "@/lib/content";
 
-export function Prose({ text, className = "" }: { text: string | null | undefined; className?: string }) {
-  const parts = splitText(text);
+/** A text of one paragraph, or lines that make paragraphs and lists. */
+export function Prose({ text, className = "" }: { text: string | readonly string[]; className?: string }) {
+  const parts = splitText(typeof text === "string" ? [text] : text);
   if (parts.length === 0) return null;
   return (
     <div className={`space-y-3 leading-relaxed ${className}`}>
@@ -23,16 +24,16 @@ export function Prose({ text, className = "" }: { text: string | null | undefine
   );
 }
 
-export function BlockDetails({ block, className = "" }: { block: Block; className?: string }) {
-  const parts = [formatDates(block, en.resume.present), textOf(block).location].filter(Boolean);
+export function EntryDetails({ entry, className = "" }: { entry: ResumeEntry; className?: string }) {
+  const parts = [formatDates(entry, en.resume.present), entry.place].filter(Boolean);
   return parts.length > 0 ? <p className={className}>{parts.join(" · ")}</p> : null;
 }
 
-export function BlockLink({ block }: { block: Block }) {
-  if (!block.link) return null;
+export function EntryLink({ entry }: { entry: ResumeEntry }) {
+  if (!entry.link) return null;
   return (
-    <a href={block.link} rel="noopener" className="inline-block break-all text-amber underline decoration-gold/50 underline-offset-4 hover:decoration-amber">
-      {readableAddress(block.link)}
+    <a href={entry.link} rel="noopener" className="inline-block break-all text-amber underline decoration-gold/50 underline-offset-4 hover:decoration-amber">
+      {readableAddress(entry.link)}
     </a>
   );
 }

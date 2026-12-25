@@ -17,24 +17,12 @@ public sealed class EventLog(ArkosDbContext db, TimeProvider clock, LogKeeper ke
         return entry;
     }
 
-    /// <summary>The same, but only when something is about to be saved: saving what was already there is no event.</summary>
-    public void AddIfChanged(EntryLevel level, string area, string name, string details)
-    {
-        if (db.ChangeTracker.HasChanges())
-        {
-            Add(level, area, name, details);
-        }
-    }
-
     /// <summary>For an event that changes nothing itself, such as a sign-in. It is written at once, and waits if the database is away.</summary>
     public Task WriteAsync(EntryLevel level, string area, string name, string details, CancellationToken ct) =>
         keeper.WriteAsync(LogEntry.Create(clock.GetUtcNow(), level, area, name, details), ct);
 
     /// <summary>A failed sign-in, of which at most ten an hour get a line of their own.</summary>
     public Task SignInFailedAsync(string name, string details, CancellationToken ct) => keeper.SignInFailedAsync(name, details, ct);
-
-    /// <summary>A wrong code for a restore or a new backup key, of which at most ten an hour get a line of their own.</summary>
-    public Task WrongBackupCodeAsync(string details, CancellationToken ct) => keeper.WrongBackupCodeAsync(details, ct);
 
     /// <summary>
     /// Notes how an update that runs by itself went, to be saved by the caller. A failure gets a line once, and again only when

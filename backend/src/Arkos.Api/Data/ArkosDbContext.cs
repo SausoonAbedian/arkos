@@ -1,8 +1,5 @@
 using System.Text.Json;
-using Arkos.Api.Content;
 using Arkos.Api.Logs;
-using Arkos.Api.Photos;
-using Arkos.Api.Texts;
 using Arkos.Api.Trackers;
 using Arkos.Api.Visits;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -18,14 +15,6 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
 {
     /// <summary>The keys that protect the sign-in cookies. Kept here so a deployment doesn't sign the admin out.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
-
-    public DbSet<ContentPage> ContentPages => Set<ContentPage>();
-
-    public DbSet<ContactDetails> ContactDetails => Set<ContactDetails>();
-
-    public DbSet<Photo> Photos => Set<Photo>();
-
-    public DbSet<ChangedText> ChangedTexts => Set<ChangedText>();
 
     public DbSet<VisitCount> VisitCounts => Set<VisitCount>();
 
@@ -64,20 +53,6 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
     {
         ArgumentNullException.ThrowIfNull(builder);
         base.OnModelCreating(builder);
-        builder.Entity<ContentPage>(page =>
-        {
-            page.HasKey(p => p.Key);
-            page.Property(p => p.Key).HasMaxLength(20);
-            page.Property(p => p.DraftVersion).IsConcurrencyToken();
-            AsJson(page.Property(p => p.Draft));
-            AsJson(page.Property(p => p.Published));
-        });
-        builder.Entity<ContactDetails>().Property(contact => contact.Id).ValueGeneratedNever();
-        builder.Entity<ChangedText>(text =>
-        {
-            text.HasKey(t => t.Key);
-            text.Property(t => t.Key).HasMaxLength(100);
-        });
         builder.Entity<VisitCount>(count =>
         {
             count.HasKey(c => new { c.Day, c.Hour, c.What, c.Country, c.Device });
@@ -119,7 +94,7 @@ public sealed class ArkosDbContext(DbContextOptions<ArkosDbContext> options)
         });
     }
 
-    /// <summary>A page is always read and saved whole, so its blocks are one document rather than many rows.</summary>
+    /// <summary>A list that is always read and saved whole is one document rather than many rows.</summary>
     private static void AsJson<T>(PropertyBuilder<T> property)
     {
         var json = JsonSerializerOptions.Web;

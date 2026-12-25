@@ -3,7 +3,9 @@
 import { Download, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { adminFetch, downloadFile } from "@/lib/admin-api";
-import { byDay, exportPath, lastDays, LEVEL_NAMES, logsPath, NEARLY_FULL, problemWith, QUICK, shownClock, shownTime, type Entry, type Logs, type Range } from "@/lib/logs";
+import {
+  byDay, exportPath, lastDays, LEVEL_NAMES, logsPath, NEARLY_FULL, problemWith, QUICK, shownClock, shownTime, type Entry, type Logs, type Range,
+} from "@/lib/logs";
 import { deviceZone } from "@/lib/visits";
 import { fieldStyle, QuietButton } from "./ui";
 
