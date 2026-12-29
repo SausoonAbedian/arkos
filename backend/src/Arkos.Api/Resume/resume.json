@@ -1,9 +1,9 @@
 {
   "name": "Sausoon Abedian",
-  "headline": "Senior Backend Engineer | C# / .NET | SQL Server | Real-Time Services",
+  "headline": "Senior Backend Engineer | C# / .NET | SQL Server | Real-Time | Agentic Engineering",
   "details": "Yerevan, Armenia (UTC+4) | Remote | US & Armenian citizen (no sponsorship needed for US roles) | abedian.sausoon@gmail.com | +374 55 443 313 | linkedin.com/in/sausoonabedian | github.com/SausoonAbedian",
   "summary": [
-    "Senior Backend Software Engineer with 11+ years of C# and .NET development, including SQL Server data layers at three employers, seven of those years building real-time services for a data platform in the energy sector. Rewrote a research prototype into a C# real-time streaming service released to production, publishing 30 updates per second to two downstream services. Currently building a full-stack web platform end to end (Next.js, ASP.NET Core, PostgreSQL), working with coding agents."
+    "Senior Backend Software Engineer with 11+ years of C# and .NET development, including SQL Server data layers at three employers, seven of those years building real-time services for a data platform in the energy sector. Rewrote a research prototype into a C# real-time streaming service released to production, publishing 30 updates per second to two downstream services. Currently building a full-stack web platform (Next.js, ASP.NET Core, PostgreSQL) through agentic engineering."
   ],
   "sections": [
     {
@@ -11,11 +11,15 @@
       "entries": [
         {
           "title": "Languages",
-          "tags": ["C#", "TypeScript", "SQL"]
+          "tags": ["C#", "SQL"]
         },
         {
           "title": "Frameworks & Platforms",
-          "tags": [".NET 10", "ASP.NET Core", "Entity Framework Core", "Next.js", "React", "Tailwind CSS", ".NET Framework"]
+          "tags": [".NET 10", "ASP.NET Core", "Entity Framework Core", ".NET Framework"]
+        },
+        {
+          "title": "Agentic Engineering",
+          "tags": ["AI-assisted development", "Claude Code", "directing coding agents", "writing specifications", "rules and guardrails for agents", "automated quality gates"]
         },
         {
           "title": "Data",
@@ -34,10 +38,6 @@
           "tags": ["Docker", "Docker Compose", "GitHub Actions", "CI/CD", "Azure Container Apps", "Azure Database for PostgreSQL", "Azure Key Vault", "Azure Blob Storage", "infrastructure as code"]
         },
         {
-          "title": "AI-Assisted Development",
-          "tags": ["Claude Code", "coding agents", "task specification", "directing implementation", "automated quality gates"]
-        },
-        {
           "title": "Practices & Tools",
           "tags": ["Agile / Scrum", "production support", "Git", "pull-request workflow"]
         }
@@ -47,7 +47,7 @@
       "title": "Professional Experience",
       "entries": [
         {
-          "title": "Senior Full Stack Engineer (contract)",
+          "title": "Senior Software Engineer (contract)",
           "subtitle": "Arkos",
           "place": "Yerevan, Armenia (Remote)",
           "start": "2026-11",
@@ -55,11 +55,11 @@
           "text": [
             "Brand and portfolio web platform, arkos.am",
             "",
-            "- Designed and built the platform end to end as the sole engineer: a responsive Next.js, React and TypeScript front end with an animated WebGL (three.js) intro, an ASP.NET Core (.NET 10) API and a PostgreSQL database through Entity Framework Core, all running as Docker containers.",
+            "- Run the whole development process through agentic engineering, from requirements to release.",
+            "- Directed the platform end to end as the only engineer: a responsive Next.js, React and TypeScript front end with an animated WebGL (three.js) intro, an ASP.NET Core (.NET 10) API and a PostgreSQL database through Entity Framework Core, all running as Docker containers.",
             "- Built an Admin area secured with ASP.NET Core Identity, with visit statistics and a long-term log, and background services that sync GitHub repositories and LeetCode submissions into PostgreSQL on a schedule, shown with per-column sorting, filtering and charts.",
             "- Generated two resume PDFs on the server from the same stored content with SkiaSharp: a designed version in the site's style and a plain version that applicant tracking systems can read.",
             "- Set up the quality gates: 250+ automated tests (xUnit, Vitest, Playwright end-to-end) with secret scanning, static analysis and dependency audits in one check before every merge, and pull requests into protected branches.",
-            "- Work with coding agents (Claude Code) as part of daily development: breaking work into specified tasks, directing the implementation, and accepting each change only after the automated checks and a hands-on review of the result.",
             "- Deployed to Azure Container Apps with Azure Database for PostgreSQL, Key Vault and Blob Storage, defined as infrastructure as code, with container images built and released through GitHub Actions."
           ]
         },

@@ -3,7 +3,8 @@ import type { Version } from "@/lib/changelog";
 /**
  * The changelog, the newest version first. Right before a release its note is added here on top, with the day of the
  * release. What a visitor can see or use comes first, in plain words (the homepage shows the first four changes). After
- * that come Admin and the parts nobody sees, because Arkos is a public project.
+ * that come Admin and the parts nobody sees, because Arkos is a public project. A change of the resume's
+ * text gets no line, and a release with nothing else gets no note.
  */
 export const CHANGELOG: Version[] = [
   {
